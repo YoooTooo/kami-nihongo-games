@@ -1,0 +1,1 @@
+{"name":"@kami-nihongo/one-question-one-kill","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"vite --host 0.0.0.0","build":"vite build","test":"vitest run","typecheck":"tsc -p tsconfig.json --noEmit"},"dependencies":{"@kami-nihongo/game-core":"0.1.0","@kami-nihongo/quiz-engine":"0.1.0"}}

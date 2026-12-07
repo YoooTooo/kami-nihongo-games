@@ -17,9 +17,11 @@
     "dev:runner": "npm run dev -w @kami-nihongo/amaterasu-runner",
     "dev:battle": "npm run dev -w @kami-nihongo/grammar-battle",
     "dev:homerun": "npm run dev -w @kami-nihongo/cursed-home-run",
+    "dev:one-kill": "npm run dev -w @kami-nihongo/one-question-one-kill",
     "build:runner": "npm run build -w @kami-nihongo/amaterasu-runner",
     "build:battle": "npm run build -w @kami-nihongo/grammar-battle",
-    "build:homerun": "npm run build -w @kami-nihongo/cursed-home-run"
+    "build:homerun": "npm run build -w @kami-nihongo/cursed-home-run",
+    "build:one-kill": "npm run build -w @kami-nihongo/one-question-one-kill"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261201.1",
