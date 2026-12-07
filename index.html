@@ -109,7 +109,7 @@
           <button id="twoPlayerBtn" class="mode-choice" type="button">2 PLAYERS</button>
           <button id="playerHelpBtn" class="setting-help-button" type="button" aria-expanded="false" aria-controls="playerHelp">?</button>
         </div>
-        <div id="playerHelp" class="setting-help" role="note">LOCAL CO-OP: P1 controls Amaterasu on the upper lane; P2 controls Zora on the lower lane. Both receive the same question and share HP. If either player is correct, the team is safe.</div>
+        <div id="playerHelp" class="setting-help" role="note">ONLINE CO-OP: Amaterasu and Zora run close together through the same obstacle course. Each player controls one runner. Both receive the same question and share HP.</div>
       </div>
       <div class="handedness-wrap">
         <div class="handedness" role="group" aria-label="Control side">
@@ -264,11 +264,11 @@
   };
   const jumpCancelUi={en:'CANCEL JUMP',ja:'ジャンプ取消',es:'CANCELAR SALTO',zh:'取消跳跃',ko:'점프 취소'};
   const coopUi={
-    en:{help:'ONLINE CO-OP FOR 2 DEVICES: create a room and enter its code on a friend’s device. Each player has one JUMP button. Both characters appear on both screens, share HP, and receive the same question. If either player is correct, HP is safe.',tutorial:'You control one runner from this device. Your friend controls the other runner. If either player is correct, shared HP is safe.',summary:(p1,p2,total)=>`CO-OP・AMATERASU ${p1}/${total}・ZORA ${p2}/${total}`},
-    ja:{help:'2台の端末で遊ぶオンライン協力モードです。片方で部屋を作り、もう片方でコードを入力します。各端末のジャンプボタンは1つです。両画面にアマテラスとゾラが表示され、同じ問題とHPを共有します。どちらか1人が正解ならHPは減りません。',tutorial:'この端末では片方のキャラクターを操作し、もう片方は友達が操作します。どちらか1人が正解なら共有HPは減りません。',summary:(p1,p2,total)=>`協力結果・アマテラス ${p1}/${total}・ゾラ ${p2}/${total}`},
-    es:{help:'COOPERATIVO ONLINE PARA 2 DISPOSITIVOS: crea una sala e introduce el código en el dispositivo de tu amigo. Cada jugador tiene un botón de salto. Ambos comparten pregunta y HP.',tutorial:'Controlas a un personaje y tu amigo al otro. Si uno acierta, el HP compartido está a salvo.',summary:(p1,p2,total)=>`COOPERATIVO・AMATERASU ${p1}/${total}・ZORA ${p2}/${total}`},
-    zh:{help:'双设备在线合作模式：一台设备创建房间，另一台输入房间码。每台设备只有一个跳跃按钮。两边都会显示天照和佐拉，并共享题目与HP。',tutorial:'你控制一个角色，朋友控制另一个。只要一人答对，共享HP就不会减少。',summary:(p1,p2,total)=>`合作结果・天照 ${p1}/${total}・佐拉 ${p2}/${total}`},
-    ko:{help:'두 기기 온라인 협동 모드입니다. 한 기기에서 방을 만들고 친구 기기에 코드를 입력합니다. 각 기기에는 점프 버튼이 하나만 표시되며 문제와 HP를 공유합니다.',tutorial:'이 기기에서는 한 캐릭터를, 친구는 다른 캐릭터를 조작합니다. 한 명이라도 맞히면 공유 HP가 안전합니다.',summary:(p1,p2,total)=>`협동 결과・아마테라스 ${p1}/${total}・조라 ${p2}/${total}`}
+    en:{help:'ONLINE CO-OP FOR 2 DEVICES: create a room and enter its code on a friend’s device. Amaterasu and Zora run close together through the same obstacles. Each player has one JUMP button, and both share the question and HP. If either player is correct, HP is safe.',tutorial:'You control one runner from this device. Both runners face the same obstacle together. If either player is correct, shared HP is safe.',summary:(p1,p2,total)=>`CO-OP・AMATERASU ${p1}/${total}・ZORA ${p2}/${total}`},
+    ja:{help:'2台の端末で遊ぶオンライン協力モードです。片方で部屋を作り、もう片方でコードを入力します。アマテラスとゾラは近くを並走し、同じ障害物を一緒にジャンプしたり、くぐったりします。各端末のジャンプボタンは1つで、問題とHPを共有します。どちらか1人が正解ならHPは減りません。',tutorial:'この端末では片方のキャラクターを操作します。2人は同じ障害物に一緒に挑み、どちらか1人が正解なら共有HPは減りません。',summary:(p1,p2,total)=>`協力結果・アマテラス ${p1}/${total}・ゾラ ${p2}/${total}`},
+    es:{help:'COOPERATIVO ONLINE PARA 2 DISPOSITIVOS: crea una sala e introduce el código en el dispositivo de tu amigo. Amaterasu y Zora corren juntos y afrontan los mismos obstáculos. Cada jugador tiene un botón de salto; ambos comparten pregunta y HP.',tutorial:'Controlas a un personaje y tu amigo al otro. Los dos afrontan el mismo obstáculo; si uno acierta, el HP compartido está a salvo.',summary:(p1,p2,total)=>`COOPERATIVO・AMATERASU ${p1}/${total}・ZORA ${p2}/${total}`},
+    zh:{help:'双设备在线合作模式：一台设备创建房间，另一台输入房间码。天照和佐拉会靠近并行，一起面对同一个障碍物。每台设备只有一个跳跃按钮，双方共享题目与HP。',tutorial:'你控制其中一个角色，朋友控制另一个。两人一起面对同一个障碍物；只要一人答对，共享HP就不会减少。',summary:(p1,p2,total)=>`合作结果・天照 ${p1}/${total}・佐拉 ${p2}/${total}`},
+    ko:{help:'두 기기 온라인 협동 모드입니다. 한 기기에서 방을 만들고 친구 기기에 코드를 입력합니다. 아마테라스와 조라는 가까이 달리며 같은 장애물을 함께 통과합니다. 각 기기에는 점프 버튼 하나가 있고 문제와 HP를 공유합니다.',tutorial:'이 기기에서는 한 캐릭터를, 친구는 다른 캐릭터를 조작합니다. 두 캐릭터는 같은 장애물에 함께 도전하며 한 명이라도 맞히면 공유 HP가 안전합니다.',summary:(p1,p2,total)=>`협동 결과・아마테라스 ${p1}/${total}・조라 ${p2}/${total}`}
   };
   const multiplayerUi={
     en:{title:'2-PLAYER ONLINE CO-OP',intro:'Create a room on one device. Enter its code on the other device.',idle:'Choose CREATE or enter a room code.',create:'CREATE ROOM',join:'JOIN',back:'BACK',creating:'Creating room…',waiting:'Share this code. Waiting for your friend…',joining:'Joining room…',connected:'Connected! Starting the run…',waitHost:'Connected! Waiting for the host…',noServer:'The multiplayer server URL is not configured.',invalid:'Enter the 8-character room code.',p1:'P1・AMATERASU',p2:'P2・ZORA'},
@@ -477,7 +477,7 @@
   applyPlayerMode(playerCount);
   const ctx = ui.canvas.getContext('2d'); let W=390,H=520,dpr=1,raf=0,timers=[];
   let audioContext=null;
-  const JUMP_VELOCITY=-560,JUMP_GRAVITY=1250,JUMP_CEILING_RATIO=.30,COOP_JUMP_VELOCITY=-610,COOP_JUMP_GRAVITY=1150,COOP_JUMP_CEILING_RATIO=.34,COOP_OBSTACLE_SCALE=1.18,OBSTACLE_SPAWN_AHEAD=105,OBSTACLE_CONTACT_AHEAD=25,AIR_OBSTACLE_HEIGHT=195,GROUND_CLEARANCE_Y=-72,AIR_COLLISION_Y=-45,STAGE_QUESTION_GUARD_DISTANCE=230;
+  const JUMP_VELOCITY=-560,JUMP_GRAVITY=1250,JUMP_CEILING_RATIO=.30,COOP_JUMP_VELOCITY=-610,COOP_JUMP_GRAVITY=1150,COOP_JUMP_CEILING_RATIO=.34,COOP_OBSTACLE_SCALE=1.18,COOP_LANE_GAP_RATIO=.075,COOP_RUNNER_X_GAP=18,OBSTACLE_SPAWN_AHEAD=105,OBSTACLE_CONTACT_AHEAD=25,AIR_OBSTACLE_HEIGHT=195,GROUND_CLEARANCE_Y=-72,AIR_COLLISION_Y=-45,STAGE_QUESTION_GUARD_DISTANCE=230;
 
   function show(which){[ui.title,ui.game,ui.result].forEach(x=>x.classList.remove('active'));ui[which].classList.add('active')}
   function makeMusic(src,volume){const audio=new Audio();audio.preload='none';audio.loop=true;audio.normalVolume=volume;audio.volume=volume;audio.src=src;return audio}
@@ -677,7 +677,7 @@
   function resetReady(){setReady(false,1);setReady(false,2)}
   function flash(){ui.flash.className='flash';void ui.flash.offsetWidth;ui.flash.classList.add('on')}
   function damageFlash(){ui.flash.className='flash';void ui.flash.offsetWidth;ui.flash.classList.add('damage')}
-  function startHitEffect(){const start=performance.now();state.hitEffect={start,stopEnd:start+190,slowEnd:start+690,end:start+880};state.shake=20;damageFlash();if(!state.muted){damageAudio.pause();damageAudio.currentTime=0;damageAudio.play().catch(()=>{})}}
+  function startHitEffect(){const start=performance.now();state.hitEffect={start,stopEnd:start+190,slowEnd:start+690,end:start+880};state.shake=playerCount===2?7:20;damageFlash();if(!state.muted){damageAudio.pause();damageAudio.currentTime=0;damageAudio.play().catch(()=>{})}}
   function knockbackOffset(now){
     const hit=state.hitEffect;if(!hit||now<hit.stopEnd||now>=hit.end)return 0;
     const progress=(now-hit.stopEnd)/(hit.end-hit.stopEnd);
@@ -1058,9 +1058,9 @@
     const sprite=characterSprites[form],size=Math.max(52,Math.min(126,W*.32,H*.48))*sizeScale,drawY=Math.max(2,ground-size+8+runner.playerY+transitionY);
     if(sprite){try{ctx.drawImage(sprite,frame*256,0,256,256,px-size*.5,drawY,size,size)}catch(_){drawFallbackCharacter(px,py,p)}}else drawFallbackCharacter(px,py,p);
   }
-  function drawWorld(dt){const si=stageIndex(),s=stages[si],p=power(),ground=H*.84,coop=playerCount===2,laneTop=H*.64,laneBottom=H*.84;ctx.save();if(state.shake>0){ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);if(dt>0)state.shake*=.88}const hasBackground=drawStageBackground(si);if(!hasBackground){drawSky(s);mountains(s.ground,ground,90,170,state.scroll*.13);mountains(s.accent,ground+12,58,115,state.scroll*.28)}
+  function drawWorld(dt,renderDt=dt){const si=stageIndex(),s=stages[si],p=power(),ground=H*.84,coop=playerCount===2,laneBottom=ground,laneGap=Math.max(28,Math.min(46,H*COOP_LANE_GAP_RATIO)),laneTop=laneBottom-laneGap,visualDt=Math.max(0,renderDt);ctx.save();if(state.shake>0){ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);state.shake*=Math.exp(-visualDt*14);if(state.shake<.12)state.shake=0}const hasBackground=drawStageBackground(si);if(!hasBackground){drawSky(s);mountains(s.ground,ground,90,170,state.scroll*.13);mountains(s.accent,ground+12,58,115,state.scroll*.28)}
     if(si===2){drawWaveStageBridge(ground)}else if(si===7){drawSageCloudPath(ground)}else{ctx.fillStyle=hasBackground?'rgba(24,18,28,.24)':s.ground;ctx.fillRect(0,ground,W,H-ground);ctx.fillStyle=s.accent;ctx.fillRect(0,ground,W,4);for(let x=-(state.scroll%48);x<W;x+=48){ctx.fillStyle='#ffffff14';ctx.fillRect(x,ground+18,30,5)}}
-    if(coop){ctx.save();ctx.fillStyle='rgba(23,21,38,.48)';ctx.fillRect(0,laneTop-5,W,18);ctx.fillRect(0,laneBottom-5,W,18);ctx.fillStyle=s.accent;ctx.fillRect(0,laneTop-5,W,3);ctx.fillRect(0,laneBottom-5,W,3);ctx.fillStyle='#fff4cd';ctx.font='900 11px Courier New';ctx.fillText('P1 AMATERASU',10,laneTop-11);ctx.fillText('P2 ZORA',10,laneBottom-11);ctx.restore()}
+    if(coop){ctx.save();ctx.fillStyle='rgba(23,21,38,.34)';ctx.fillRect(0,laneTop-7,W,laneGap+22);ctx.fillStyle=s.accent;ctx.fillRect(0,laneTop-5,W,2);ctx.fillRect(0,laneBottom-3,W,3);ctx.fillStyle='#fff4cd';ctx.font='900 11px Courier New';ctx.fillText('P1 AMATERASU  /  P2 ZORA',10,laneTop-12);ctx.restore()}
     if(state.phase==='question'){const gx=W*.52,gg=ctx.createLinearGradient(gx,0,W,0);gg.addColorStop(0,'rgba(255,255,255,0)');gg.addColorStop(.32,'rgba(255,255,255,.78)');gg.addColorStop(1,'rgba(235,245,255,.96)');ctx.fillStyle=gg;ctx.fillRect(gx,80,W-gx,ground-80);for(let i=0;i<5;i++){ctx.fillStyle=`rgba(255,255,255,${.18+i*.05})`;ctx.beginPath();ctx.arc(gx+40+i*42,ground*.48+(i%2)*35,60,0,Math.PI*2);ctx.fill()}}
     if(state.obstacle){
       const obstacle=state.obstacle;obstacle.x-=p.speed*dt;
@@ -1080,11 +1080,11 @@
     let px=playerScreenX()+knockbackOffset(now);if(transitionProgress>.48)px+=(W-playerScreenX()+100)*((transitionProgress-.48)/.52);
     const transitionY=state.stageTransition?-22-Math.sin(transitionProgress*Math.PI)*18:0;
     if(state.characterAnim&&now>=state.characterAnim.end)state.characterAnim=null;if(state.characterAnim2&&now>=state.characterAnim2.end)state.characterAnim2=null;
-    if(p.aura){const auraYs=coop?[laneTop-31+state.playerY+transitionY,laneBottom-31+state.playerY2+transitionY]:[ground-31+state.playerY+transitionY];ctx.save();ctx.shadowColor=p.aura;ctx.shadowBlur=28;ctx.fillStyle=p.aura+'55';auraYs.forEach(y=>{ctx.beginPath();ctx.arc(px,y,34+Math.sin(state.phaseT*8)*3,0,Math.PI*2);ctx.fill()});ctx.restore()}
+    if(p.aura){const auraPoints=coop?[[px-COOP_RUNNER_X_GAP,laneTop-31+state.playerY+transitionY],[px+COOP_RUNNER_X_GAP,laneBottom-31+state.playerY2+transitionY]]:[[px,ground-31+state.playerY+transitionY]];ctx.save();ctx.shadowColor=p.aura;ctx.shadowBlur=28;ctx.fillStyle=p.aura+'55';auraPoints.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,34+Math.sin(state.phaseT*8)*3,0,Math.PI*2);ctx.fill()});ctx.restore()}
     if(coop){
       const runner2={playerY:state.playerY2,playerV:state.playerV2,characterAnim:state.characterAnim2};
-      drawAmaterasuCharacter(now,px,Math.max(38,laneTop-31+state.playerY+transitionY),laneTop,transitionY,transitionProgress,p,state,.72);
-      drawZoraCharacter(now,px,Math.max(38,laneBottom-31+state.playerY2+transitionY),laneBottom,transitionY,transitionProgress,p,runner2,.72);
+      drawAmaterasuCharacter(now,px-COOP_RUNNER_X_GAP,Math.max(38,laneTop-31+state.playerY+transitionY),laneTop,transitionY,transitionProgress,p,state,.72);
+      drawZoraCharacter(now,px+COOP_RUNNER_X_GAP,Math.max(38,laneBottom-31+state.playerY2+transitionY),laneBottom,transitionY,transitionProgress,p,runner2,.72);
     }else if(scriptMode==='katakana')drawZoraCharacter(now,px,Math.max(38,ground-31+state.playerY+transitionY),ground,transitionY,transitionProgress,p);
     else drawAmaterasuCharacter(now,px,Math.max(38,ground-31+state.playerY+transitionY),ground,transitionY,transitionProgress,p);
     if(state.obstacle){if(coop)drawObstacle(state.obstacle,laneBottom,s,'front',COOP_OBSTACLE_SCALE);else drawObstacle(state.obstacle,ground,s,'front')}
@@ -1094,7 +1094,7 @@
     const dt=Math.min((now-state.last)/1000,.04);state.last=now;
     let timeScale=1;
     if(state.hitEffect){
-      if(now>=state.hitEffect.end)state.hitEffect=null;
+      if(now>=state.hitEffect.end){state.hitEffect=null;state.shake=0}
       else if(now<state.hitEffect.stopEnd)timeScale=0;
       else if(now<state.hitEffect.slowEnd)timeScale=.18;
     }
@@ -1111,7 +1111,7 @@
     const jumpCeiling=-Math.max(34,H*(playerCount===2?COOP_JUMP_CEILING_RATIO:JUMP_CEILING_RATIO));if(state.playerY<jumpCeiling){state.playerY=jumpCeiling;if(state.playerV<0)state.playerV=0}if(state.playerY>=0){state.playerY=0;state.playerV=0;if(state.wasAirborne){state.wasAirborne=false;playMovementSound(landingAudio);if(state.transitionPending!==null||!state.characterAnim)setCharacterAnimation('land',260)}}
     if(playerCount===2){if(state.playerY2<jumpCeiling){state.playerY2=jumpCeiling;if(state.playerV2<0)state.playerV2=0}if(state.playerY2>=0){state.playerY2=0;state.playerV2=0;if(state.wasAirborne2){state.wasAirborne2=false;playMovementSound(landingAudio);if(state.transitionPending!==null||!state.characterAnim2)setCharacterAnimation2('land',260)}}}
     if(state.transitionPending!==null&&!state.wasAirborne&&state.playerY>=0&&!(state.characterAnim?.type==='land'&&now<state.characterAnim.end)&&!(playerCount===2&&(state.wasAirborne2||state.playerY2<0||state.characterAnim2?.type==='land'&&now<state.characterAnim2.end)))beginStageTransition(state.transitionPending);
-    drawWorld(step);updateHud();updateHorrorAudio(now,stageIndex());sendNetworkSnapshot(now);raf=requestAnimationFrame(loop);
+    drawWorld(step,dt);updateHud();updateHorrorAudio(now,stageIndex());sendNetworkSnapshot(now);raf=requestAnimationFrame(loop);
   }
 
   document.querySelectorAll('.language-choice').forEach(button=>button.addEventListener('click',()=>applyTitleLanguage(button.dataset.language)));
