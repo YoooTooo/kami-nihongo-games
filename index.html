@@ -557,7 +557,7 @@
     if(multiplayerRole!=='host'||!multiplayerBridge?.connected||!state.running||!force&&now-lastNetworkSnapshotAt<100)return;
     lastNetworkSnapshotAt=now;sendNetwork('snapshot',serializeNetworkState());
   }
-  function applyNetworkSnapshot(snapshot){
+  function applyNetworkSnapshot(snapshot,snapToAuthority=false){
     if(!networkGuest||!snapshot||typeof snapshot!=='object')return;
     const target={...snapshot};
     if(target.obstacle){
@@ -568,8 +568,8 @@
     state.wasAirborne=Boolean(target.wasAirborne);state.wasAirborne2=Boolean(target.wasAirborne2);state.accepting=Boolean(target.accepting);state.jumpReady=Boolean(target.jumpReady);state.jumpReady2=Boolean(target.jumpReady2);
     const newObstacle=target.obstacle,oldObstacle=state.obstacle;
     if(!newObstacle)state.obstacle=null;
-    else if(!oldObstacle||oldObstacle.token!==newObstacle.token||oldObstacle.assetKey!==newObstacle.assetKey)state.obstacle={...newObstacle};
-    if(!networkHasSnapshot){['distance','phaseT','scroll','playerY','playerV','playerY2','playerV2'].forEach(key=>{if(target[key]!==undefined)state[key]=target[key]});networkHasSnapshot=true}
+    else if(snapToAuthority||!oldObstacle||oldObstacle.token!==newObstacle.token||oldObstacle.assetKey!==newObstacle.assetKey)state.obstacle={...newObstacle};
+    if(snapToAuthority||!networkHasSnapshot){['distance','phaseT','scroll','playerY','playerV','playerY2','playerV2'].forEach(key=>{if(target[key]!==undefined)state[key]=target[key]});networkHasSnapshot=true}
     networkTargetState=target;updateHud();
   }
   function interpolateNetworkState(dt){
@@ -601,7 +601,7 @@
     }else if(message?.type==='resumed'&&networkGuest){
       resumeRun(true);
     }else if(message?.type==='game-end'&&networkGuest){
-      if(Array.isArray(payload?.reviewHistory))state.reviewHistory=payload.reviewHistory;if(payload?.finalState)applyNetworkSnapshot(payload.finalState);endRun(true);
+      if(Array.isArray(payload?.reviewHistory))state.reviewHistory=payload.reviewHistory;if(payload?.finalState)applyNetworkSnapshot(payload.finalState,true);endRun(true);
     }
   }
   function applyRemoteQuestion(payload){
@@ -612,7 +612,14 @@
     if(state.jumpReady){state.playerV=COOP_JUMP_VELOCITY;state.playerY=-1;state.wasAirborne=true;state.characterAnim=null}if(state.jumpReady2){state.playerV2=COOP_JUMP_VELOCITY;state.playerY2=-1;state.wasAirborne2=true;state.characterAnim2=null}if(localPlayer===2&&state.jumpReady2)playMovementSound(jumpAudio);
   }
   function applyRemoteJudgment(payload){
-    if(!payload)return;applyNetworkSnapshot(payload.state);if(!payload.ok){startHitEffect();setStatus(tr().miss,'bad')}else setStatus(payload.power?tr().power:tr().correct,'good');
+    if(!payload)return;applyNetworkSnapshot(payload.state,true);
+    const playerCorrect=Array.isArray(payload.playerCorrect)?payload.playerCorrect:state.question?.playerCorrect;
+    if(playerCount===2&&Array.isArray(playerCorrect)){
+      const animation=state.hearts<=0&&!payload.ok?'defeated':'hit',duration=animation==='defeated'?950:680,form=payload.previousForm||characterForm();
+      if(!playerCorrect[0])setCharacterAnimation(animation,duration,{form});
+      if(!playerCorrect[1])setCharacterAnimation2(animation,duration,{form});
+    }
+    if(!payload.ok){startHitEffect();setStatus(tr().miss,'bad')}else setStatus(payload.power?tr().power:tr().correct,'good');
   }
   function power(){let p=powers[0];for(const x of powers)if(state.combo>=x.at)p=x;return p}
   function characterForm(){return state.combo>=20?'super':state.combo>=3?'normal':'lux'}
@@ -854,7 +861,7 @@
       state.hearts--;state.combo=0;startHitEffect();setStatus(tr().miss,'bad');
       if(playerCount===1)setCharacterAnimation(state.hearts<=0?'defeated':'hit',state.hearts<=0?950:680,{form:previousForm});
     }
-    updateHud();sendNetwork('judged',{ok,power:Boolean(powers.find(p=>p.at===state.combo)),state:serializeNetworkState()});if(state.hearts<=0){later(endRun,900)}else if(state.transitionPending!==null){const nextIndex=state.transitionPending;later(()=>beginStageTransition(nextIndex),350)}else{later(question,900)}
+    updateHud();sendNetwork('judged',{ok,power:Boolean(powers.find(p=>p.at===state.combo)),previousForm,playerCorrect:state.question.playerCorrect,state:serializeNetworkState()});if(state.hearts<=0){later(endRun,900)}else if(state.transitionPending!==null){const nextIndex=state.transitionPending;later(()=>beginStageTransition(nextIndex),350)}else{later(question,900)}
   }
   function burst(x,y,color){for(let i=0;i<28;i++)state.particles.push({x,y,vx:(Math.random()-.5)*280,vy:(Math.random()-.7)*260,life:1,color})}
   function toggleReady(player=1){if(!state.running||state.paused||!state.accepting||player===2&&playerCount!==2)return;const next=player===2?!state.jumpReady2:!state.jumpReady;setReady(next,player);if(networkGuest&&player===2)try{multiplayerBridge?.send('input-ready',{ready:next,token:state.token})}catch(_){}}
@@ -1083,8 +1090,9 @@
     if(p.aura){const auraPoints=coop?[[px-COOP_RUNNER_X_GAP,laneTop-31+state.playerY+transitionY],[px+COOP_RUNNER_X_GAP,laneBottom-31+state.playerY2+transitionY]]:[[px,ground-31+state.playerY+transitionY]];ctx.save();ctx.shadowColor=p.aura;ctx.shadowBlur=28;ctx.fillStyle=p.aura+'55';auraPoints.forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,34+Math.sin(state.phaseT*8)*3,0,Math.PI*2);ctx.fill()});ctx.restore()}
     if(coop){
       const runner2={playerY:state.playerY2,playerV:state.playerV2,characterAnim:state.characterAnim2};
-      drawAmaterasuCharacter(now,px-COOP_RUNNER_X_GAP,Math.max(38,laneTop-31+state.playerY+transitionY),laneTop,transitionY,transitionProgress,p,state,.72);
-      drawZoraCharacter(now,px+COOP_RUNNER_X_GAP,Math.max(38,laneBottom-31+state.playerY2+transitionY),laneBottom,transitionY,transitionProgress,p,runner2,.72);
+      const drawP1=()=>drawAmaterasuCharacter(now,px-COOP_RUNNER_X_GAP,Math.max(38,laneTop-31+state.playerY+transitionY),laneTop,transitionY,transitionProgress,p,state,.72);
+      const drawP2=()=>drawZoraCharacter(now,px+COOP_RUNNER_X_GAP,Math.max(38,laneBottom-31+state.playerY2+transitionY),laneBottom,transitionY,transitionProgress,p,runner2,.72);
+      if(localPlayer===1){drawP2();drawP1()}else{drawP1();drawP2()}
     }else if(scriptMode==='katakana')drawZoraCharacter(now,px,Math.max(38,ground-31+state.playerY+transitionY),ground,transitionY,transitionProgress,p);
     else drawAmaterasuCharacter(now,px,Math.max(38,ground-31+state.playerY+transitionY),ground,transitionY,transitionProgress,p);
     if(state.obstacle){if(coop)drawObstacle(state.obstacle,laneBottom,s,'front',COOP_OBSTACLE_SCALE);else drawObstacle(state.obstacle,ground,s,'front')}
