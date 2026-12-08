@@ -72,6 +72,18 @@
     .mode-panel{display:grid;gap:6px;margin:8px auto 10px;max-width:310px}.mode-row{display:grid;grid-template-columns:1fr 1fr 32px;gap:6px}.mode-choice{min-height:34px;border:2px solid #5c4b71;background:#27203a;color:#c7bdd4;box-shadow:2px 2px 0 #080711;font-size:11px;font-weight:900;cursor:pointer}.mode-choice.active{border-color:#fff4cd;background:#ffc94a;color:#241a35}.brand-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.brand-link{display:grid;place-items:center;min-height:34px;border:2px solid #5c4b71;background:#27203a;color:#fff4cd;text-decoration:none;font-size:10px;box-shadow:2px 2px 0 #080711}.brand-wordmark{display:block;margin:9px auto 0;color:#ffc94a;text-decoration:none;font-size:10px;letter-spacing:.15em}.result-brand-actions{margin:10px 0}.title .title-card h1{font-size:clamp(22px,6.7vw,34px)}
     .pause-menu{position:absolute;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(10,8,18,.82)}.pause-menu.active{display:flex}.pause-panel{width:100%;max-width:360px;padding:24px 20px;border:4px solid #fff4cd;background:#171526;box-shadow:8px 8px 0 #080711;color:#fff;text-align:center}.pause-panel h2{margin:0 0 14px;color:#ffc94a}.pause-panel .secondary{color:#171526}.pause-hand-label{margin:0 0 7px;color:#c7bdd4;font-size:12px}.pause-handedness{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:15px}.pause-hand-choice{min-height:38px;border:3px solid #5c4b71;background:#27203a;color:#c7bdd4;box-shadow:3px 3px 0 #080711;font-size:12px;font-weight:900;cursor:pointer}.pause-hand-choice.active{border-color:#fff4cd;background:#ffc94a;color:#241a35}.danger{width:100%;min-height:54px;margin-top:12px;border:3px solid #ffd0bd;background:#a9262a;color:#fff;font-weight:900;box-shadow:4px 4px 0 #080711;cursor:pointer}
     @media(max-height:670px){.title-card{padding:18px}.title .title-card{top:-12px}.crest{font-size:34px}.title-copy{margin-bottom:12px}.kana-panel{min-height:88px}.question-layout .jump{width:88px;height:88px}.kana{font-size:44px}.status{top:96px}}
+    .result-home-banner{display:block;overflow:hidden;border:2px solid #5c4b71;background:#27203a;color:#fff4cd;text-decoration:none;text-align:left;cursor:pointer;transition:filter .15s ease,transform .15s ease}
+    .result-home-scene{display:grid;min-height:78px;grid-template-columns:clamp(55px,24%,82px) minmax(0,1fr);gap:6px;align-items:center;padding:4px 9px;background-color:#332642;background-position:center 60%;background-size:cover}
+    .result.active .result-home-scene{background-image:linear-gradient(90deg,#20172a88,#20172a24),url('asset/background/1.webp')}
+    .result-home-character{width:100%;aspect-ratio:1;background-size:1400% 100%;background-position:0 0;background-repeat:no-repeat;image-rendering:pixelated}
+    .result.active .result-home-character{background-image:url('asset/charactor/amaterasu/nomal.png?v=20261204')}
+    .result-home-speech{justify-self:start;position:relative;padding:5px 8px;border:2px solid #332642;background:#fff4cd;color:#27203a;font-size:clamp(11px,3.3vw,14px);font-weight:900;line-height:1.3}
+    .result-home-speech::before{content:"";position:absolute;left:-6px;top:50%;width:8px;height:8px;background:inherit;border-left:2px solid #332642;border-bottom:2px solid #332642;transform:translateY(-50%) rotate(45deg)}
+    .result-home-cta{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 9px;font-size:13px;font-weight:900;line-height:1.3}
+    @media(hover:hover){.result-home-banner:hover{filter:brightness(1.12)}}
+    .result-home-banner:focus-visible{outline:3px solid #ffc94a;outline-offset:2px}
+    .result-home-banner:active{filter:brightness(.92);transform:translateY(1px)}
+    @media(prefers-reduced-motion:reduce){.result-home-banner{transition:none}.result-home-banner:active{transform:none}}
   </style>
 </head>
 <body>
@@ -212,6 +224,13 @@
       <button id="retryBtn" class="primary">RUN AGAIN</button>
       <button id="titleBtn" class="secondary">TITLE</button>
       <div class="brand-actions result-brand-actions"><button id="resultShareBtn" class="brand-link" type="button">SHARE RESULT</button><a class="brand-link" href="https://kamixnihongo.com/" target="_blank" rel="noopener">KAMIXNIHONGO</a></div>
+      <a id="resultHomeBanner" class="result-home-banner" href="https://kamixnihongo.com/?from=game_result&amp;game_id=amaterasu-runner">
+        <span class="result-home-scene">
+          <span class="result-home-character" aria-hidden="true"></span>
+          <span class="result-home-speech" lang="en">More games &amp; daily Omikuji!</span>
+        </span>
+        <span class="result-home-cta" lang="en">Explore Kami × Nihongo! <span aria-hidden="true">›</span></span>
+      </a>
       </div>
     </div>
   </section>
@@ -479,7 +498,72 @@
   let audioContext=null;
   const JUMP_VELOCITY=-560,JUMP_GRAVITY=1250,JUMP_CEILING_RATIO=.30,COOP_JUMP_VELOCITY=-610,COOP_JUMP_GRAVITY=1150,COOP_JUMP_CEILING_RATIO=.34,COOP_OBSTACLE_SCALE=1.18,COOP_LANE_GAP_RATIO=.055,COOP_RUNNER_X_GAP=18,OBSTACLE_SPAWN_AHEAD=105,OBSTACLE_CONTACT_AHEAD=25,AIR_OBSTACLE_HEIGHT=195,GROUND_CLEARANCE_Y=-72,AIR_COLLISION_Y=-45,STAGE_QUESTION_GUARD_DISTANCE=230;
 
-  function show(which){[ui.title,ui.game,ui.result].forEach(x=>x.classList.remove('active'));ui[which].classList.add('active')}
+  const resultHomeBanner = $('resultHomeBanner');
+  let stopHomeBannerObservation = null;
+
+  function trackHomeBanner(eventName){
+    try{
+      window.gtag?.('event',eventName,{
+        game_id:'amaterasu-runner',
+        result_type:state.hearts<=0?'game_over':'give_up',
+        character_id:'amaterasu',
+        banner_variant:'shrine_preview',
+        banner_position:'result_bottom',
+        ui_version:'game_home_banner_v1'
+      });
+    }catch(_){/* Analytics must never interfere with the result or the link. */}
+  }
+
+  function observeHomeBanner(){
+    if(!('IntersectionObserver' in window))return;
+    let timer;
+    const reset=()=>{
+      clearTimeout(timer);
+      timer=undefined;
+    };
+    const onEntries=entries=>{
+      for(const entry of entries){
+        if(entry.intersectionRatio<.5||document.hidden){
+          reset();
+        }else if(timer===undefined){
+          timer=setTimeout(()=>{
+            observer.takeRecords().forEach(entry=>{
+              if(entry.intersectionRatio<.5)reset();
+            });
+            if(timer!==undefined&&!document.hidden){
+              stopHomeBannerObservation();
+              trackHomeBanner('game_home_banner_view');
+            }
+          },1000);
+        }
+      }
+    };
+    const observer=new IntersectionObserver(onEntries,{threshold:.5});
+    const onVisibilityChange=()=>{
+      reset();
+      observer.disconnect();
+      if(!document.hidden)observer.observe(resultHomeBanner);
+    };
+    stopHomeBannerObservation=()=>{
+      reset();
+      observer.disconnect();
+      document.removeEventListener('visibilitychange',onVisibilityChange);
+      stopHomeBannerObservation=null;
+    };
+    document.addEventListener('visibilitychange',onVisibilityChange);
+    if(!document.hidden)observer.observe(resultHomeBanner);
+  }
+
+  resultHomeBanner.addEventListener('click',()=>trackHomeBanner('game_home_banner_click'));
+  resultHomeBanner.addEventListener('auxclick',event=>{
+    if(event.button===1)trackHomeBanner('game_home_banner_click');
+  });
+  function show(which){
+    stopHomeBannerObservation?.();
+    [ui.title,ui.game,ui.result].forEach(screen=>screen.classList.remove('active'));
+    ui[which].classList.add('active');
+    if(which==='result')observeHomeBanner();
+  }
   function makeMusic(src,volume){const audio=new Audio();audio.preload='none';audio.loop=true;audio.normalVolume=volume;audio.volume=volume;audio.src=src;return audio}
   function getStageMusic(index){return bgmTracks[index]||(bgmTracks[index]=makeMusic(`asset/audio/BGM/${bgmSources[index]}`,index===4?.4:.10))}
   function getTitleMusic(){return titleBgm||(titleBgm=makeMusic('asset/audio/BGM/title.mp3',.125))}
