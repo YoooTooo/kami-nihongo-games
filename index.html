@@ -108,7 +108,7 @@
     @container(max-width:235px){.result-share-channels{grid-template-columns:repeat(3,minmax(0,1fr))}}
     .result-share-status{margin:0;color:#ded4ef;font-size:12px}
     .result-share-status:empty{position:absolute}
-    .result-share-status.is-manual{padding:7px;border:1px dashed #706089;user-select:text;overflow-wrap:anywhere}
+    .result-share-status.is-manual{padding:7px;border:1px dashed #706089;user-select:text;overflow-wrap:anywhere;white-space:pre-wrap}
     @keyframes result-share-glow{0%,100%{box-shadow:0 0 0 transparent}45%{box-shadow:0 0 13px #ffc94aaa}}
     @media(prefers-reduced-motion:reduce){.result.active .result-share-main{animation:none}}
   </style>
@@ -309,6 +309,7 @@
 
 <script>window.KAMI_SIGNALING_URL='https://kami-nihongo-signaling.kamixnihongo.workers.dev';</script>
 <script src="asset/js/kami-multiplayer.js"></script>
+<script src="asset/js/runner-achievements.js"></script>
 <script>
 (() => {
   'use strict';
@@ -370,25 +371,25 @@
   const roomEntryLabelUi={en:'PLAYER 2: ENTER ROOM CODE',ja:'2P側：ルームコードを入力',es:'JUGADOR 2: CÓDIGO DE SALA',zh:'玩家2：输入房间码',ko:'2P: 방 코드 입력'};
   const reviewStatusUi={en:{correct:'CORRECT',wrong:'WRONG'},ja:{correct:'正解',wrong:'間違い'},es:{correct:'CORRECTO',wrong:'INCORRECTO'},zh:{correct:'正确',wrong:'错误'},ko:{correct:'정답',wrong:'오답'}};
   const resultShareUi={
-    en:{save:'SAVE IMAGE',copy:'COPY LINK',copied:'COPIED!',fallback:'Choose a share option below.',imageSaved:'Image download started.',saved:'Image download started. Add it to your Instagram post and paste the copied game link.',saveFailed:'Could not create the image. You can still copy and share the game link.',copyFailed:'Copy this game link manually:',sharing:'PREPARING…',challenge:'Can you beat my score?'},
-    ja:{save:'画像を保存',copy:'リンクをコピー',copied:'コピーしました！',fallback:'下の共有方法を選んでください。',imageSaved:'画像の保存を開始しました。',saved:'画像の保存を開始しました。Instagramに追加して、コピーしたゲームリンクを貼り付けてください。',saveFailed:'画像を作成できませんでした。ゲームリンクは引き続き共有できます。',copyFailed:'このゲームリンクを手動でコピーしてください：',sharing:'準備中…',challenge:'私のスコアを超えられる？'},
+    en:{save:'Save my achievement',copy:'COPY LINK',copied:'COPIED!',fallback:'Choose a share option below.',imageSaved:'Image download started.',saved:'Image download started. Add it to your Instagram post and paste the copied game link.',saveFailed:'Could not create the image. You can still copy and share the game link.',copyFailed:'Copy this game link manually:',sharing:'PREPARING…',challenge:'Can you beat my score?'},
+    ja:{save:'成果を保存する',copy:'リンクをコピー',copied:'コピーしました！',fallback:'下の共有方法を選んでください。',imageSaved:'画像の保存を開始しました。',saved:'画像の保存を開始しました。Instagramに追加して、コピーしたゲームリンクを貼り付けてください。',saveFailed:'画像を作成できませんでした。ゲームリンクは引き続き共有できます。',copyFailed:'このゲームリンクを手動でコピーしてください：',sharing:'準備中…',challenge:'私のスコアを超えられる？'},
     es:{save:'GUARDAR IMAGEN',copy:'COPIAR ENLACE',copied:'¡COPIADO!',fallback:'Elige una opción para compartir.',imageSaved:'Descarga de imagen iniciada.',saved:'Descarga iniciada. Añade la imagen a Instagram y pega el enlace copiado.',saveFailed:'No se pudo crear la imagen. Aún puedes compartir el enlace.',copyFailed:'Copia manualmente este enlace:',sharing:'PREPARANDO…',challenge:'¿Puedes superar mi puntuación?'},
     zh:{save:'保存图片',copy:'复制链接',copied:'已复制！',fallback:'请选择下方的分享方式。',imageSaved:'已开始下载图片。',saved:'已开始下载图片。请添加到Instagram并粘贴已复制的游戏链接。',saveFailed:'无法生成图片，但仍可分享游戏链接。',copyFailed:'请手动复制此游戏链接：',sharing:'准备中…',challenge:'你能超过我的分数吗？'},
     ko:{save:'이미지 저장',copy:'링크 복사',copied:'복사 완료!',fallback:'아래 공유 방법을 선택하세요.',imageSaved:'이미지 다운로드를 시작했습니다.',saved:'다운로드를 시작했습니다. Instagram에 이미지를 추가하고 복사한 링크를 붙여 넣으세요.',saveFailed:'이미지를 만들 수 없습니다. 게임 링크는 계속 공유할 수 있습니다.',copyFailed:'이 게임 링크를 직접 복사하세요:',sharing:'준비 중…',challenge:'제 점수를 넘을 수 있나요?'}
   };
   const runnerLinksUi={
     en:['Share my achievement!','Share this game!','More Games & Daily Fortune','More games to play! Try our daily Omikuji, too!','Explore Kami × Nihongo!'],
-    ja:['学習の成果をシェア！','このゲームを友達に教える','他のゲーム・おみくじ','他のゲームもあるよ！ おみくじも引けるよ！','Kami × Nihongoの世界へ！'],
+    ja:['自分の達成した成果をシェア！','このゲームを友達に教える','他のゲーム・おみくじ','他のゲームもあるよ！ おみくじも引けるよ！','Kami × Nihongoの世界へ！'],
     es:['¡Comparte tus logros!','¡Comparte este juego!','Más juegos y fortuna diaria','¡Más juegos y omikuji diario!','¡Explora Kami × Nihongo!'],
     zh:['分享我的学习成果！','分享这个游戏！','更多游戏与每日运势','还有其他游戏，也可以抽签哦！','探索 Kami × Nihongo 的世界！'],
     ko:['내 학습 성과 공유하기!','이 게임 공유하기!','다른 게임과 오늘의 운세','다른 게임도 있어! 오늘의 운세도 뽑아 봐!','Kami × Nihongo의 세계로!']
   };
   const achievementUi={
-    en:['Good start!','Great job!','Amazing progress!','Incredible!','Legendary!','Perfect!'],
-    ja:['いいスタート！','素晴らしい！','すごい上達ぶり！','すごい！','伝説級！','パーフェクト！'],
-    es:['¡Buen comienzo!','¡Gran trabajo!','¡Progreso increíble!','¡Impresionante!','¡Legendario!','¡Perfecto!'],
-    zh:['好的开始！','太棒了！','进步惊人！','不可思议！','传说级！','完美！'],
-    ko:['좋은 시작!','정말 잘했어요!','놀라운 발전!','대단해요!','전설급!','완벽해요!']
+    en:['Every journey starts somewhere!','Great start!','Fantastic!','Amazing progress!','Impressive!','Incredible!','Absolutely amazing!','Legendary!','Flawless!','Final form unlocked!'],
+    ja:['ここから始まる！','いいスタート！','素晴らしい！','すごい上達ぶり！','お見事！','すごすぎる！','本当に素晴らしい！','もはや伝説！','全問正解！','最終形態に進化！'],
+    es:['¡Todo viaje tiene un comienzo!','¡Gran comienzo!','¡Fantástico!','¡Progreso increíble!','¡Impresionante!','¡Increíble!','¡Absolutamente asombroso!','¡Legendario!','¡Sin fallos!','¡Forma final desbloqueada!'],
+    zh:['每段旅程都有起点！','开了个好头！','太棒了！','进步惊人！','真了不起！','不可思议！','实在太出色了！','堪称传奇！','全部答对！','解锁最终形态！'],
+    ko:['모든 여정에는 시작이 있어요!','좋은 시작!','훌륭해요!','놀라운 발전!','멋져요!','정말 대단해요!','정말 놀라워요!','전설급이에요!','전부 맞혔어요!','최종 형태 해금!']
   };
   const languageCodes={en:'en',ja:'ja',es:'es',zh:'zh-CN',ko:'ko'};
   let titleLanguage='en';
@@ -597,17 +598,15 @@
   let resultSession = 0;
   let resultSnapshot = null;
 
-  function achievementIndex(combo=state.maxCombo){
-    if(combo>=50)return 5;
-    if(combo>=30)return 4;
-    if(combo>=20)return 3;
-    if(combo>=10)return 2;
-    if(combo>=3)return 1;
-    return 0;
+  function achievementIndex(correct, answered, maxCombo){
+    if(maxCombo>=powers.at(-1).at)return 9;
+    if(answered>0&&correct===answered)return 8;
+    const thresholds=window.KAMI_RUNNER_ACHIEVEMENTS;
+    return thresholds?.reduce((rank,minimum,index)=>correct>=minimum?index:rank,0)??0;
   }
-  function achievementRank(combo=state.maxCombo){return['good_start','great_job','amazing_progress','incredible','legendary','perfect'][achievementIndex(combo)]}
-  function captureResultSnapshot(){return{language:titleLanguage,script:scriptMode,resultType:state.hearts<=0?'game_over':'give_up',score:state.score,distance:Math.floor(state.distance),maxCombo:state.maxCombo,correct:state.correct,answered:state.answered,stage:stageIndex()+1,achievement:achievementIndex(state.maxCombo)}}
-  function resultAnalytics(result=resultSnapshot||captureResultSnapshot()){return{game_id:'amaterasu-runner',result_type:result.resultType,result_rank:achievementRank(result.maxCombo),score:result.score,correct_count:result.correct,screen_type:'result',share_position:$('retryBtn').compareDocumentPosition($('resultShareBtn'))&Node.DOCUMENT_POSITION_PRECEDING?'after_score':'result_bottom',language:result.language,ui_version:'runner_ui_v3'}}
+  function achievementRank(index){return ['journey_start','great_start','fantastic','amazing_progress','impressive','incredible','absolutely_amazing','legendary','flawless','final_form'][index]}
+  function captureResultSnapshot(){return{language:titleLanguage,script:scriptMode,resultType:state.hearts<=0?'game_over':'give_up',score:state.score,distance:Math.floor(state.distance),maxCombo:state.maxCombo,correct:state.correct,answered:state.answered,stage:stageIndex()+1,achievement:achievementIndex(state.correct,state.answered,state.maxCombo)}}
+  function resultAnalytics(result=resultSnapshot||captureResultSnapshot()){return{game_id:'amaterasu-runner',result_type:result.resultType,result_rank:achievementRank(result.achievement),score:result.score,correct_count:result.correct,screen_type:'result',share_position:$('retryBtn').compareDocumentPosition($('resultShareBtn'))&Node.DOCUMENT_POSITION_PRECEDING?'after_score':'result_bottom',language:result.language,ui_version:'runner_ui_v3'}}
   function trackGameEvent(eventName,parameters={},result=resultSnapshot||captureResultSnapshot()){
     try{window.gtag?.('event',eventName,{...resultAnalytics(result),...parameters})}catch(_){/* Analytics must not interfere with the game or sharing. */}
   }
@@ -1120,7 +1119,7 @@
     const coopResult=$('coopResult');coopResult.classList.toggle('active',playerCount===2);coopResult.textContent=playerCount===2?coopUi[titleLanguage].summary(state.player1Correct,state.player2Correct,state.answered):'';
     const list=$('kanaList');list.innerHTML='';
     state.reviewHistory.forEach(({kana,ok})=>{const e=document.createElement('button'),status=reviewStatusUi[titleLanguage][ok?'correct':'wrong'];e.type='button';e.className=`kana-tag ${ok?'correct':'wrong'}`;e.textContent=kana;e.setAttribute('aria-label',`${kana}・${status}・${reviewUi[titleLanguage]}`);e.addEventListener('click',()=>speak(kana,false));list.appendChild(e)});
-    $('learningTip').textContent=text.tip(state.correct);$('shareStatus').textContent='';$('shareStatus').classList.remove('is-manual');$('resultShareBtn').disabled=false;$('instagramShareBtn').disabled=true;$('saveResultImageBtn').disabled=true;$('resultShareLabel').textContent=runnerLinksUi[titleLanguage][0];show('result');trackGameEvent('game_result_view');const session=resultSession;prepareResultImage(resultSnapshot).then(()=>{if(session===resultSession){$('instagramShareBtn').disabled=false;$('saveResultImageBtn').disabled=false}});
+    $('learningTip').textContent=text.tip(state.correct);$('shareStatus').textContent='';$('shareStatus').classList.remove('is-manual');$('resultShareBtn').disabled=false;$('resultShareLabel').textContent=runnerLinksUi[titleLanguage][0];show('result');trackGameEvent('game_result_view');resultImagePromise=null;resultImageFileCache=null;resultImageGeneration++;
   }
 
   function rounded(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
@@ -1380,19 +1379,19 @@
     const session=resultSession,result=resultSnapshot,uiText=resultShareUi[result.language];
     try{const file=await resultImageFile();if(!file)throw new Error('Image unavailable');trackGameEvent('game_image_save',{share_channel:channel,button_type:channel==='instagram'?'sub':'tool',button_label:channel==='instagram'?'Instagram':'Save Image',share_format:'image'},result);downloadFile(file);return true}catch(_){trackGameEvent('game_share_error',{share_channel:channel,button_type:channel==='instagram'?'sub':'tool',button_label:channel==='instagram'?'Instagram':'Save Image',share_format:'image'},result);setShareStatus(uiText.saveFailed,false,session);return false}
   }
-  async function copyShareLink(channel='copy_link'){
-    const session=resultSession,result=resultSnapshot,url=shareUrl(channel),uiText=resultShareUi[result.language];try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(url);trackGameEvent('game_link_copy',{share_channel:channel,button_type:channel==='copy_link'?'tool':'sub',button_label:channel==='copy_link'?'Copy Link':'Instagram',share_format:'url'},result);setShareStatus(uiText.copied,false,session);return true}catch(_){trackGameEvent('game_share_error',{share_channel:channel,button_type:channel==='copy_link'?'tool':'sub',button_label:channel==='copy_link'?'Copy Link':'Instagram',share_format:'url'},result);setShareStatus(`${uiText.copyFailed} ${url}`,true,session);return false}
+  async function copyShareLink(channel='copy_link',includeResult=false){
+    const session=resultSession,result=resultSnapshot,url=shareUrl(channel),uiText=resultShareUi[result.language],content=includeResult?shareText(result)+'\n\n'+url:url;try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');await navigator.clipboard.writeText(content);trackGameEvent(includeResult?'game_share_text_copy':'game_link_copy',{share_channel:channel,button_type:channel==='copy_link'?'tool':'sub',button_label:channel==='copy_link'?'Copy Link':'Instagram',share_format:'url'},result);setShareStatus(uiText.copied,false,session);return true}catch(_){trackGameEvent('game_share_error',{share_channel:channel,button_type:channel==='copy_link'?'tool':'sub',button_label:channel==='copy_link'?'Copy Link':'Instagram',share_format:'url'},result);setShareStatus(`${uiText.copyFailed} ${content}`,true,session);return false}
   }
   async function shareResultNative(){
     const session=resultSession,result=resultSnapshot,button=$('resultShareBtn'),uiText=resultShareUi[result.language];let shareFormat='text',textData=null;if(button.disabled)return;button.disabled=true;$('resultShareLabel').textContent=uiText.sharing;trackGameEvent('game_share_click',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0]},result);
     try{
-      if(!navigator.share){setShareStatus(uiText.fallback,false,session);trackGameEvent('game_share_fallback',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);return}
+      if(!navigator.share){setShareStatus(uiText.fallback,false,session);trackGameEvent('game_share_fallback',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);await copyShareLink('copy_link',true);return}
       const file=resultImageFileCache,url=shareUrl('native');textData={title:'Amaterasu Learning Runner',text:shareText(result),url};let data=textData;
       const imageData=file?{title:'Amaterasu Learning Runner',text:`${shareText(result)}\n\n${url}`,files:[file]}:null;if(imageData&&navigator.canShare?.(imageData)){data=imageData;shareFormat='image'}
-      await navigator.share(data);trackGameEvent('game_share_handoff',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:shareFormat},result);setShareStatus('',false,session);
+      trackGameEvent('game_share_invoke',{share_channel:'native',share_format:shareFormat},result);await navigator.share(data);trackGameEvent('game_share_handoff',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:shareFormat},result);setShareStatus('',false,session);
     }catch(error){
       if(error?.name==='AbortError')trackGameEvent('game_share_cancel',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'unknown'},result);
-      else if(shareFormat==='image'&&textData){try{await navigator.share(textData);trackGameEvent('game_share_handoff',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);setShareStatus('',false,session)}catch(retryError){if(retryError?.name==='AbortError')trackGameEvent('game_share_cancel',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);else{trackGameEvent('game_share_error',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);setShareStatus(uiText.fallback,false,session)}}}
+      else if(shareFormat==='image'&&textData){try{trackGameEvent('game_share_invoke',{share_channel:'native',share_format:'text'},result);await navigator.share(textData);trackGameEvent('game_share_handoff',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);setShareStatus('',false,session)}catch(retryError){if(retryError?.name==='AbortError')trackGameEvent('game_share_cancel',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);else{trackGameEvent('game_share_error',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);setShareStatus(uiText.fallback,false,session)}}}
       else{trackGameEvent('game_share_error',{share_channel:'native',button_type:'main',button_label:runnerLinksUi[result.language][0],share_format:'text'},result);setShareStatus(uiText.fallback,false,session)}
     }finally{if(session===resultSession){button.disabled=false;$('resultShareLabel').textContent=runnerLinksUi[result.language][0]}}
   }
