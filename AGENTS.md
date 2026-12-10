@@ -123,6 +123,8 @@ Zora images load lazily through a dedicated animation map. Do not force them int
 
 - Website URL: <https://kamixnihongo.com/>.
 - Share controls use the Web Share API with clipboard fallback.
+- Result praise uses the correct-answer thresholds in `asset/js/runner-achievements.js`, with overrides for final evolution and flawless runs. Result images are generated on demand.
+- The result banner uses the ToyoLinks shrine preview and a dedicated two-frame chest-up portrait at `asset/banner/amaterasu-home-portrait.webp`. Keep its loop in frame order 3 → 4 and show only frame 3 when reduced motion is requested.
 - The user wants the supplied logo displayed, but the original image still needs to be placed in the repository (suggested path: `asset/brand/kamixnihongo.png`). Do not synthesize or redraw the brand logo.
 
 Do not guess individual Zora frame semantics beyond the file-level names if a visual decision affects gameplay. Inspect the strips and, when necessary, ask the user which frames should represent standing, landing, defeated, and stage movement.

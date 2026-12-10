@@ -160,9 +160,11 @@ Basic contains the 46 standard kana. Extended contains 58 voiced, semi-voiced, a
 
 ## Sharing and brand links
 
-- Title and result screens include a share action using the Web Share API.
-- Browsers without Web Share copy the share text and URL to the clipboard.
-- Website links point to <https://kamixnihongo.com/>.
+- The title screen shares the game URL. The result screen places sharing below the scores and above kana review. The main action shares a 1080 × 1920 PNG when the image is ready and the browser supports file sharing. It otherwise uses text and the game URL, with clipboard fallback when Web Share is unavailable.
+- Result sharing includes Instagram, X, WhatsApp, Facebook, and LINE, plus separate Save my achievement and Copy Link actions. The PNG is generated on demand when saving. Instagram starts a download and copies the link for use in a post. When clipboard access fails, the status message provides selectable share content.
+- Result praise uses the correct-answer thresholds in `asset/js/runner-achievements.js`. The final evolution milestone takes priority, followed by a flawless run with at least one answer.
+- The result banner links directly to the shrine home at <https://kamixnihongo.com/> and includes a query parameter that identifies the runner. Its ToyoLinks map preview uses `asset/banner/toylinks-preview.webp`. The speech bubble promotes other games and daily omikuji. The localized link label reads “Visit my website: Kami × Nihongo!” in English.
+- The banner’s chest-up Amaterasu portraits come from the supplied `3.png` and `4.png`, combined left to right in `asset/banner/amaterasu-home-portrait.webp`. The result screen alternates frames 3 and 4 every 600 ms. When reduced motion is requested, it shows frame 3 only.
 - A compact `KAMIXNIHONGO.COM` wordmark is used until the supplied logo is added as a repository asset.
 
 ## Stage structure

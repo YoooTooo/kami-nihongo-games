@@ -75,15 +75,16 @@
     .result-home-banner{display:block;overflow:hidden;border:2px solid #5c4b71;background:#27203a;color:#fff4cd;text-decoration:none;text-align:left;cursor:pointer;transition:filter .15s ease,transform .15s ease}
     .result-home-scene{position:relative;display:grid;min-height:90px;grid-template-columns:32% minmax(0,1fr);gap:5px;align-items:start;padding:7px 7px 4px;overflow:hidden;background:#332642 center/cover;isolation:isolate}
     .result.active .result-home-scene{background-image:url('asset/banner/toylinks-preview.webp')}
-    .result-home-character{position:absolute;z-index:-1;bottom:-8px;left:0;width:clamp(82px,33%,122px);aspect-ratio:1;background-size:1400% 100%;background-position:0 0;background-repeat:no-repeat;image-rendering:pixelated}
-    .result.active .result-home-character{background-image:url('asset/charactor/amaterasu/nomal.png?v=20261204')}
-    .result-home-speech{grid-column:2;justify-self:start;position:relative;max-width:185px;padding:3px 5px;border:2px solid #332642;background:#fff4cd;color:#27203a;font-size:clamp(11px,3.1vw,13px);font-weight:900;line-height:1.25}
+    .result-home-character{position:absolute;z-index:-1;bottom:0;left:0;width:clamp(100px,38%,145px);aspect-ratio:13/7;background-size:200% 100%;background-position:left top;background-repeat:no-repeat}
+    .result.active .result-home-character{background-image:url('asset/banner/amaterasu-home-portrait.webp');animation:result-home-portrait 1.2s steps(1,end) infinite}
+    @keyframes result-home-portrait{50%{background-position:right top}}
+    .result-home-speech{grid-column:2;justify-self:start;position:relative;max-width:185px;padding:4px 7px;border:2px solid #332642;border-radius:12px;background:#fff4cd;color:#27203a;font-size:clamp(11px,3.1vw,13px);font-weight:900;line-height:1.25}
     .result-home-speech::before{content:"";position:absolute;left:-6px;top:50%;width:8px;height:8px;background:inherit;border-left:2px solid #332642;border-bottom:2px solid #332642;transform:translateY(-50%) rotate(45deg)}
     .result-home-cta{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 9px;font-size:13px;font-weight:900;line-height:1.3}
     @media(hover:hover){.result-home-banner:hover{filter:brightness(1.12)}}
     .result-home-banner:focus-visible{outline:3px solid #ffc94a;outline-offset:2px}
     .result-home-banner:active{filter:brightness(.92);transform:translateY(1px)}
-    @media(prefers-reduced-motion:reduce){.result-home-banner{transition:none}.result-home-banner:active{transform:none}}
+    @media(prefers-reduced-motion:reduce){.result-home-banner{transition:none}.result-home-banner:active{transform:none}.result.active .result-home-character{animation:none}}
     .title-brand-actions .brand-link{display:flex;align-items:center;justify-content:center;gap:4px;padding:4px;font-size:11px;line-height:1.25}
     .share-action-icon{width:1.15em;height:1.15em;flex:none;vertical-align:middle}
     .result-share-actions{container-type:inline-size;display:grid;gap:5px;margin:9px 0 12px}
@@ -300,7 +301,7 @@
           <span class="result-home-character" aria-hidden="true"></span>
           <span id="resultHomeSpeech" class="result-home-speech">More games to play! Try our daily Omikuji, too!</span>
         </span>
-        <span class="result-home-cta"><span id="resultHomeLabel">Explore Kami × Nihongo!</span><span aria-hidden="true">›</span></span>
+        <span class="result-home-cta"><span id="resultHomeLabel">Visit my website: Kami × Nihongo!</span><span aria-hidden="true">›</span></span>
       </a>
       </div>
     </div>
@@ -378,11 +379,11 @@
     ko:{save:'이미지 저장',copy:'링크 복사',copied:'복사 완료!',fallback:'아래 공유 방법을 선택하세요.',imageSaved:'이미지 다운로드를 시작했습니다.',saved:'다운로드를 시작했습니다. Instagram에 이미지를 추가하고 복사한 링크를 붙여 넣으세요.',saveFailed:'이미지를 만들 수 없습니다. 게임 링크는 계속 공유할 수 있습니다.',copyFailed:'이 게임 링크를 직접 복사하세요:',sharing:'준비 중…',challenge:'제 점수를 넘을 수 있나요?'}
   };
   const runnerLinksUi={
-    en:['Share my achievement!','Share this game!','More Games & Daily Fortune','More games to play! Try our daily Omikuji, too!','Explore Kami × Nihongo!'],
-    ja:['自分の達成した成果をシェア！','このゲームを友達に教える','他のゲーム・おみくじ','他のゲームもあるよ！ おみくじも引けるよ！','Kami × Nihongoの世界へ！'],
-    es:['¡Comparte tus logros!','¡Comparte este juego!','Más juegos y fortuna diaria','¡Más juegos y omikuji diario!','¡Explora Kami × Nihongo!'],
-    zh:['分享我的学习成果！','分享这个游戏！','更多游戏与每日运势','还有其他游戏，也可以抽签哦！','探索 Kami × Nihongo 的世界！'],
-    ko:['내 학습 성과 공유하기!','이 게임 공유하기!','다른 게임과 오늘의 운세','다른 게임도 있어! 오늘의 운세도 뽑아 봐!','Kami × Nihongo의 세계로!']
+    en:['Share my achievement!','Share this game!','More Games & Daily Fortune','More games to play! Try our daily Omikuji, too!','Visit my website: Kami × Nihongo!'],
+    ja:['自分の達成した成果をシェア！','このゲームを友達に教える','他のゲーム・おみくじ','他のゲームもあるよ！ おみくじも引けるよ！','私のサイト、Kami × Nihongoへ！'],
+    es:['¡Comparte tus logros!','¡Comparte este juego!','Más juegos y fortuna diaria','¡Más juegos y omikuji diario!','¡Visita mi web: Kami × Nihongo!'],
+    zh:['分享我的学习成果！','分享这个游戏！','更多游戏与每日运势','还有其他游戏，也可以抽签哦！','来我的网站 Kami × Nihongo 看看吧！'],
+    ko:['내 학습 성과 공유하기!','이 게임 공유하기!','다른 게임과 오늘의 운세','다른 게임도 있어! 오늘의 운세도 뽑아 봐!','내 웹사이트 Kami × Nihongo에 놀러 와!']
   };
   const achievementUi={
     en:['Every journey starts somewhere!','Great start!','Fantastic!','Amazing progress!','Impressive!','Incredible!','Absolutely amazing!','Legendary!','Flawless!','Final form unlocked!'],
