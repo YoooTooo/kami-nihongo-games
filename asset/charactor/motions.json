@@ -450,6 +450,14 @@
         {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
       ]
     },
+    "water-splash-medium": {
+      "label": "水鉄砲-スプラッシュ(中)",
+      "source": "ゾラ_水鉄砲-スプラッシュ(中).png",
+      "image": "zora/motions/water-splash-medium.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
+      ]
+    },
     "water-splash-small": {
       "label": "水鉄砲-スプラッシュ(小)",
       "source": "ゾラ_水鉄砲-スプラッシュ(小).png",
