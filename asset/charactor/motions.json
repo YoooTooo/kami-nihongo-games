@@ -434,6 +434,14 @@
         {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
       ]
     },
+    "water-shot-medium": {
+      "label": "水鉄砲-シュート(中)",
+      "source": "ゾラ_水鉄砲-シュート(大).png",
+      "image": "zora/motions/water-shot-medium.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
+      ]
+    },
     "water-shot-small": {
       "label": "水鉄砲-シュート(小)",
       "source": "ゾラ_水鉄砲-シュート(小).png",
