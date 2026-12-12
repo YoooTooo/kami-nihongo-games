@@ -56,6 +56,20 @@ asset/
 
 Do not rename the existing `charactor` directory even though the spelling is nonstandard; all runtime references and asset conventions currently use it.
 
+## Character motion assets
+
+Attack, stance, and effect sprites are under `asset/charactor/amaterasu/motions/` and `asset/charactor/zora/motions/`. The shared catalog at `asset/charactor/motions.json` maps character and motion IDs to transparent WebP atlases and their ordered frames. Each entry includes the Japanese motion name and the original PNG filename.
+
+Resolve `image` relative to the catalog URL and load it when the motion is needed. For Canvas, read each frame's source rectangle and draw it at the character or effect position using its pixel origin. Playback speed and looping are set by the game.
+
+```js
+const { x, y, w, h, originX, originY } = motion.frames[frameIndex];
+ctx.drawImage(atlas, x, y, w, h,
+  actorX - originX * scale, actorY - originY * scale, w * scale, h * scale);
+```
+
+Amaterasu's cutter, wave, guard, and dash use one row each from their shared source sheet. The full-width beam is one frame. Zora's combo sheet has a shared attack sequence. The combo uses source frames 1–8 and the book-strike uppercut uses frames 3–12, including the landing.
+
 ## Current game flow
 
 1. The title screen displays language and handedness options.

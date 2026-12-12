@@ -1,0 +1,515 @@
+{"characters": {
+  "amaterasu": {
+    "uppercut": {
+      "label": "アッパー",
+      "source": "アマテラス_アッパー.png",
+      "image": "amaterasu/motions/uppercut.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "cutter": {
+      "label": "カッター",
+      "source": "アマテラス_カッター_波動_ガード_神速.png",
+      "image": "amaterasu/motions/cutter.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "wave": {
+      "label": "波動",
+      "source": "アマテラス_カッター_波動_ガード_神速.png",
+      "image": "amaterasu/motions/wave.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "guard": {
+      "label": "ガード",
+      "source": "アマテラス_カッター_波動_ガード_神速.png",
+      "image": "amaterasu/motions/guard.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "god-speed": {
+      "label": "神速",
+      "source": "アマテラス_カッター_波動_ガード_神速.png",
+      "image": "amaterasu/motions/god-speed.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 256},
+        {"x": 265, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 256},
+        {"x": 530, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 256},
+        {"x": 795, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 256},
+        {"x": 1060, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 256}
+      ]
+    },
+    "beam-effect": {
+      "label": "ビーム(ビーム)",
+      "source": "アマテラス_ビーム(ビーム).png",
+      "image": "amaterasu/motions/beam-effect.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 1024, "y": 0, "w": 256, "h": 253, "originX": 47, "originY": 126},
+        {"x": 1280, "y": 0, "w": 256, "h": 253, "originX": 47, "originY": 126},
+        {"x": 1536, "y": 0, "w": 256, "h": 253, "originX": 47, "originY": 126},
+        {"x": 1792, "y": 0, "w": 256, "h": 253, "originX": 47, "originY": 126},
+        {"x": 2048, "y": 0, "w": 1041, "h": 252, "originX": 47, "originY": 126},
+        {"x": 3089, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 3345, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 3601, "y": 0, "w": 256, "h": 256, "originX": 47, "originY": 128},
+        {"x": 0, "y": 256, "w": 256, "h": 256, "originX": 47, "originY": 128}
+      ]
+    },
+    "beam-cast": {
+      "label": "ビーム(モーション)",
+      "source": "アマテラス_ビーム(モーション).png",
+      "image": "amaterasu/motions/beam-cast.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 253, "h": 240, "originX": 126, "originY": 240},
+        {"x": 253, "y": 0, "w": 260, "h": 240, "originX": 130, "originY": 240},
+        {"x": 513, "y": 0, "w": 261, "h": 240, "originX": 130, "originY": 240},
+        {"x": 774, "y": 0, "w": 254, "h": 240, "originX": 127, "originY": 240},
+        {"x": 1028, "y": 0, "w": 253, "h": 256, "originX": 126, "originY": 256},
+        {"x": 1281, "y": 0, "w": 260, "h": 256, "originX": 130, "originY": 256},
+        {"x": 1541, "y": 0, "w": 261, "h": 256, "originX": 130, "originY": 256},
+        {"x": 1802, "y": 0, "w": 254, "h": 256, "originX": 127, "originY": 256}
+      ]
+    },
+    "holy-ray": {
+      "label": "ホーリーレイ",
+      "source": "アマテラス_ホーリーレイ.png",
+      "image": "amaterasu/motions/holy-ray.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "side-idle": {
+      "label": "横向きたちモーション",
+      "source": "アマテラス_横向きたちモーション.png",
+      "image": "amaterasu/motions/side-idle.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 126, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 252, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 378, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 504, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 630, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 756, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 882, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256}
+      ]
+    },
+    "front": {
+      "label": "真正面",
+      "source": "アマテラス_真正面.png",
+      "image": "amaterasu/motions/front.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "thinking": {
+      "label": "考え中",
+      "source": "アマテラス_考え中.png",
+      "image": "amaterasu/motions/thinking.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 126, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 252, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 378, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 504, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 630, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 756, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 882, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256}
+      ]
+    },
+    "purification": {
+      "label": "邪気払い",
+      "source": "アマテラス_邪気払い.png",
+      "image": "amaterasu/motions/purification.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    }
+  },
+  "zora": {
+    "super-combo": {
+      "label": "スーパーコンボ",
+      "source": "ゾラ_スーパーコンボ_本殴りアッパー.png",
+      "image": "zora/motions/super-combo.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 257, "h": 225, "originX": 128, "originY": 225},
+        {"x": 257, "y": 0, "w": 257, "h": 225, "originX": 128, "originY": 225},
+        {"x": 514, "y": 0, "w": 257, "h": 225, "originX": 128, "originY": 225},
+        {"x": 771, "y": 0, "w": 257, "h": 225, "originX": 128, "originY": 225},
+        {"x": 1028, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1285, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1542, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1799, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "book-strike-uppercut": {
+      "label": "本殴りアッパー",
+      "source": "ゾラ_スーパーコンボ_本殴りアッパー.png",
+      "image": "zora/motions/book-strike-uppercut.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 257, "h": 225, "originX": 128, "originY": 225},
+        {"x": 257, "y": 0, "w": 257, "h": 225, "originX": 128, "originY": 225},
+        {"x": 514, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 771, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1028, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1285, "y": 0, "w": 257, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1542, "y": 0, "w": 257, "h": 202, "originX": 128, "originY": 202},
+        {"x": 1799, "y": 0, "w": 257, "h": 202, "originX": 128, "originY": 202},
+        {"x": 2056, "y": 0, "w": 257, "h": 202, "originX": 128, "originY": 202},
+        {"x": 2313, "y": 0, "w": 257, "h": 202, "originX": 128, "originY": 202}
+      ]
+    },
+    "paper-fan-dash": {
+      "label": "ダッシュハリセン",
+      "source": "ゾラ_ダッシュハリセン.png",
+      "image": "zora/motions/paper-fan-dash.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 182, "h": 256, "originX": 91, "originY": 256},
+        {"x": 182, "y": 0, "w": 188, "h": 256, "originX": 94, "originY": 256},
+        {"x": 370, "y": 0, "w": 187, "h": 256, "originX": 93, "originY": 256},
+        {"x": 557, "y": 0, "w": 185, "h": 256, "originX": 92, "originY": 256},
+        {"x": 742, "y": 0, "w": 190, "h": 256, "originX": 95, "originY": 256},
+        {"x": 932, "y": 0, "w": 198, "h": 256, "originX": 99, "originY": 256},
+        {"x": 1130, "y": 0, "w": 179, "h": 256, "originX": 89, "originY": 256},
+        {"x": 1309, "y": 0, "w": 179, "h": 256, "originX": 89, "originY": 256}
+      ]
+    },
+    "paper-fan-slap-large": {
+      "label": "ハリセンビンタ(大)",
+      "source": "ゾラ_ハリセンビンタ(大).png",
+      "image": "zora/motions/paper-fan-slap-large.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "paper-fan-slap-small": {
+      "label": "ハリセンビンタ(小)",
+      "source": "ゾラ_ハリセンビンタ(小).png",
+      "image": "zora/motions/paper-fan-slap-small.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "fighting-pose": {
+      "label": "ファイティング",
+      "source": "ゾラ_ファイティング.png",
+      "image": "zora/motions/fighting-pose.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 234, "h": 256, "originX": 117, "originY": 256}
+      ]
+    },
+    "thinking": {
+      "label": "思考中",
+      "source": "ゾラ_思考中.png",
+      "image": "zora/motions/thinking.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 126, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 252, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 378, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 504, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 630, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 756, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 882, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256}
+      ]
+    },
+    "battle-ready": {
+      "label": "戦闘スタンバイ",
+      "source": "ゾラ_戦闘スタンバイ.png",
+      "image": "zora/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "book-uppercut": {
+      "label": "本アッパーカット",
+      "source": "ゾラ_本アッパーカット.png",
+      "image": "zora/motions/book-uppercut.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 189, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 378, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 567, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 756, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 945, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 1134, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256},
+        {"x": 1323, "y": 0, "w": 189, "h": 256, "originX": 94, "originY": 256}
+      ]
+    },
+    "book-strike-up": {
+      "label": "本殴り(上)",
+      "source": "ゾラ_本殴り(上).png",
+      "image": "zora/motions/book-strike-up.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "book-strike-side": {
+      "label": "本殴り(横)",
+      "source": "ゾラ_本殴り(横).png",
+      "image": "zora/motions/book-strike-side.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "side-idle": {
+      "label": "横向きたちモーション",
+      "source": "ゾラ_横向きたちモーション.png",
+      "image": "zora/motions/side-idle.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 126, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 252, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 378, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 504, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 630, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 756, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256},
+        {"x": 882, "y": 0, "w": 126, "h": 256, "originX": 63, "originY": 256}
+      ]
+    },
+    "water-gun-medium": {
+      "label": "水鉄砲(中)",
+      "source": "ゾラ_水鉄砲(中).png",
+      "image": "zora/motions/water-gun-medium.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "water-gun-small": {
+      "label": "水鉄砲(小)",
+      "source": "ゾラ_水鉄砲(小).png",
+      "image": "zora/motions/water-gun-small.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2048, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2304, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2560, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 2816, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3072, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3328, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3584, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256},
+        {"x": 3840, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "water-shot-large": {
+      "label": "水鉄砲-シュート(大)",
+      "source": "ゾラ_水鉄砲-シュート(大).png",
+      "image": "zora/motions/water-shot-large.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
+      ]
+    },
+    "water-shot-small": {
+      "label": "水鉄砲-シュート(小)",
+      "source": "ゾラ_水鉄砲-シュート(小).png",
+      "image": "zora/motions/water-shot-small.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
+      ]
+    },
+    "water-splash-large": {
+      "label": "水鉄砲-スプラッシュ(大)",
+      "source": "ゾラ_水鉄砲-スプラッシュ(大).png",
+      "image": "zora/motions/water-splash-large.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
+      ]
+    },
+    "water-splash-small": {
+      "label": "水鉄砲-スプラッシュ(小)",
+      "source": "ゾラ_水鉄砲-スプラッシュ(小).png",
+      "image": "zora/motions/water-splash-small.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 768, "h": 256, "originX": 384, "originY": 128}
+      ]
+    },
+    "front": {
+      "label": "真正面",
+      "source": "ゾラ_真正面.png",
+      "image": "zora/motions/front.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
+      ]
+    },
+    "scooter-attack": {
+      "label": "電動キックボードアタック",
+      "source": "ゾラ_電動キックボードアタック.png",
+      "image": "zora/motions/scooter-attack.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 229, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 458, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 687, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 916, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 1145, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 1374, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256},
+        {"x": 1603, "y": 0, "w": 229, "h": 256, "originX": 114, "originY": 256}
+      ]
+    },
+    "magic-book-hookshot": {
+      "label": "魔本フックショット",
+      "source": "ゾラ_魔本フックショット.png",
+      "image": "zora/motions/magic-book-hookshot.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 194, "h": 256, "originX": 97, "originY": 256},
+        {"x": 194, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 256},
+        {"x": 395, "y": 0, "w": 199, "h": 256, "originX": 99, "originY": 256},
+        {"x": 594, "y": 0, "w": 198, "h": 256, "originX": 99, "originY": 256},
+        {"x": 792, "y": 0, "w": 203, "h": 256, "originX": 101, "originY": 256},
+        {"x": 995, "y": 0, "w": 211, "h": 256, "originX": 105, "originY": 256},
+        {"x": 1206, "y": 0, "w": 191, "h": 256, "originX": 95, "originY": 256},
+        {"x": 1397, "y": 0, "w": 191, "h": 256, "originX": 95, "originY": 256}
+      ]
+    },
+    "water-gun-sniper": {
+      "label": "水鉄砲スナイパー連続アクション",
+      "source": "ゾラの水鉄砲スナイパー連続アクション.png",
+      "image": "zora/motions/water-gun-sniper.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 127, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 254, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 381, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 508, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 635, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 762, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256},
+        {"x": 889, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256}
+      ]
+    }
+  }
+}}
