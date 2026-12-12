@@ -93,12 +93,12 @@ The active mode currently uses these 46 basic hiragana:
 らりるれろ わをん
 ```
 
-Hiragana and Katakana share fixed MP3 files under `asset/audio/kana/amaterasu/`. They were generated in row-sized context with VOICEPEAK `Japanese Female 2`, converted through Applio `amaterasu.pth`, split on the silent gaps, and normalized. Basic contains 46 files and Extended contains 58; the two scripts reuse the same pronunciations without duplicating audio.
+Hiragana and Katakana share fixed MP3 files under `asset/audio/kana/amaterasu/`. The sources include VOICEPEAK `Japanese Female 2` and the December 13, 2026 recordings for 12 Basic and 27 Extended sounds. Both sources were converted through Applio `amaterasu.pth`, split on the silent gaps, and normalized. Basic contains 46 files and Extended contains 58; the two scripts reuse the same pronunciations without duplicating audio.
 
 - Game questions and replay button: play the fixed file twice with a short pause.
 - Result cards: speak once.
 - Files load on demand; the game does not preload all 104 files at startup.
-- `ん` comes from a deliberately lengthened `ンー` source. `は`, `へ`, and `を` were generated from `ハ`, `ヘ`, and `ヲ` to prevent particle readings.
+- `ん` and `へ` come from the December 13 recordings. `は` and `を` were generated from `ハ` and `ヲ` to prevent particle readings.
 - While speaking, BGM continues at an absolute volume of 1% and returns to its configured level afterward.
 - Web Speech is the fallback if a fixed kana MP3 cannot be played.
 
