@@ -141,6 +141,21 @@
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 256}
       ]
     },
+    "battle-ready": {
+      "label": "戦闘スタンバイ",
+      "source": "アマテラス_戦闘スタンバイ.png",
+      "image": "amaterasu/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 201, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 402, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 603, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 804, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 1005, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 1206, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249},
+        {"x": 1407, "y": 0, "w": 201, "h": 256, "originX": 100, "originY": 249}
+      ]
+    },
     "thinking": {
       "label": "考え中",
       "source": "アマテラス_考え中.png",
