@@ -542,5 +542,127 @@
         {"x": 889, "y": 0, "w": 127, "h": 256, "originX": 63, "originY": 256}
       ]
     }
+  },
+  "rinne": {
+    "attack-unnamed": {
+      "label": "名称未設定の攻撃",
+      "source": "凛音_.png",
+      "image": "rinne/motions/attack-unnamed.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242}
+      ]
+    },
+    "stand-right": {
+      "label": "右立ち絵",
+      "source": "凛音_右立ち絵_右歩き.png",
+      "image": "rinne/motions/stand-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234}
+      ]
+    },
+    "walk-right": {
+      "label": "右歩き",
+      "source": "凛音_右立ち絵_右歩き.png",
+      "image": "rinne/motions/walk-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234},
+        {"x": 155, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234},
+        {"x": 310, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234},
+        {"x": 465, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234}
+      ]
+    },
+    "stand-left": {
+      "label": "左立ち絵",
+      "source": "凛音_左立ち絵_左歩き.png",
+      "image": "rinne/motions/stand-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234}
+      ]
+    },
+    "walk-left": {
+      "label": "左歩き",
+      "source": "凛音_左立ち絵_左歩き.png",
+      "image": "rinne/motions/walk-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234},
+        {"x": 155, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234},
+        {"x": 310, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234},
+        {"x": 465, "y": 0, "w": 155, "h": 256, "originX": 77, "originY": 234}
+      ]
+    },
+    "niten-sho": {
+      "label": "弐天昇",
+      "source": "凛音_弐天昇.png",
+      "image": "rinne/motions/niten-sho.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242}
+      ]
+    },
+    "straight-punch": {
+      "label": "正拳突き",
+      "source": "凛音_正拳突き.png",
+      "image": "rinne/motions/straight-punch.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242}
+      ]
+    },
+    "rock-breaking-fist": {
+      "label": "破岩拳",
+      "source": "凛音_破岩拳.png",
+      "image": "rinne/motions/rock-breaking-fist.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242}
+      ]
+    },
+    "bag": {
+      "label": "鞄",
+      "source": "凛音_鞄.png",
+      "image": "rinne/motions/bag.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 69, "h": 72, "originX": 34, "originY": 71}
+      ]
+    },
+    "bag-hammer": {
+      "label": "鞄槌",
+      "source": "凛音_鞄槌.png",
+      "image": "rinne/motions/bag-hammer.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242},
+        {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242}
+      ]
+    }
   }
 }}
