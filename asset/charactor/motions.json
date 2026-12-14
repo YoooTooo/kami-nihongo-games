@@ -664,5 +664,142 @@
         {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 242}
       ]
     }
+  },
+  "toyo-sensei": {
+    "standby": {
+      "label": "スタンバイ",
+      "source": "トヨ先生_スタンバイ.png",
+      "image": "toyo-sensei/motions/standby.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 236, "h": 256, "originX": 118, "originY": 251},
+        {"x": 236, "y": 0, "w": 236, "h": 256, "originX": 118, "originY": 251},
+        {"x": 472, "y": 0, "w": 236, "h": 256, "originX": 118, "originY": 251},
+        {"x": 708, "y": 0, "w": 236, "h": 256, "originX": 118, "originY": 251}
+      ]
+    },
+    "cursed-flight-medium": {
+      "label": "呪われ飛ばされ(中)",
+      "source": "トヨ先生_呪われ飛ばされ(中).png",
+      "image": "toyo-sensei/motions/cursed-flight-medium.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 213, "h": 256, "originX": 106, "originY": 128},
+        {"x": 213, "y": 0, "w": 213, "h": 256, "originX": 106, "originY": 128},
+        {"x": 426, "y": 0, "w": 213, "h": 256, "originX": 106, "originY": 128}
+      ]
+    },
+    "cursed-flight-large": {
+      "label": "呪われ飛ばされ(大)",
+      "source": "トヨ先生_呪われ飛ばされ(大).png",
+      "image": "toyo-sensei/motions/cursed-flight-large.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 208, "h": 256, "originX": 104, "originY": 128},
+        {"x": 208, "y": 0, "w": 208, "h": 256, "originX": 104, "originY": 128},
+        {"x": 416, "y": 0, "w": 208, "h": 256, "originX": 104, "originY": 128}
+      ]
+    },
+    "cursed-flight-small": {
+      "label": "呪われ飛ばされ(小)",
+      "source": "トヨ先生_呪われ飛ばされ(小).png",
+      "image": "toyo-sensei/motions/cursed-flight-small.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 239, "h": 256, "originX": 119, "originY": 128},
+        {"x": 239, "y": 0, "w": 239, "h": 256, "originX": 119, "originY": 128},
+        {"x": 478, "y": 0, "w": 239, "h": 256, "originX": 119, "originY": 128}
+      ]
+    },
+    "cannon-launch": {
+      "label": "大砲発射",
+      "source": "トヨ先生_大砲発射_体勢変更.png",
+      "image": "toyo-sensei/motions/cannon-launch.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 301, "h": 256, "originX": 150, "originY": 128}
+      ]
+    },
+    "change-posture": {
+      "label": "体勢変更",
+      "source": "トヨ先生_大砲発射_体勢変更.png",
+      "image": "toyo-sensei/motions/change-posture.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 301, "h": 256, "originX": 150, "originY": 128}
+      ]
+    },
+    "hit": {
+      "label": "殴られ",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/hit.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 226}
+      ]
+    },
+    "ground-roll-1": {
+      "label": "地面回転1",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/ground-roll-1.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 226}
+      ]
+    },
+    "ground-roll-2": {
+      "label": "地面回転2",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/ground-roll-2.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 213}
+      ]
+    },
+    "seated": {
+      "label": "尻もち",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/seated.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 225}
+      ]
+    },
+    "finish-3": {
+      "label": "終了3",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/finish-3.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 215}
+      ]
+    },
+    "finish-1": {
+      "label": "終了1",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/finish-1.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 209}
+      ]
+    },
+    "finish-2": {
+      "label": "終了2",
+      "source": "トヨ先生_殴られ_地面回転1_地面回転2_尻もち_終了3_終了1_終了2.png",
+      "image": "toyo-sensei/motions/finish-2.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 269, "h": 256, "originX": 134, "originY": 233}
+      ]
+    },
+    "roll-and-land": {
+      "label": "転がり尻もち",
+      "source": "トヨ先生_転がり尻もち.png",
+      "image": "toyo-sensei/motions/roll-and-land.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 236},
+        {"x": 265, "y": 0, "w": 265, "h": 256, "originX": 132, "originY": 236}
+      ]
+    },
+    "flight": {
+      "label": "飛ばされ",
+      "source": "トヨ先生_飛ばされ.png",
+      "image": "toyo-sensei/motions/flight.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128},
+        {"x": 227, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128},
+        {"x": 454, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128},
+        {"x": 681, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128},
+        {"x": 908, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128},
+        {"x": 1135, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128}
+      ]
+    }
   }
 }}
