@@ -74,6 +74,8 @@ Rinne has separate left- and right-facing stand and walk clips. Her attack sheet
 
 Rinne's transformed form, Jelrinne, is registered as `jelrinne` in the catalog. Call `loadRinneMotion(motion, facing, "jelrinne")` for her stand, walk, dark impact, dark hammer, taunt, and dark mist animations. The dark hammer uses the held bag in the sprite. Other attacks and taunt reuse Rinne's grounded bag with the same facing-dependent draw order.
 
+Jelrinne's taunt has an optional laugh loop on frames 5 and 6. The catalog stores the inclusive zero-based range in `loop.startFrame` and `loop.endFrame`. Pass `{ loopRepeats: 3 }` as the fourth argument to `loadRinneMotion("taunt", facing, "jelrinne", { loopRepeats: 3 })` to repeat those two frames three additional times before frames 7 and 8. Use the returned `frameCount` for playback. The default is one pass through all eight frames.
+
 ## Current game flow
 
 1. The title screen displays language and handedness options.

@@ -875,6 +875,7 @@
       "label": "挑発",
       "source": "ジェリンネ_挑発.jpeg",
       "image": "jelrinne/motions/taunt.webp",
+      "loop": {"startFrame": 4, "endFrame": 5},
       "frames": [
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
         {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},

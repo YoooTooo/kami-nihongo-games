@@ -15,7 +15,7 @@ function drawFrame(ctx, image, frame, x, y, scale, flip = false) {
   ctx.restore();
 }
 
-export async function loadRinneMotion(motion, facing, form = "rinne") {
+export async function loadRinneMotion(motion, facing, form = "rinne", { loopRepeats = 0 } = {}) {
   if (facing !== "left" && facing !== "right") {
     throw new RangeError("Rinne must face left or right");
   }
@@ -34,6 +34,14 @@ export async function loadRinneMotion(motion, facing, form = "rinne") {
   if (!clip || motion === "bag" || (!carry && /^(stand|walk)-/.test(motion))) {
     throw new RangeError(`Unknown Rinne motion: ${motion}`);
   }
+  const loop = clip.loop;
+  if (!Number.isSafeInteger(loopRepeats) || loopRepeats < 0 || (loopRepeats > 0 && !loop)) {
+    throw new RangeError("Invalid motion loop repeat count");
+  }
+  const loopLength = loop ? loop.endFrame - loop.startFrame + 1 : 0;
+  const extraFrames = loopLength * loopRepeats;
+  const frameCount = clip.frames.length + extraFrames;
+  if (!Number.isSafeInteger(frameCount)) throw new RangeError("Motion is too long");
 
   const dropBag = !carry && motion !== "bag-hammer" && motion !== "dark-hammer";
   const [actorImage, bagImage] = await Promise.all([
@@ -43,10 +51,18 @@ export async function loadRinneMotion(motion, facing, form = "rinne") {
   const left = facing === "left";
 
   return {
-    frameCount: clip.frames.length,
+    frameCount,
     draw(ctx, { frameIndex, x, y, scale = 1, attackStart }) {
-      const frame = clip.frames[frameIndex];
-      if (!frame) throw new RangeError(`Invalid Rinne frame: ${frameIndex}`);
+      if (!Number.isInteger(frameIndex) || frameIndex < 0 || frameIndex >= frameCount) {
+        throw new RangeError(`Invalid Rinne frame: ${frameIndex}`);
+      }
+      let sourceIndex = frameIndex;
+      if (loop && frameIndex > loop.endFrame) {
+        sourceIndex = frameIndex <= loop.endFrame + extraFrames
+          ? loop.startFrame + (frameIndex - loop.startFrame) % loopLength
+          : frameIndex - extraFrames;
+      }
+      const frame = clip.frames[sourceIndex];
       if (dropBag && !attackStart) {
         throw new TypeError("A grounded bag needs the attack's starting position");
       }
