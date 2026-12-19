@@ -801,5 +801,105 @@
         {"x": 1135, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128}
       ]
     }
+  },
+  "jelrinne": {
+    "dark-impact": {
+      "label": "ダークインパクト",
+      "source": "ジェリンネ_ダークインパクト.jpeg",
+      "image": "jelrinne/motions/dark-impact.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244},
+        {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 244}
+      ]
+    },
+    "dark-hammer": {
+      "label": "ダークハンマー",
+      "source": "ジェリンネ_ダークハンマー.jpeg",
+      "image": "jelrinne/motions/dark-hammer.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 169, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 338, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 507, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 676, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 845, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 1014, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245},
+        {"x": 1183, "y": 0, "w": 169, "h": 256, "originX": 84, "originY": 245}
+      ]
+    },
+    "stand-right": {
+      "label": "右立ち絵",
+      "source": "ジェリンネ_右歩き.jpeg",
+      "image": "jelrinne/motions/stand-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 234}
+      ]
+    },
+    "walk-right": {
+      "label": "右歩き",
+      "source": "ジェリンネ_右歩き.jpeg",
+      "image": "jelrinne/motions/walk-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 234},
+        {"x": 153, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 234},
+        {"x": 306, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 234},
+        {"x": 459, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 234}
+      ]
+    },
+    "stand-left": {
+      "label": "左立ち絵",
+      "source": "ジェリンネ_左歩き.jpeg",
+      "image": "jelrinne/motions/stand-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 236}
+      ]
+    },
+    "walk-left": {
+      "label": "左歩き",
+      "source": "ジェリンネ_左歩き.jpeg",
+      "image": "jelrinne/motions/walk-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 236},
+        {"x": 153, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 236},
+        {"x": 306, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 236},
+        {"x": 459, "y": 0, "w": 153, "h": 256, "originX": 76, "originY": 236}
+      ]
+    },
+    "taunt": {
+      "label": "挑発",
+      "source": "ジェリンネ_挑発.jpeg",
+      "image": "jelrinne/motions/taunt.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252}
+      ]
+    },
+    "dark-mist": {
+      "label": "闇霧",
+      "source": "ジェリンネ_闇霧.jpeg",
+      "image": "jelrinne/motions/dark-mist.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252}
+      ]
+    }
   }
 }}

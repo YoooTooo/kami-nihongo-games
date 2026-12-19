@@ -72,6 +72,8 @@ Amaterasu's cutter, wave, guard, and dash use one row each from their shared sou
 
 Rinne has separate left- and right-facing stand and walk clips. Her attack sheets face right and are flipped for left-facing attacks. Use `loadRinneMotion(motion, facing)` from `asset/js/rinne-motion.mjs` to prepare a Canvas clip, then call its `draw(ctx, { frameIndex, x, y, scale, attackStart })`. Pass the original ground coordinates as `attackStart: { x, y }` throughout the attack so the bag stays where Rinne put it. The bag is drawn in front when she faces right and behind when she faces left. Stand, walk, and bag hammer already show the held bag in their sprites.
 
+Rinne's transformed form, Jelrinne, is registered as `jelrinne` in the catalog. Call `loadRinneMotion(motion, facing, "jelrinne")` for her stand, walk, dark impact, dark hammer, taunt, and dark mist animations. The dark hammer uses the held bag in the sprite. Other attacks and taunt reuse Rinne's grounded bag with the same facing-dependent draw order.
+
 ## Current game flow
 
 1. The title screen displays language and handedness options.

@@ -15,25 +15,30 @@ function drawFrame(ctx, image, frame, x, y, scale, flip = false) {
   ctx.restore();
 }
 
-export async function loadRinneMotion(motion, facing) {
+export async function loadRinneMotion(motion, facing, form = "rinne") {
   if (facing !== "left" && facing !== "right") {
     throw new RangeError("Rinne must face left or right");
+  }
+  if (form !== "rinne" && form !== "jelrinne") {
+    throw new RangeError(`Unknown Rinne form: ${form}`);
   }
   const response = await fetch(catalogUrl);
   if (!response.ok) {
     throw new Error(`Could not load the motion catalog (${response.status})`);
   }
-  const { characters: { rinne } } = await response.json();
+  const { characters } = await response.json();
+  const motions = characters[form];
+  const bag = characters.rinne.bag;
   const carry = motion === "stand" || motion === "walk";
-  const clip = rinne[carry ? `${motion}-${facing}` : motion];
+  const clip = motions[carry ? `${motion}-${facing}` : motion];
   if (!clip || motion === "bag" || (!carry && /^(stand|walk)-/.test(motion))) {
     throw new RangeError(`Unknown Rinne motion: ${motion}`);
   }
 
-  const dropBag = !carry && motion !== "bag-hammer";
+  const dropBag = !carry && motion !== "bag-hammer" && motion !== "dark-hammer";
   const [actorImage, bagImage] = await Promise.all([
     loadImage(clip.image),
-    dropBag ? loadImage(rinne.bag.image) : null,
+    dropBag ? loadImage(bag.image) : null,
   ]);
   const left = facing === "left";
 
@@ -47,7 +52,7 @@ export async function loadRinneMotion(motion, facing) {
       }
       const drawBag = () => {
         const bagX = attackStart.x + (left ? 42 : -42) * scale;
-        drawFrame(ctx, bagImage, rinne.bag.frames[0], bagX, attackStart.y, scale);
+        drawFrame(ctx, bagImage, bag.frames[0], bagX, attackStart.y, scale);
       };
       if (dropBag && left) drawBag();
       drawFrame(ctx, actorImage, frame, x, y, scale, left && !carry);
