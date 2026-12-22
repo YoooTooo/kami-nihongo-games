@@ -76,6 +76,10 @@ Rinne's transformed form, Jelrinne, is registered as `jelrinne` in the catalog. 
 
 Jelrinne's taunt has an optional laugh loop on frames 5 and 6. The catalog stores the inclusive zero-based range in `loop.startFrame` and `loop.endFrame`. Pass `{ loopRepeats: 3 }` as the fourth argument to `loadRinneMotion("taunt", facing, "jelrinne", { loopRepeats: 3 })` to repeat those two frames three additional times before frames 7 and 8. Use the returned `frameCount` for playback. The default is one pass through all eight frames.
 
+Yuri (`yuri`) and Momoka (`momoka`) each have independent left- and right-facing stand and walk clips and six bag attack frames. The shared attack and effect clips are under `yuri-momoka`. Load `loadDoubleBagAttack()` from `asset/js/yuri-momoka-motion.mjs` for their synchronized double bag attack. Call `draw(ctx, { frameIndex, enemyX, groundY, scale, separation })` to position Yuri on the left facing right and Momoka on the right facing left. The optional separation controls each character's distance from the target.
+
+For Cursed Home Run, use `cannon-standby` while the pair waits, `cannon-loaded` during the bonus question, `cannon-teacher-launch` after a correct answer, and `cannon-teacher-misfire` after an incorrect answer. The misfire atlas includes extra vertical space for the teacher's upward motion. Draw all four using the same scale and each frame's ground origin.
+
 ## Current game flow
 
 1. The title screen displays language and handedness options.

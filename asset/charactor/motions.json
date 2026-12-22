@@ -902,5 +902,248 @@
         {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 252}
       ]
     }
+  },
+  "yuri": {
+    "stand-right": {
+      "label": "優里右立ち絵",
+      "source": "優里_歩行1.png",
+      "image": "yuri/motions/stand-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 247}
+      ]
+    },
+    "walk-right": {
+      "label": "優里右歩行",
+      "source": "優里_歩行1.png",
+      "image": "yuri/motions/walk-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 247},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 247},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 247},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 247}
+      ]
+    },
+    "stand-left": {
+      "label": "優里左立ち絵",
+      "source": "優里_歩行2.png",
+      "image": "yuri/motions/stand-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245}
+      ]
+    },
+    "walk-left": {
+      "label": "優里左歩行",
+      "source": "優里_歩行2.png",
+      "image": "yuri/motions/walk-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245}
+      ]
+    },
+    "bag-attack": {
+      "label": "優里カバンアタック",
+      "source": "優里桃花_ダブルカバンアタック.png",
+      "image": "yuri/motions/bag-attack.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 427, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 854, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 1281, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 1708, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 2135, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248}
+      ]
+    }
+  },
+  "yuri-momoka": {
+    "candy-bomb": {
+      "label": "お菓子爆弾",
+      "source": "優里桃花_お菓子爆弾.png",
+      "image": "yuri-momoka/motions/candy-bomb.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 774, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 1548, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 2322, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 3096, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 0, "y": 256, "w": 774, "h": 256, "originX": 387, "originY": 256}
+      ]
+    },
+    "candy-bomb-projectile": {
+      "label": "お菓子爆弾の爆弾",
+      "source": "優里桃花_お菓子爆弾の爆弾.png",
+      "image": "yuri-momoka/motions/candy-bomb-projectile.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 128}
+      ]
+    },
+    "cannon-only": {
+      "label": "大砲だけ",
+      "source": "優里桃花_大砲だけ.png",
+      "image": "yuri-momoka/motions/cannon-only.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 227},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 227}
+      ]
+    },
+    "cannon-teacher-launch": {
+      "label": "大砲トヨ先生",
+      "source": "優里桃花_大砲トヨ先生.png",
+      "image": "yuri-momoka/motions/cannon-teacher-launch.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 774, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 1548, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 2322, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 3096, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 256},
+        {"x": 0, "y": 256, "w": 774, "h": 256, "originX": 387, "originY": 256}
+      ]
+    },
+    "cannon-loaded": {
+      "label": "大砲トヨ先生スッポリ",
+      "source": "優里桃花_大砲トヨ先生スッポリ.png",
+      "image": "yuri-momoka/motions/cannon-loaded.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242},
+        {"x": 514, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242},
+        {"x": 1028, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242},
+        {"x": 1542, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242}
+      ]
+    },
+    "cannon-teacher-misfire": {
+      "label": "大砲トヨ先生上向不発",
+      "source": "優里桃花_大砲トヨ先生上向不発.png",
+      "image": "yuri-momoka/motions/cannon-teacher-misfire.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 445, "h": 444, "originX": 222, "originY": 429},
+        {"x": 445, "y": 0, "w": 445, "h": 444, "originX": 222, "originY": 429},
+        {"x": 890, "y": 0, "w": 445, "h": 444, "originX": 222, "originY": 429},
+        {"x": 1335, "y": 0, "w": 445, "h": 444, "originX": 222, "originY": 429},
+        {"x": 1780, "y": 0, "w": 445, "h": 444, "originX": 222, "originY": 429},
+        {"x": 2225, "y": 0, "w": 445, "h": 444, "originX": 222, "originY": 429}
+      ]
+    },
+    "cannon-neutral": {
+      "label": "大砲ニュートラル",
+      "source": "優里桃花_大砲ニュートラル.png",
+      "image": "yuri-momoka/motions/cannon-neutral.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 579, "h": 256, "originX": 289, "originY": 247},
+        {"x": 579, "y": 0, "w": 579, "h": 256, "originX": 289, "originY": 247},
+        {"x": 1158, "y": 0, "w": 579, "h": 256, "originX": 289, "originY": 247},
+        {"x": 1737, "y": 0, "w": 579, "h": 256, "originX": 289, "originY": 247},
+        {"x": 2316, "y": 0, "w": 579, "h": 256, "originX": 289, "originY": 247},
+        {"x": 2895, "y": 0, "w": 579, "h": 256, "originX": 289, "originY": 247}
+      ]
+    },
+    "cannon-misfire": {
+      "label": "大砲上向不発",
+      "source": "優里桃花_大砲上向不発.png",
+      "image": "yuri-momoka/motions/cannon-misfire.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 212, "h": 256, "originX": 106, "originY": 224},
+        {"x": 212, "y": 0, "w": 212, "h": 256, "originX": 106, "originY": 224},
+        {"x": 424, "y": 0, "w": 212, "h": 256, "originX": 106, "originY": 224},
+        {"x": 636, "y": 0, "w": 212, "h": 256, "originX": 106, "originY": 224}
+      ]
+    },
+    "cannon-standby": {
+      "label": "大砲待機",
+      "source": "優里桃花_大砲待機.png",
+      "image": "yuri-momoka/motions/cannon-standby.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242},
+        {"x": 514, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242},
+        {"x": 1028, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242},
+        {"x": 1542, "y": 0, "w": 514, "h": 256, "originX": 257, "originY": 242}
+      ]
+    },
+    "shopping-cart-charge": {
+      "label": "房総ショッピングカート",
+      "source": "優里桃花_房総ショッピングカート.png",
+      "image": "yuri-momoka/motions/shopping-cart-charge.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 251},
+        {"x": 774, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 251},
+        {"x": 1548, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 251},
+        {"x": 2322, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 251},
+        {"x": 3096, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 251},
+        {"x": 0, "y": 256, "w": 774, "h": 256, "originX": 387, "originY": 251}
+      ]
+    },
+    "fire-extinguisher-panic": {
+      "label": "消火器パニック",
+      "source": "優里桃花_消火器パニック.png",
+      "image": "yuri-momoka/motions/fire-extinguisher-panic.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 250},
+        {"x": 774, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 250},
+        {"x": 1548, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 250},
+        {"x": 2322, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 250},
+        {"x": 3096, "y": 0, "w": 774, "h": 256, "originX": 387, "originY": 250},
+        {"x": 0, "y": 256, "w": 774, "h": 256, "originX": 387, "originY": 250}
+      ]
+    }
+  },
+  "momoka": {
+    "bag-attack": {
+      "label": "桃花カバンアタック",
+      "source": "優里桃花_ダブルカバンアタック.png",
+      "image": "momoka/motions/bag-attack.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 427, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 854, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 1281, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 1708, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248},
+        {"x": 2135, "y": 0, "w": 427, "h": 256, "originX": 213, "originY": 248}
+      ]
+    },
+    "stand-right": {
+      "label": "桃花右立ち絵",
+      "source": "桃花_歩行1.png",
+      "image": "momoka/motions/stand-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245}
+      ]
+    },
+    "walk-right": {
+      "label": "桃花右歩行",
+      "source": "桃花_歩行1.png",
+      "image": "momoka/motions/walk-right.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 245}
+      ]
+    },
+    "stand-left": {
+      "label": "桃花左立ち絵",
+      "source": "桃花_歩行2.png",
+      "image": "momoka/motions/stand-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 241}
+      ]
+    },
+    "walk-left": {
+      "label": "桃花左歩行",
+      "source": "桃花_歩行2.png",
+      "image": "momoka/motions/walk-left.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 241},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 241},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 241},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 241}
+      ]
+    }
   }
 }}
