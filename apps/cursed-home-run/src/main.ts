@@ -8,7 +8,7 @@ type MotionFrame = { x: number; y: number; w: number; h: number; originX: number
 type MotionClip = { image: string; frames: MotionFrame[] };
 type CannonVisual = { clip: MotionClip; frameIndex: number; compositeTeacher: boolean; worldX: number | null };
 type TargetKind = 'cannon' | 'zora' | 'jelrinne';
-type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; landing?: { clip: MotionClip; image: HTMLImageElement }; landingStartedAt?: number; wasGrounded?: boolean; curseFlights?: { large: { clip: MotionClip; image: HTMLImageElement }; medium: { clip: MotionClip; image: HTMLImageElement }; small: { clip: MotionClip; image: HTMLImageElement } } };
+type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; loop?: boolean; landing?: { clip: MotionClip; image: HTMLImageElement }; landingStartedAt?: number; wasGrounded?: boolean; curseFlights?: { large: { clip: MotionClip; image: HTMLImageElement }; medium: { clip: MotionClip; image: HTMLImageElement }; small: { clip: MotionClip; image: HTMLImageElement } } };
 
 const motionCatalogUrl = new URL('../../../asset/charactor/motions.json', import.meta.url).href;
 const cannonImageUrls: Record<string, string> = {
@@ -18,6 +18,7 @@ const cannonImageUrls: Record<string, string> = {
   'cannon-teacher-misfire': new URL('../../../asset/charactor/yuri-momoka/motions/cannon-teacher-misfire.webp', import.meta.url).href,
 };
 const gameMotionImageUrls: Record<string, string> = {
+  'amaterasu/battle-ready': new URL('../../../asset/charactor/amaterasu/motions/battle-ready.webp', import.meta.url).href,
   'amaterasu/uppercut': new URL('../../../asset/charactor/amaterasu/motions/uppercut.webp', import.meta.url).href,
   'toyo-sensei/standby': new URL('../../../asset/charactor/toyo-sensei/motions/standby.webp', import.meta.url).href,
   'toyo-sensei/flight': new URL('../../../asset/charactor/toyo-sensei/motions/flight.webp', import.meta.url).href,
@@ -94,12 +95,19 @@ function menu() {
 
 async function loadMenuArt() {
   try {
-    const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'uppercut'), loadWorldMotion('toyo-sensei', 'standby')]);
+    const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'battle-ready'), loadWorldMotion('toyo-sensei', 'standby')]);
     if (phase !== 'MENU') return;
-    worldCharacters = [makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
+    worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
     renderWorld(document.querySelector<HTMLElement>('.title-controls')?.outerHTML ?? '');
     document.querySelector<HTMLButtonElement>('#start')!.onclick = countdown;
+    animateStandby();
   } catch { /* Title art is optional if assets are unavailable. */ }
+}
+
+function animateStandby() {
+  if (!['MENU', 'COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) return;
+  drawWorldSprites(0);
+  raf = requestAnimationFrame(animateStandby);
 }
 
 function countdown() {
@@ -137,10 +145,11 @@ function startCharge() {
 
 async function loadChargeArt() {
   try {
-    const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'uppercut'), loadWorldMotion('toyo-sensei', 'standby')]);
+    const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'battle-ready'), loadWorldMotion('toyo-sensei', 'standby')]);
     if (phase !== 'CHARGING' && phase !== 'AIMING') return;
-    worldCharacters = [makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
-    drawWorldSprites(0);
+    worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
+    cancelAnimationFrame(raf);
+    animateStandby();
   } catch { /* Keep the quiz playable when decorative stage art fails to load. */ }
 }
 
@@ -222,7 +231,7 @@ async function launch(angleDeg = launchAngle) {
       loadWorldMotion('toyo-sensei', 'roll-and-land'),
     ]);
     if (phase !== 'LAUNCH_ANIMATION') return;
-    const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, 100);
+    const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, 90, false);
     const teacher = makeWorldCharacter('toyo-sensei', 'standby', standby, launchPosition, 0, 180);
     teacherFlight = makeWorldCharacter('toyo-sensei', 'flight', flight, 0, 0, 105);
     teacherFlight.landing = landing;
@@ -235,18 +244,20 @@ async function launch(angleDeg = launchAngle) {
   }
 }
 
+// The fist reaches the target on the eighth cel of the uppercut.
+const contactFrame = 7;
 function playLaunchFrames(launcher: WorldCharacter, frameIndex: number) {
   if (phase !== 'LAUNCH_ANIMATION') return;
-  if (frameIndex >= launcher.clip.frames.length) {
-    startFlight();
+  launcher.startedAt = performance.now() - frameIndex * launcher.frameMs;
+  if (frameIndex === contactFrame) {
+    startFlight(launcher);
     return;
   }
-  launcher.startedAt = performance.now() - frameIndex * launcher.frameMs;
   renderWorld();
   setTimeout(() => playLaunchFrames(launcher, frameIndex + 1), launcher.frameMs);
 }
 
-function startFlight() {
+function startFlight(launcher?: WorldCharacter) {
   if (!engine || phase !== 'LAUNCH_ANIMATION') return;
   engine.launch(correct, launchAngle);
   if (engine.state.finished) {
@@ -254,15 +265,20 @@ function startFlight() {
     return;
   }
   phase = 'FLYING';
-  worldCharacters = teacherFlight ? [teacherFlight] : [];
+  if (teacherFlight) {
+    teacherFlight.startedAt = performance.now();
+    teacherFlight.wasGrounded = false;
+    delete teacherFlight.landingStartedAt;
+  }
+  worldCharacters = launcher ? [launcher] : [];
   last = performance.now();
   accumulator = 0;
   renderWorld();
   raf = requestAnimationFrame(flightLoop);
 }
 
-function makeWorldCharacter(character: string, motion: string, asset: { clip: MotionClip; image: HTMLImageElement }, worldX: number, worldY: number, frameMs: number): WorldCharacter {
-  return { character, motion, clip: asset.clip, image: asset.image, worldX, worldY, startedAt: performance.now(), frameMs };
+function makeWorldCharacter(character: string, motion: string, asset: { clip: MotionClip; image: HTMLImageElement }, worldX: number, worldY: number, frameMs: number, loop = true): WorldCharacter {
+  return { character, motion, clip: asset.clip, image: asset.image, worldX, worldY, startedAt: performance.now(), frameMs, loop };
 }
 
 async function loadWorldMotionCatalog() {
@@ -298,6 +314,8 @@ async function loadWorldMotion(character: string, motion: string) {
 
 function flightLoop(now: number) {
   if (phase !== 'FLYING' || !engine) return;
+  const launcher = worldCharacters[0];
+  if (launcher && now - launcher.startedAt >= launcher.clip.frames.length * launcher.frameMs) worldCharacters = [];
   accumulator += Math.min(0.1, (now - last) / 1000);
   last = now;
   let contact = false;
@@ -386,15 +404,26 @@ function drawWorldSprites(camera: number) {
     const image = useLanding ? character.landing!.image : intensity?.image ?? character.image;
     const elapsed = Math.max(0, performance.now() - character.startedAt);
     const landingElapsed = Math.max(0, performance.now() - (character.landingStartedAt ?? performance.now()));
-    const index = useLanding ? Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320)) : Math.floor(elapsed / character.frameMs) % clip.frames.length;
+    const animationFrame = Math.floor(elapsed / character.frameMs);
+    const index = useLanding ? Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320)) : character.loop === false ? Math.min(clip.frames.length - 1, animationFrame) : animationFrame % clip.frames.length;
     const frame = clip.frames[index];
     if (!frame) return;
-    const scale = Math.min(0.78, (height * 0.45) / frame.h);
-    const px = (character.worldX - camera) * worldPixelsPerMeter;
+    // Match the standing figure's height, excluding the uppercut trail.
+    const scale = worldSpriteScale(world) * (character.motion === 'uppercut' ? 238 / 205 : 1);
+    let px = (character.worldX - camera) * worldPixelsPerMeter;
+    if (character.motion === 'uppercut' && !character.loop) {
+      const progress = Math.min(1, animationFrame / contactFrame);
+      const step = Math.max(0, (launchPosition - character.worldX) * worldPixelsPerMeter - 86 * scale);
+      px += step * progress * progress * (3 - 2 * progress);
+    }
     const rawPy = baseline - character.worldY * 12;
     const py = character === teacherFlight ? Math.max(frame.originY * scale + 4, Math.min(baseline, rawPy)) : rawPy;
-    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, px - frame.originX * scale, py - frame.originY * scale, frame.w * scale, frame.h * scale);
+    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * scale, frame.w * scale, frame.h * scale);
   });
+}
+
+function worldSpriteScale(world: HTMLElement) {
+  return Math.min(0.78, (world.clientHeight * 0.45) / 256, (world.clientWidth * 0.9) / 774);
 }
 
 function prepareCannonApproach() {
@@ -478,13 +507,14 @@ function drawCannonFrame(visual: CannonVisual) {
   const frame = visual.clip.frames[visual.frameIndex];
   if (!canvas || !frame) return;
   const world = canvas.parentElement!;
-  const scale = Math.min(0.82, (world.clientWidth * 0.82) / 774, (world.clientHeight * 0.9) / 444);
+  const scale = worldSpriteScale(world);
   canvas.width = frame.w;
   canvas.height = frame.h;
   canvas.style.width = `${frame.w * scale}px`;
   canvas.style.height = `${frame.h * scale}px`;
   const camera = engine ? cameraForFlight(engine.state.x) : 0;
-  const anchorX = visual.worldX === null || !engine ? world.clientWidth / 2 : (visual.worldX - camera) * worldPixelsPerMeter;
+  const anchorWorldX = visual.worldX ?? engine?.state.x ?? 0;
+  const anchorX = (anchorWorldX - camera) * worldPixelsPerMeter;
   canvas.style.left = `${anchorX - frame.originX * scale}px`;
   canvas.style.bottom = `calc(28% - ${(frame.h - frame.originY) * scale}px)`;
   const context = canvas.getContext('2d');
@@ -674,13 +704,18 @@ async function playGroundAttack() {
   try {
     const asset = await loadWorldMotion(character, motion);
     if (phase !== 'ZORA_BONUS') return;
-    const world = document.querySelector<HTMLElement>('.world');
-    const camera = cameraForFlight(engine!.state.x);
-    const centeredX = camera + (world?.clientWidth ?? 360) / (2 * worldPixelsPerMeter);
-    groundCharacter = makeWorldCharacter(character, motion, asset, centeredX, 0, 90);
-    renderWorld(`<p class="attack-feedback">${groundEncounterType === 'zora' ? 'ZORA ATTACK' : 'JELRINNE ATTACK'} · BONUS BOOST!</p>`);
-    const duration = asset.clip.frames.length * groundCharacter.frameMs;
-    setTimeout(() => phase === 'ZORA_BONUS' && resumeFlight(), Math.max(C.bonusResultMs, duration));
+    const attackX = engine!.state.x + 1.2;
+    const frameMs = 90;
+    groundCharacter = makeWorldCharacter(character, motion, asset, attackX, 0, frameMs, false);
+    const status = `<p class="attack-feedback">${groundEncounterType === 'zora' ? 'ZORA ATTACK' : 'JELRINNE ATTACK'} · BONUS BOOST!</p>`;
+    const animate = () => {
+      if (phase !== 'ZORA_BONUS' || !groundCharacter) return;
+      const frame = Math.floor((performance.now() - groundCharacter.startedAt) / frameMs);
+      renderWorld(status);
+      if (frame < asset.clip.frames.length - 1) setTimeout(animate, Math.min(50, frameMs));
+      else setTimeout(resumeFlight, Math.max(C.bonusResultMs, frameMs));
+    };
+    animate();
   } catch {
     setTimeout(resumeFlight, C.bonusResultMs);
   }

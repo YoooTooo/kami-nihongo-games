@@ -19,6 +19,7 @@ const imageUrls: Record<string,string> = {
   'zora/paper-fan-slap-large': new URL('../../../asset/charactor/zora/motions/paper-fan-slap-large.webp', import.meta.url).href,
   'zora/paper-fan-dash': new URL('../../../asset/charactor/zora/motions/paper-fan-dash.webp', import.meta.url).href,
   'zora/fighting-pose': new URL('../../../asset/charactor/zora/motions/fighting-pose.webp', import.meta.url).href,
+  'zora/water-shot-large': new URL('../../../asset/charactor/zora/motions/water-shot-large.webp', import.meta.url).href,
   'zora/water-gun-sniper': new URL('../../../asset/charactor/zora/motions/water-gun-sniper.webp', import.meta.url).href,
 };
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -47,8 +48,33 @@ function imageFor(character:FighterCharacter,id:string) {
   return image;
 }
 
+// Measure the neutral pose once per strip, excluding weapons and effects.
+// A fixed foot anchor preserves crouching and airborne movement.
+const registration:Record<string,[number,number,number]> = {
+  'amaterasu/battle-ready':[100,249,238], 'zora/battle-ready':[125,244,229],
+  uppercut:[118,253,205], guard:[115,250,222], 'god-speed':[115,233,195],
+  'beam-cast':[115,236,221], 'paper-fan-slap-large':[130,247,231],
+  'fighting-pose':[117,255,254], 'paper-fan-dash':[85,238,213],
+  'water-gun-sniper':[48,221,186],
+};
+export const impactMs = 480;
+const duration = GAME_CONFIG.animationMs.battle;
+
+export function prepareDuel() {
+  for (const key of Object.keys(imageUrls)) {
+    const [actor,id] = key.split('/');
+    void imageFor(actor as FighterCharacter,id!).catch(() => imageCache.delete(key));
+  }
+}
+
+function ease(t:number) {
+  const x = Math.max(0,Math.min(1,t));
+  return x*x*(3-2*x);
+}
+
 export async function drawFighterMotion(canvas:HTMLCanvasElement,character:FighterCharacter,motion:FighterMotion,elapsedMs:number) {
-  const id = motionId(character,motion);
+  const idle = motion === 'battle-ready' || elapsedMs >= duration;
+  const id = motionId(character,idle ? 'battle-ready' : motion);
   const clip = motionCatalog.characters[character]?.[id];
   const source = imageUrls[`${character}/${id}`];
   if (!clip || !source) return;
@@ -56,34 +82,68 @@ export async function drawFighterMotion(canvas:HTMLCanvasElement,character:Fight
   if (!canvas.isConnected) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  const looping = motion === 'battle-ready';
-  const frameMs = Math.min(75, (GAME_CONFIG.animationMs.battle - 50) / clip.frames.length);
-  const frameIndex = looping
-    ? Math.floor(elapsedMs / 150) % clip.frames.length
-    : Math.min(clip.frames.length - 1,Math.floor(elapsedMs / frameMs));
-  if (drawnFrames.get(canvas) === frameIndex) return;
+  const stage = canvas.classList.contains('sprite');
+  const facing = character === 'zora' ? -1 : 1;
+  const approach = ease(elapsedMs/(impactMs-55))*ease((duration-elapsedMs)/(duration-impactMs-95));
+  if (stage && motion !== 'battle-ready') {
+    const fighter = canvas.parentElement!;
+    const gap = Math.abs(fighter.parentElement!.clientWidth - 2*fighter.offsetLeft - fighter.offsetWidth);
+    const reach = character === 'amaterasu' ? 147 : 126;
+    const travel = motion === 'attack' ? Math.max(0,gap-reach*canvas.offsetWidth/256)
+      : motion === 'dodge' ? -canvas.offsetWidth*.17 : 0;
+    const lead = motion === 'attack' ? 12*(1-ease(elapsedMs/360)) : 0;
+    canvas.style.translate = (facing*(travel*approach+lead))+'px 0';
+  }
+  const count = clip.frames.length;
+  const contact = motion === 'attack' ? (character === 'amaterasu' ? 7 : 9) : Math.floor(count/2);
+  const frameIndex = idle ? Math.floor(performance.now()/150)%count
+    : elapsedMs < impactMs ? Math.floor(elapsedMs*contact/impactMs)
+    : Math.min(count-1,contact+Math.floor((elapsedMs-impactMs)*(count-contact)/(duration-impactMs)));
+  const brace = !idle && motion === 'guard' && count === 1;
+  if (!brace && drawnFrames.get(canvas) === frameIndex && canvas.dataset.clip === id) return;
+  canvas.dataset.clip = id;
   const frame = clip.frames[frameIndex]!;
-  const scale = Math.min(canvas.width / 256,canvas.height / 256);
+  const [center,foot,height] = registration[id === 'battle-ready' ? character+'/'+id : id]!;
+  const scale = 222/height;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.save();
-  ctx.translate(canvas.width / 2,canvas.height);
+  ctx.translate(canvas.width / 2,stage ? canvas.height/2+116 : 244);
   // The actors face each other: Amaterasu faces right and Zora faces left.
-  ctx.scale(character === 'zora' ? -scale : scale,scale);
-  ctx.drawImage(image,frame.x,frame.y,frame.w,frame.h,-frame.originX,-frame.originY,frame.w,frame.h);
+  ctx.scale(facing*scale,scale);
+  if (brace) ctx.rotate(.09*approach);
+  ctx.drawImage(image,frame.x,frame.y,frame.w,frame.h,-center,-foot,frame.w,frame.h);
   ctx.restore();
   drawnFrames.set(canvas, frameIndex);
 }
 
 export async function drawBeamEffect(canvas:HTMLCanvasElement,elapsedMs:number) {
-  const clip=motionCatalog.characters.amaterasu?.['beam-effect'];
-  if(!clip)return;
-  const image=await imageFor('amaterasu','beam-effect');
-  if(!canvas.isConnected)return;
-  const ctx=canvas.getContext('2d');
-  if(!ctx)return;
-  const frameIndex=Math.min(clip.frames.length-1,Math.floor(elapsedMs/80));
-  const frame=clip.frames[frameIndex]!;
-  const scale=Math.min(canvas.width/1041,canvas.height/256);
+  const water = canvas.dataset.source === 'cpu';
+  const actor = water ? 'zora' : 'amaterasu';
+  const id = water ? 'water-shot-large' : 'beam-effect';
+  const clip = motionCatalog.characters[actor]?.[id];
+  if (!clip) return;
+  const image = await imageFor(actor,id);
+  if (!canvas.isConnected) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const arena = canvas.parentElement!;
+  if (canvas.width !== arena.clientWidth || canvas.height !== arena.clientHeight) {
+    canvas.width = arena.clientWidth;
+    canvas.height = arena.clientHeight;
+  }
   ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(image,frame.x,frame.y,frame.w,frame.h,0,0,frame.w*scale,frame.h*scale);
+  if (elapsedMs < 240 || elapsedMs >= 820) return;
+  const caster = arena.querySelector<HTMLCanvasElement>('.'+canvas.dataset.source+' .sprite')!;
+  const unit = caster.offsetWidth/256;
+  const center = caster.parentElement!.offsetLeft+caster.offsetLeft+caster.offsetWidth/2;
+  const muzzle = center+(water ? -92 : 80)*unit;
+  const length = Math.abs(canvas.width-center-muzzle);
+  const y = caster.parentElement!.offsetTop+caster.offsetTop+caster.offsetHeight/2-12*unit;
+  const frame = clip.frames[Math.min(clip.frames.length-1,Math.floor((elapsedMs-240)/45))]!;
+  const progress = ease((elapsedMs-240)/(impactMs-240));
+  const height = unit*(water ? 58 : 102);
+  const width = water ? Math.min(length,170*unit) : Math.max(28*unit,length*progress);
+  const x = water ? muzzle-length*progress-width/2 : muzzle-20*unit;
+  ctx.globalAlpha = ease((820-elapsedMs)/220);
+  ctx.drawImage(image,frame.x,frame.y,frame.w,frame.h,x,y-height/2,width,height);
 }
