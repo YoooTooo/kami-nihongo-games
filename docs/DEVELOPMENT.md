@@ -80,6 +80,10 @@ Yuri (`yuri`) and Momoka (`momoka`) each have independent left- and right-facing
 
 For Cursed Home Run, use `cannon-standby` while the pair waits, `cannon-loaded` during the bonus question, `cannon-teacher-launch` after a correct answer, and `cannon-teacher-misfire` after an incorrect answer. The misfire atlas includes extra vertical space for the teacher's upward motion. Draw all four using the same scale and each frame's ground origin.
 
+Kaisei's normal, ninja, and god clips are registered as `kaisei`, `kaisei-ninja`, and `kaisei-god`. Load a clip with `loadKaiseiMotion(motion, facing, form)` from `asset/js/kaisei-motion.mjs`, then call `draw(ctx, { frameIndex, x, y, scale, cloneX, targetX })`. The form values are `normal`, `ninja`, and `god`.
+
+The ninja and god forms use `teleport` to disappear and `teleport-return` to reappear. Both clips share the same atlas with the return frames in reverse order. `shadow-return-claw` plays the supplied shadow return pose sequence and then draws the shared claw effect at `targetX` while keeping Kaisei visible. `shadow-clone` plays the hand signs and then uses the teleport return frames at `cloneX`, with Kaisei remaining at `x`. Keep drawing the final frame while the clone should stay visible. Gameplay controls the clone's lifetime and collision.
+
 ## Current game flow
 
 1. The title screen displays language and handedness options.

@@ -1145,5 +1145,324 @@
         {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 241}
       ]
     }
+  },
+  "kaisei-ninja": {
+    "hand-signs": {
+      "label": "印結び",
+      "source": "海成(忍者)_印結び.png",
+      "image": "kaisei-ninja/motions/hand-signs.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "shadow-shuriken": {
+      "label": "影手裏剣",
+      "source": "海成(忍者)_影手裏剣.png",
+      "image": "kaisei-ninja/motions/shadow-shuriken.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 239},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 239},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 239},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 239},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 239},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 239}
+      ]
+    },
+    "shadow-palm": {
+      "label": "影掌",
+      "source": "海成(忍者)_影掌.png",
+      "image": "kaisei-ninja/motions/shadow-palm.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240}
+      ]
+    },
+    "shadow-return": {
+      "label": "影潜りの術(戻り)",
+      "source": "海成(忍者)_影潜りの術(戻り).png",
+      "image": "kaisei-ninja/motions/shadow-return.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241}
+      ]
+    },
+    "shadow-dive": {
+      "label": "影潜りの術",
+      "source": "海成(忍者)_影潜りの術.png",
+      "image": "kaisei-ninja/motions/shadow-dive.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 241}
+      ]
+    },
+    "stand": {
+      "label": "立ち",
+      "source": "海成(忍者)_歩行.png",
+      "image": "kaisei-ninja/motions/stand.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243}
+      ]
+    },
+    "walk": {
+      "label": "歩行",
+      "source": "海成(忍者)_歩行.png",
+      "image": "kaisei-ninja/motions/walk.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243}
+      ]
+    },
+    "teleport": {
+      "label": "瞬間移動",
+      "source": "海成(忍者)_瞬間移動.png",
+      "image": "kaisei-ninja/motions/teleport.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240}
+      ]
+    },
+    "teleport-return": {
+      "label": "瞬間移動（戻り）",
+      "source": "海成(忍者)_瞬間移動.png",
+      "image": "kaisei-ninja/motions/teleport.webp",
+      "frames": [
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240},
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 240}
+      ]
+    }
+  },
+  "kaisei-god": {
+    "hand-signs": {
+      "label": "印結び",
+      "source": "海成(神モード)_印結び.png",
+      "image": "kaisei-god/motions/hand-signs.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236}
+      ]
+    },
+    "shadow-shuriken": {
+      "label": "影手裏剣",
+      "source": "海成(神モード)_影手裏剣.png",
+      "image": "kaisei-god/motions/shadow-shuriken.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "shadow-palm": {
+      "label": "影掌",
+      "source": "海成(神モード)_影掌.png",
+      "image": "kaisei-god/motions/shadow-palm.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 233},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 233},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 233},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 233},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 233},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 233}
+      ]
+    },
+    "shadow-return": {
+      "label": "影潜りの術(戻り)",
+      "source": "海成(神モード)_影潜りの術(戻り).png",
+      "image": "kaisei-god/motions/shadow-return.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 243},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 243},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 243},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 243},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 243},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 243}
+      ]
+    },
+    "shadow-dive": {
+      "label": "影潜りの術",
+      "source": "海成(神モード)_影潜りの術.png",
+      "image": "kaisei-god/motions/shadow-dive.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 247},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 247},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 247},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 247},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 247},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 247}
+      ]
+    },
+    "shadow-claw": {
+      "label": "影爪の術",
+      "source": "海成(神モード)_影爪の術.png",
+      "image": "kaisei-god/motions/shadow-claw.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 206},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 206},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 206},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 206},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 206},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 206}
+      ]
+    },
+    "stand": {
+      "label": "立ち",
+      "source": "海成(神モード)_歩行.png",
+      "image": "kaisei-god/motions/stand.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243}
+      ]
+    },
+    "walk": {
+      "label": "歩行",
+      "source": "海成(神モード)_歩行.png",
+      "image": "kaisei-god/motions/walk.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243}
+      ]
+    },
+    "teleport": {
+      "label": "瞬間移動",
+      "source": "海成(神モード)_瞬間移動.png",
+      "image": "kaisei-god/motions/teleport.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236}
+      ]
+    },
+    "teleport-return": {
+      "label": "瞬間移動（戻り）",
+      "source": "海成(神モード)_瞬間移動.png",
+      "image": "kaisei-god/motions/teleport.webp",
+      "frames": [
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236},
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 236}
+      ]
+    }
+  },
+  "kaisei": {
+    "chunibyo-1": {
+      "label": "厨二モーション1",
+      "source": "海成_厨二モーション1.png",
+      "image": "kaisei/motions/chunibyo-1.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 171, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 342, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 513, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 684, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 855, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252}
+      ]
+    },
+    "chunibyo-2": {
+      "label": "厨二モーション2",
+      "source": "海成_厨二モーション2.png",
+      "image": "kaisei/motions/chunibyo-2.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 171, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 342, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 513, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 684, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 855, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252}
+      ]
+    },
+    "chunibyo-3": {
+      "label": "厨二モーション3",
+      "source": "海成_厨二モーション3.png",
+      "image": "kaisei/motions/chunibyo-3.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 171, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 342, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 513, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 684, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 855, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252}
+      ]
+    },
+    "chunibyo-4": {
+      "label": "厨二モーション4",
+      "source": "海成_厨二モーション4.png",
+      "image": "kaisei/motions/chunibyo-4.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 171, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 342, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 513, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 684, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252},
+        {"x": 855, "y": 0, "w": 171, "h": 256, "originX": 85, "originY": 252}
+      ]
+    },
+    "chunibyo-5": {
+      "label": "厨二モーション5",
+      "source": "海成_厨二モーション5.png",
+      "image": "kaisei/motions/chunibyo-5.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 114, "h": 256, "originX": 57, "originY": 223},
+        {"x": 114, "y": 0, "w": 114, "h": 256, "originX": 57, "originY": 223},
+        {"x": 228, "y": 0, "w": 114, "h": 256, "originX": 57, "originY": 223},
+        {"x": 342, "y": 0, "w": 114, "h": 256, "originX": 57, "originY": 223},
+        {"x": 456, "y": 0, "w": 114, "h": 256, "originX": 57, "originY": 223},
+        {"x": 570, "y": 0, "w": 114, "h": 256, "originX": 57, "originY": 223}
+      ]
+    },
+    "stand": {
+      "label": "立ち",
+      "source": "海成_歩行.png",
+      "image": "kaisei/motions/stand.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243}
+      ]
+    },
+    "walk": {
+      "label": "歩行",
+      "source": "海成_歩行.png",
+      "image": "kaisei/motions/walk.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 154, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 308, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243},
+        {"x": 462, "y": 0, "w": 154, "h": 256, "originX": 77, "originY": 243}
+      ]
+    }
   }
 }}
