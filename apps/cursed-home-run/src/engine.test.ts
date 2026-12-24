@@ -1,2 +1,50 @@
 import {describe,expect,it} from 'vitest';import {HomeRunEngine} from './engine.js';
 describe('home run physics',()=>{it('does not launch with zero answers',()=>{const e=new HomeRunEngine();e.launch(0);expect(e.state.finishReason).toBe('no-energy');expect(e.state.distance).toBe(0)});it('uses a player-selected angle and keeps the default launch angle',()=>{const normal=new HomeRunEngine(),high=new HomeRunEngine();normal.launch(8);high.launch(8,60);expect(normal.state.vy).toBeCloseTo((14+2.5*8)*Math.sin(35*Math.PI/180));expect(high.state.vy).toBeGreaterThan(normal.state.vy);const clamped=new HomeRunEngine();clamped.launch(8,100);expect(clamped.state.vy).toBeCloseTo((14+2.5*8)*Math.sin(65*Math.PI/180))});it('gives non-decreasing launch speed',()=>{const a=new HomeRunEngine(),b=new HomeRunEngine();a.launch(1);b.launch(10);expect(b.state.vx).toBeGreaterThan(a.state.vx)});it('is deterministic across render frame rates',()=>{const run=(renderDt:number)=>{const e=new HomeRunEngine(9);e.launch(8);let accumulator=0;for(let t=0;t<89&&!e.state.finished;t+=renderDt){accumulator+=renderDt;while(accumulator>=1/60){e.step(1/60);accumulator-=1/60}}return e.state.distance};expect(Math.abs(run(1/30)-run(1/120))).toBeLessThan(.1)});it('purifies after ten finite boosts',()=>{const e=new HomeRunEngine();e.launch(5);for(let i=0;i<10;i++)expect(e.boost()).toBe(true);expect(e.state.curse).toBe(0);expect(e.state.fullyPurified).toBe(true);expect(e.boost()).toBe(false)});it('applies an upward cannon misfire without purifying',()=>{const e=new HomeRunEngine();e.launch(20);e.state.x=12;e.state.y=4;e.state.vy=-3;const curse=e.state.curse;expect(e.misfire()).toBe(true);expect(e.state.x).toBe(12);expect(e.state.y).toBe(0);expect(e.state.vx).toBeGreaterThanOrEqual(2);expect(e.state.vx).toBeLessThanOrEqual(4);expect(e.state.vy).toBe(8);expect(e.state.grounded).toBe(false);expect(e.state.curse).toBe(curse);expect(e.state.boosts).toBe(0)});it('launches from the cannon at ground height',()=>{const e=new HomeRunEngine();e.launch(10);e.state.y=12;e.state.vy=-5;expect(e.boost(true)).toBe(true);expect(e.state.y).toBe(0);expect(e.state.vy).toBe(15);expect(e.state.curse).toBe(90)});it('always reaches a safety end',()=>{const e=new HomeRunEngine();e.launch(30);for(let i=0;i<60*100&&!e.state.finished;i++)e.step();expect(e.state.finished).toBe(true)})});
+
+describe('ground encounters and launch preview', () => {
+  it('distinguishes a low shot, a high pass and a short flight', () => {
+    expect(HomeRunEngine.previewFirstTarget(5, 15)).toBe('hit');
+    expect(HomeRunEngine.previewFirstTarget(5, 65)).toBe('over');
+    expect(HomeRunEngine.previewFirstTarget(1, 65)).toBe('short');
+    expect(HomeRunEngine.previewFirstTarget(0, 35)).toBe('short');
+  });
+
+  it('advances past a missed cannon without consuming a quiz or a boost', () => {
+    const engine = new HomeRunEngine(1);
+    engine.launch(7, 35);
+    expect(engine.nextTargetKind()).toBe('cannon');
+    while (engine.nextTarget() === 20) expect(engine.step()).toBe(false);
+    expect(engine.state.encounters).toBe(0);
+    expect(engine.state.curse).toBe(100);
+    expect(engine.nextTargetKind()).toBe('zora');
+    while (!engine.state.finished && !engine.step()) { /* fly to the next target */ }
+    expect(engine.state.encounters).toBe(1);
+    expect(engine.nextTargetKind()).toBe('jelrinne');
+    expect(engine.step()).toBe(false);
+  });
+
+  it('checks height during the overlap, including a descent close to the far edge', () => {
+    const engine = new HomeRunEngine();
+    engine.launch(5);
+    Object.assign(engine.state, { x: 21, y: 2.8, vx: 100, vy: -35 });
+    expect(engine.step(0.05)).toBe(true);
+    expect(engine.state.x).toBeGreaterThan(21);
+    expect(engine.state.encounters).toBe(1);
+    const high = new HomeRunEngine();
+    high.launch(5);
+    Object.assign(high.state, { x: 21, y: 4, vx: 100, vy: -35 });
+    expect(high.step(0.05)).toBe(false);
+    expect(high.nextTargetKind()).toBe('zora');
+  });
+
+  it('hides remaining targets after purification and after stopping', () => {
+    const engine = new HomeRunEngine();
+    engine.launch(5);
+    for (let i = 0; i < 10; i++) engine.boost();
+    expect(engine.nextTarget()).toBe(Infinity);
+    expect(engine.nextTargetKind()).toBeNull();
+    const empty = new HomeRunEngine();
+    empty.launch(0);
+    expect(empty.nextTargetKind()).toBeNull();
+  });
+});
