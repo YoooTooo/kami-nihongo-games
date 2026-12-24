@@ -9,6 +9,7 @@
 | --- | --- | --- | --- |
 | Amaterasu Runner | `index.html`, `apps/amaterasu-runner/` | `npm run dev:runner` | `npm run build:runner` |
 | Grammar Battle | `apps/grammar-battle/` | `npm run dev:battle` | `npm run build:battle` |
+| One Question, One Kill | `apps/one-question-one-kill/` | `npm run dev:one-kill` | `npm run build:one-kill` |
 | Cursed Home Run | `apps/cursed-home-run/` | `npm run dev:homerun` | `npm run build:homerun` |
 
 Install once with `npm install`. Run all automated checks with:
@@ -18,6 +19,7 @@ npm run typecheck
 npm test
 npm run build:runner
 npm run build:battle
+npm run build:one-kill
 npm run build:homerun
 ```
 
@@ -28,8 +30,9 @@ inside their respective apps. Online modes are not presented as available in the
 new games yet; their engines expose input/state boundaries for future connection
 to `packages/multiplayer`.
 
-Prototype art note: the teacher and bonus characters in Cursed Home Run are
-intentional placeholders. They can be replaced without changing its physics.
+One Question, One Kill and Cursed Home Run use the shared sprite catalog at
+`asset/charactor/motions.json`. Each game loads clips as needed for its own
+battle results or flight events.
 
 ## Play
 

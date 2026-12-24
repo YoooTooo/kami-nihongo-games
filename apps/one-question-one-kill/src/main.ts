@@ -3,6 +3,7 @@ import {SeededRandom} from '@kami-nihongo/game-core';
 import {N5_QUESTIONS,QuestionDeck,type Question} from '@kami-nihongo/quiz-engine';
 import {CPU_CONFIG,GAME_CONFIG as C} from './config.js';
 import {MatchEngine,resolveBattle,type Answer,type BattleResult,type PlayerId} from './engine.js';
+import {drawBeamEffect,drawFighterMotion,type FighterMotion} from './motions.js';
 
 type Stats={correct:number;wrong:number;unanswered:number;times:number[];attacks:number;guards:number;dodges:number;specials:number;counters:number};
 const emptyStats=():Stats=>({correct:0,wrong:0,unanswered:0,times:[],attacks:0,guards:0,dodges:0,specials:0,counters:0});
@@ -11,10 +12,10 @@ const match=new MatchEngine();
 let rng=new SeededRandom(Date.now()),deck=new QuestionDeck(N5_QUESTIONS,rng),question:Question|null=null,answers:Partial<Record<PlayerId,Answer>>={};
 let phase:'TITLE'|'INTRO'|'WAIT'|'QUESTION'|'BATTLE'|'ROUND_END'|'RESULT'='TITLE';
 let questionStarted=0,questionDeadline=0,resolveDeadline=0,roundDeadline=0,roundExpired=false,suddenDeath=false,token=0;
-let timer=0,cpuTimer=0,raf=0,lastBattle:BattleResult|null=null,message='',stats={player:emptyStats(),cpu:emptyStats()};
+let timer=0,cpuTimer=0,raf=0,battleRaf=0,battleStartedAt=0,lastBattle:BattleResult|null=null,message='',stats={player:emptyStats(),cpu:emptyStats()};
 const fighterNames={player:'アマテラス',cpu:'ゾラ'};
 
-function clearAsync(){clearTimeout(timer);clearTimeout(cpuTimer);cancelAnimationFrame(raf)}
+function clearAsync(){clearTimeout(timer);clearTimeout(cpuTimer);cancelAnimationFrame(raf);cancelAnimationFrame(battleRaf)}
 function startMatch(){clearAsync();match.reset();stats={player:emptyStats(),cpu:emptyStats()};rng=new SeededRandom(Date.now());deck=new QuestionDeck(N5_QUESTIONS,rng);lastBattle=null;suddenDeath=false;startRound()}
 function startRound(){phase='INTRO';roundExpired=false;suddenDeath=false;message=match.state.round===3?'FINAL ROUND':'ROUND '+match.state.round;render();timer=window.setTimeout(()=>{roundDeadline=performance.now()+C.roundTimeMs;queueQuestion()},C.animationMs.betweenRounds)}
 function queueQuestion(){if(match.state.finished)return showResult();if(roundExpired)return finishRoundByTime();phase='WAIT';question=null;answers={};message='見合い…';render();const wait=C.preQuestionMinMs+rng.next()*(C.preQuestionMaxMs-C.preQuestionMinMs);timer=window.setTimeout(beginQuestion,wait)}
@@ -25,10 +26,10 @@ function submitAnswer(playerId:PlayerId,choiceId:string){if(phase!=='QUESTION'||
   if(correct&&resolveDeadline===questionDeadline)resolveDeadline=Math.min(questionDeadline,now+C.defenseWindowMs);
   if((answers.player&&answers.cpu)||(correct&&answers[other(playerId)]&&!answers[other(playerId)]!.correct))finishQuestion();else render()}
 function other(id:PlayerId):PlayerId{return id==='player'?'cpu':'player'}
-function tick(){if(phase!=='QUESTION')return;const now=performance.now();if(now>=roundDeadline)roundExpired=true;if(now>=resolveDeadline){finishQuestion();return}renderTimer(now);raf=requestAnimationFrame(tick)}
+function tick(){if(phase!=='QUESTION')return;const now=performance.now();if(now>=roundDeadline)roundExpired=true;if(now>=resolveDeadline){finishQuestion();return}renderTimer(now);updateFighterSprites(now);raf=requestAnimationFrame(tick)}
 function finishQuestion(){if(phase!=='QUESTION'||!question)return;clearTimeout(cpuTimer);cancelAnimationFrame(raf);for(const id of ['player','cpu'] as const)if(!answers[id])stats[id].unanswered++;
-  if(suddenDeath){message='仕切り直し！';phase='BATTLE';render();timer=window.setTimeout(queueQuestion,C.animationMs.questionResult);return}
-  const result=resolveBattle(match.state.fighters,answers,questionStarted);lastBattle=result;recordBattle(result);match.apply(result);phase='BATTLE';message=battleMessage(result);render();const delay=result.isKnockout?C.animationMs.ko:C.animationMs.battle+C.animationMs.questionResult;
+  if(suddenDeath){lastBattle=null;message='仕切り直し！';phase='BATTLE';render();timer=window.setTimeout(queueQuestion,C.animationMs.questionResult);return}
+  const result=resolveBattle(match.state.fighters,answers,questionStarted);lastBattle=result;recordBattle(result);match.apply(result);phase='BATTLE';battleStartedAt=performance.now();message=battleMessage(result);render();animateBattle();const delay=result.isKnockout?C.animationMs.ko:C.animationMs.battle+C.animationMs.questionResult;
   timer=window.setTimeout(()=>{if(result.isKnockout){phase='ROUND_END';message=`${fighterNames[result.hpAfter.player===0?'cpu':'player']} 一本！`;render();timer=window.setTimeout(()=>match.state.finished?showResult():startRound(),C.animationMs.betweenRounds)}else queueQuestion()},delay)}
 function recordBattle(r:BattleResult){if(!r.attackerId||!r.defenderId)return;stats[r.attackerId].attacks++;if(r.defenseRank&&['DODGE','JUST','STRONG','NORMAL'].includes(r.defenseRank))stats[r.defenderId].guards++;if(r.defenseRank==='DODGE')stats[r.defenderId].dodges++;if(r.isSpecialAttack)stats[r.attackerId].specials++;if(r.isSpecialCounter)stats[r.defenderId].counters++}
 function battleMessage(r:BattleResult){if(r.tie)return'完全同時正解！ 引き分け';if(!r.attackerId)return'戦闘なし — 仕切り直し';if(r.isSpecialCounter)return`必殺カウンター！ ${fighterNames[r.attackerId]}に ${r.counterDamage} ダメージ`;const attack=r.isSpecialAttack?'超必殺攻撃':`${r.attackRank}ランク攻撃`;const guard=r.defenseRank==='BREAK'?'・ガードブレイク':r.defenseRank&&r.defenseRank!=='FAILED'?`・${defenseLabel(r.defenseRank)}`:'';return`${fighterNames[r.attackerId]}の${attack}${guard}！ ${r.finalDamage} ダメージ`}
@@ -38,11 +39,23 @@ function finishRoundByTime(){const winner=match.timeUp();if(!winner){suddenDeath
 function showResult(){clearAsync();phase='RESULT';render()}
 
 function shields(id:PlayerId){const count=match.state.fighters[id].shield;return`<div class="shields" aria-label="盾 ${count}/${C.maxShield}">${Array.from({length:C.maxShield},(_,i)=>`<i class="${i<count?'on':''}">◆</i>`).join('')}</div>`}
-function fighter(id:PlayerId){const f=match.state.fighters[id],hpTone=f.hp<=25?'danger':f.hp<=50?'tired':'';return`<section class="fighter ${id} ${hpTone} ${lastBattle?.defenderId===id&&phase==='BATTLE'?'hit':''}"><div class="name"><b>${fighterNames[id]}</b><span>${'●'.repeat(f.roundWins)}${'○'.repeat(C.roundsToWin-f.roundWins)}</span></div><div class="hp"><i style="width:${f.hp}%"></i><span>${f.hp}</span></div>${shields(id)}<div class="sprite" role="img" aria-label="${fighterNames[id]}"></div></section>`}
+function fighterMotion(id:PlayerId):FighterMotion {
+  if(phase!=='BATTLE'||!lastBattle?.attackerId)return 'battle-ready';
+  const result=lastBattle;
+  if(result.isSpecialCounter)return id===result.defenderId?'special':'battle-ready';
+  if(id===result.attackerId)return result.isSpecialAttack?'special':'attack';
+  if(result.defenseRank==='DODGE')return 'dodge';
+  if(result.defenseRank&&result.defenseRank!=='FAILED'&&result.defenseRank!=='BREAK')return 'guard';
+  return 'battle-ready';
+}
+function fighter(id:PlayerId){const f=match.state.fighters[id],hpTone=f.hp<=25?'danger':f.hp<=50?'tired':'',counterHit=lastBattle?.isSpecialCounter&&lastBattle.attackerId===id,normalHit=lastBattle?.defenderId===id&&!lastBattle?.isSpecialCounter&&lastBattle.finalDamage>0;return`<section class="fighter ${id} ${hpTone} ${counterHit||normalHit?'hit':''}"><div class="name"><b>${fighterNames[id]}</b><span>${'●'.repeat(f.roundWins)}${'○'.repeat(C.roundsToWin-f.roundWins)}</span></div><div class="hp"><i style="width:${f.hp}%"></i><span>${f.hp}</span></div>${shields(id)}<canvas class="sprite" width="256" height="256" data-character="${id==='player'?'amaterasu':'zora'}" data-motion="${fighterMotion(id)}" aria-label="${fighterNames[id]}"></canvas></section>`}
+function hasPlayerBeam(){if(phase!=='BATTLE'||!lastBattle)return false;return lastBattle.isSpecialCounter?lastBattle.defenderId==='player':lastBattle.isSpecialAttack&&lastBattle.attackerId==='player'}
 function render(){if(phase==='TITLE'){root.innerHTML=`<main class="screen title-screen"><section class="title-card"><p class="eyebrow">KAMI × NIHONGO</p><h1><span>一問一殺</span>ONE QUESTION,<br>ONE KILL</h1><p>早く正確に答えて攻撃。遅れても正解すれば防御。<br>二本先取のクイズ対戦。</p><button class="primary" id="start">CPU BATTLE</button><details><summary>遊び方</summary><p>問題は4択です。先に正解すると解答速度に応じて攻撃し、相手には2秒の防御猶予が与えられます。防御を4回成功させると、次の正解で必殺技が自動発動します。</p></details><a href="../../index.html">AMATERASU LEARNING RUNNER</a></section></main>`;document.querySelector<HTMLButtonElement>('#start')!.onclick=startMatch;return}
   if(phase==='RESULT'){renderResult();return}
-  root.innerHTML=`<main class="screen battle-screen"><section class="battle-panel"><header><span>ROUND ${match.state.round}</span><strong>${suddenDeath?'SUDDEN DEATH':formatTime()}</strong><button class="sound" id="home" aria-label="タイトルへ">×</button></header><div class="arena">${fighter('player')}<div class="versus">VS</div>${fighter('cpu')}</div><div class="announcement">${message}</div>${questionPanel()}</section></main>`;
-  document.querySelector<HTMLButtonElement>('#home')!.onclick=()=>{clearAsync();phase='TITLE';render()};bindChoices()}
+  root.innerHTML=`<main class="screen battle-screen"><section class="battle-panel"><header><span>ROUND ${match.state.round}</span><strong>${suddenDeath?'SUDDEN DEATH':formatTime()}</strong><button class="sound" id="home" aria-label="タイトルへ">×</button></header><div class="arena">${fighter('player')}<div class="versus">VS</div>${fighter('cpu')}${hasPlayerBeam()?'<canvas class="beam-effect" width="800" height="256" aria-hidden="true"></canvas>':''}</div><div class="announcement">${message}</div>${questionPanel()}</section></main>`;
+  document.querySelector<HTMLButtonElement>('#home')!.onclick=()=>{clearAsync();phase='TITLE';render()};bindChoices();updateFighterSprites(performance.now())}
+function updateFighterSprites(now:number){const elapsed=phase==='BATTLE'?now-battleStartedAt:now;for(const canvas of root.querySelectorAll<HTMLCanvasElement>('.sprite')){const character=canvas.dataset.character as 'amaterasu'|'zora';const motion=canvas.dataset.motion as FighterMotion;void drawFighterMotion(canvas,character,motion,elapsed)}const beam=root.querySelector<HTMLCanvasElement>('.beam-effect');if(beam)void drawBeamEffect(beam,elapsed)}
+function animateBattle(){if(phase!=='BATTLE')return;updateFighterSprites(performance.now());battleRaf=requestAnimationFrame(animateBattle)}
 function questionPanel(){if(phase==='INTRO'||phase==='ROUND_END')return`<section class="round-banner"><b>${message}</b></section>`;if(phase==='WAIT')return`<section class="question-card waiting"><div class="cross">⚔</div><b>READY</b></section>`;if(!question)return'';const locked=Boolean(answers.player)||phase!=='QUESTION';return`<section class="question-card"><div class="timer"><i id="question-timer"></i></div><p class="category">${question.category.toUpperCase()} · N5</p><h2>${displayPrompt(question.prompt)}</h2><div class="choices">${question.choices.map((choice,i)=>`<button data-choice="${choice.id}" ${locked?'disabled':''} class="${phase==='BATTLE'&&choice.id===question!.correctChoiceId?'correct':''}"><span>${i+1}</span>${choice.text}</button>`).join('')}</div>${answers.player?`<p class="locked">回答済み — 相手の回答を待っています</p>`:''}</section>`}
 function bindChoices(){document.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach(button=>button.onclick=()=>submitAnswer('player',button.dataset.choice!))}
 function renderTimer(now=performance.now()){const bar=document.querySelector<HTMLElement>('#question-timer');if(bar)bar.style.width=`${Math.max(0,(resolveDeadline-now)/(resolveDeadline-questionStarted)*100)}%`;const clock=document.querySelector<HTMLElement>('header strong');if(clock)clock.textContent=formatTime()}
