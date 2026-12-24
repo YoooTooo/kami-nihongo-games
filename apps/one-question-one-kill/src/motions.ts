@@ -88,7 +88,7 @@ export async function drawFighterMotion(canvas:HTMLCanvasElement,character:Fight
   if (stage && motion !== 'battle-ready') {
     const fighter = canvas.parentElement!;
     const gap = Math.abs(fighter.parentElement!.clientWidth - 2*fighter.offsetLeft - fighter.offsetWidth);
-    const reach = character === 'amaterasu' ? 147 : 126;
+    const reach = character === 'amaterasu' ? 174 : 126;
     const travel = motion === 'attack' ? Math.max(0,gap-reach*canvas.offsetWidth/256)
       : motion === 'dodge' ? -canvas.offsetWidth*.17 : 0;
     const lead = motion === 'attack' ? 12*(1-ease(elapsedMs/360)) : 0;
@@ -112,6 +112,16 @@ export async function drawFighterMotion(canvas:HTMLCanvasElement,character:Fight
   ctx.scale(facing*scale,scale);
   if (brace) ctx.rotate(.09*approach);
   ctx.drawImage(image,frame.x,frame.y,frame.w,frame.h,-center,-foot,frame.w,frame.h);
+  // The flare touches the top edge of the two impact cels. Feather the
+  // strip boundary without fading the fist or the fighter's face.
+  if (id === 'uppercut' && (frameIndex === 7 || frameIndex === 8)) {
+    const fade = ctx.createLinearGradient(0,-foot,0,24-foot);
+    fade.addColorStop(0,'transparent');
+    fade.addColorStop(1,'white');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = fade;
+    ctx.fillRect(-center,-foot,frame.w,frame.h);
+  }
   ctx.restore();
   drawnFrames.set(canvas, frameIndex);
 }
@@ -137,13 +147,15 @@ export async function drawBeamEffect(canvas:HTMLCanvasElement,elapsedMs:number) 
   const unit = caster.offsetWidth/256;
   const center = caster.parentElement!.offsetLeft+caster.offsetLeft+caster.offsetWidth/2;
   const muzzle = center+(water ? -92 : 80)*unit;
-  const length = Math.abs(canvas.width-center-muzzle);
+  const target = canvas.width - center;
+  const length = Math.abs(target - muzzle);
   const y = caster.parentElement!.offsetTop+caster.offsetTop+caster.offsetHeight/2-12*unit;
   const frame = clip.frames[Math.min(clip.frames.length-1,Math.floor((elapsedMs-240)/45))]!;
   const progress = ease((elapsedMs-240)/(impactMs-240));
-  const height = unit*(water ? 58 : 102);
-  const width = water ? Math.min(length,170*unit) : Math.max(28*unit,length*progress);
-  const x = water ? muzzle-length*progress-width/2 : muzzle-20*unit;
+  const width = water ? length*progress : 20*unit + Math.max(8*unit,length*progress);
+  const height = water ? Math.min(width/3,arena.clientHeight*.42) : unit*102;
+  if(width<=0||height<=0)return;
+  const x = water ? muzzle-width : muzzle-20*unit;
   ctx.globalAlpha = ease((820-elapsedMs)/220);
   ctx.drawImage(image,frame.x,frame.y,frame.w,frame.h,x,y-height/2,width,height);
 }
