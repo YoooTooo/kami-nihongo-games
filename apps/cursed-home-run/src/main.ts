@@ -37,6 +37,7 @@ const storage = safeStorage();
 let deck = new QuestionDeck(N5_QUESTIONS);
 let engine: HomeRunEngine | null = null;
 let phase = 'MENU';
+let launchAngle: number = C.angleDeg;
 let chargeEnd = 0;
 let bonusEnd = 0;
 let current: Question | null = null;
@@ -71,7 +72,7 @@ function menu() {
   cancelAnimationFrame(raf);
   phase = 'MENU';
   cannonVisual = null;
-  root.innerHTML = `<main class="screen"><section class="panel"><h1 class="title">CURSED HOME RUN</h1><p>Use Japanese knowledge to rescue and purify the cursed teacher.</p><button class="btn" id="start">START RESCUE</button><details><summary>HOW TO PLAY</summary><p>Answer for 60 seconds to charge power. During flight, answer Zora's and Yuri and Momoka's bonus questions to boost and remove the curse.</p></details><p><a href="../../index.html" style="color:#ffcf4d">AMATERASU RUNNER</a></p></section></main>`;
+  root.innerHTML = `<main class="screen"><section class="panel"><h1 class="title">CURSED HOME RUN</h1><p>Use Japanese knowledge to rescue and purify the cursed teacher.</p><button class="btn" id="start">START RESCUE</button><details><summary>HOW TO PLAY</summary><p>Answer for 12 seconds to charge power, choose a launch angle, then launch. During flight, answer bonus questions to boost and remove the curse.</p></details><p><a href="../../index.html" style="color:#ffcf4d">AMATERASU RUNNER</a></p></section></main>`;
   document.querySelector<HTMLButtonElement>('#start')!.onclick = countdown;
 }
 
@@ -88,6 +89,7 @@ function countdown() {
 
 function startCharge() {
   phase = 'CHARGING';
+  launchAngle = C.angleDeg;
   deck = new QuestionDeck(N5_QUESTIONS, new SeededRandom(Date.now()));
   chargeEnd = performance.now() + C.chargeMs;
   correct = total = combo = maxCombo = bonusCorrect = bonusTotal = 0;
@@ -136,15 +138,32 @@ function chargeAnswer(id: string) {
 function tickCharge() {
   if (phase !== 'CHARGING') return;
   if (performance.now() >= chargeEnd) {
-    launch();
+    phase = 'AIMING';
+    renderLaunchAim();
     return;
   }
   renderCharge();
   setTimeout(tickCharge, 250);
 }
 
-async function launch() {
+function renderLaunchAim() {
+  if (phase !== 'AIMING') return;
+  root.innerHTML = `<main class="screen"><section class="panel aim-panel"><h1 class="title">SET YOUR ANGLE</h1><p>Charge power: <b>${correct}</b> correct answers</p><p>Choose the launch angle, then fire when ready.</p><div class="angle-meter" aria-hidden="true"><span class="angle-line" id="angle-line"></span><span class="angle-base"></span></div><label class="angle-control" for="launch-angle"><b>ANGLE</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">LAUNCH!</button></section></main>`;
+  const slider = document.querySelector<HTMLInputElement>('#launch-angle')!;
+  const update = () => {
+    launchAngle = Number(slider.value);
+    document.querySelector<HTMLOutputElement>('#angle-output')!.value = `${launchAngle}°`;
+    document.querySelector<HTMLElement>('#angle-line')!.style.transform = `rotate(${90 - launchAngle}deg)`;
+  };
+  update();
+  slider.oninput = update;
+  document.querySelector<HTMLButtonElement>('#launch')!.onclick = () => launch(launchAngle);
+}
+
+async function launch(angleDeg = launchAngle) {
+  if (phase !== 'AIMING') return;
   phase = 'LAUNCH_ANIMATION';
+  launchAngle = angleDeg;
   engine = new HomeRunEngine(Date.now());
   try {
     const [amaterasu, standby, flight, large, medium, small, landing] = await Promise.all([
@@ -183,7 +202,7 @@ function playLaunchFrames(launcher: WorldCharacter, frameIndex: number) {
 
 function startFlight() {
   if (!engine || phase !== 'LAUNCH_ANIMATION') return;
-  engine.launch(correct);
+  engine.launch(correct, launchAngle);
   if (engine.state.finished) {
     result();
     return;
@@ -602,7 +621,7 @@ function result() {
   const state = engine!.state;
   const best = Math.max(Number(storage.get('kami.cursed-home-run.v1.best') || 0), state.distance);
   storage.set('kami.cursed-home-run.v1.best', String(best));
-  root.innerHTML = `<main class="screen"><section class="panel"><canvas id="result-character" class="result-character" aria-label="Toyo Sensei safely landed"></canvas><h1 class="title">${state.fullyPurified ? 'PURIFICATION COMPLETE!' : 'RESCUE COMPLETE'}</h1><div class="stats"><b>DISTANCE ${state.distance.toFixed(1)}m</b><b>BEST ${best.toFixed(1)}m</b><b>PURIFIED ${100 - state.curse}%</b></div><p>Charge ${correct}/${total} · Bonus ${bonusCorrect}/${bonusTotal} · Max combo ${maxCombo}</p><p>Finish: ${state.finishReason}</p><button class="btn" id="again">PLAY AGAIN</button> <button class="btn" id="back">MENU</button></section></main>`;
+  root.innerHTML = `<main class="screen"><section class="panel"><canvas id="result-character" class="result-character" aria-label="Toyo Sensei safely landed"></canvas><h1 class="title">${state.fullyPurified ? 'PURIFICATION COMPLETE!' : 'FLIGHT COMPLETE!'}</h1><div class="stats"><b>DISTANCE ${state.distance.toFixed(1)}m</b><b>BEST ${best.toFixed(1)}m</b><b>PURIFIED ${100 - state.curse}%</b><b>ANGLE ${launchAngle}°</b></div><p>Charge ${correct}/${total} · Bonus ${bonusCorrect}/${bonusTotal} · Max combo ${maxCombo}</p><p>Finish: ${state.finishReason}</p><button class="btn" id="again">PLAY AGAIN</button> <button class="btn" id="back">MENU</button></section></main>`;
   document.querySelector<HTMLButtonElement>('#again')!.onclick = countdown;
   document.querySelector<HTMLButtonElement>('#back')!.onclick = menu;
   void drawResultCharacter();
