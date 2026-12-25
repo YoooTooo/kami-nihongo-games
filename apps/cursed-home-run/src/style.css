@@ -93,3 +93,37 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 }
 
 .world.high-altitude .pair-scene{visibility:hidden}
+
+/* Keep the stage and answer area within a single portrait viewport. */
+#app .game-shell{width:100%;grid-template-rows:auto minmax(164px,1fr) auto;padding:7px 7px max(9px,env(safe-area-inset-bottom));gap:7px;min-height:500px}
+#app .runner-hud{padding:7px 9px;border-width:3px;display:grid;gap:4px;grid-template-columns:1fr}
+#app .runner-brand{font:950 16px/1.13 system-ui;letter-spacing:.03em;text-align:center}
+#app .runner-brand .study-languages{margin:0;letter-spacing:0}
+#app .hud-stats:empty{display:none}
+#app .hud-stats{justify-content:space-between;gap:4px;font:900 clamp(11px,3vw,14px)/1.25 system-ui;flex-wrap:wrap}
+#app .game-shell .world{border-width:3px}
+#app .game-shell canvas{image-rendering:pixelated}
+#app .play-controls{border:3px solid #251934;box-shadow:inset 0 0 0 3px #edbb5c,0 4px #181526;background:#fff5d8;padding:12px;max-height:min(45dvh,365px)}
+#app .game-shell:has(.title-controls) .play-controls{max-height:51dvh}
+#app .title-controls .title{margin:4px 0 7px;font:1000 clamp(23px,6.6vw,36px)/1.12 system-ui;letter-spacing:-.03em}
+#app .title-controls .title:lang(ja){font-size:clamp(28px,8vw,42px)}
+#app .title-controls p{font-size:14px;line-height:1.42;margin:7px auto}
+#app .title-controls .instruction{font-size:12px}
+#app .title-controls .btn,#app .aim-controls .btn{display:block;margin:10px auto;width:100%;min-width:0;min-height:50px;padding:8px;font:900 19px/1.2 system-ui;background:#c33542;border:3px solid #281b31;box-shadow:inset 0 -4px #951e34,0 4px #281b31}
+#app .level-button{margin:0 4px;border-color:#292139;box-shadow:0 3px #292139}
+#app .level-button.selected{background:#ffd461;color:#241831}
+#app .game-shell .question-card h2,#app .question-prompt{font-size:clamp(17px,4.6vw,21px);line-height:1.38;margin:3px auto 7px;overflow-wrap:anywhere}
+#app .play-controls .choices{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:6px auto}
+#app .choice{min-height:48px;min-width:0;padding:6px 4px;font-size:clamp(15px,4vw,19px);line-height:1.25;overflow-wrap:anywhere;border:2px solid #3b2a46;border-radius:0;box-shadow:0 3px #957451}
+#app .answer-explanation,#app .feedback{font-size:14px;line-height:1.42;margin:6px 0 2px}
+#app .study-level{display:inline-block;background:#38284b;padding:1px 7px;font:bold 12px monospace;color:#fff3c4}
+#app .result-screen .result-character{display:block;margin:auto;height:clamp(66px,12dvh,116px)}
+#app .result-screen .result-detail{font:700 14px/1.4 system-ui;margin:8px auto;color:#4d3451}
+#app .result-screen .result-stats{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 10px;font-size:13px}
+@media(max-height:715px){
+  #app .title-controls .title{font-size:22px}
+  #app .title-controls p{font-size:13px;margin-block:6px}
+  #app .title-controls .instruction{display:none}
+  #app .play-controls{padding:9px;max-height:48dvh}
+  #app .aim-controls h2{font-size:18px}
+}

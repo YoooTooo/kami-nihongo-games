@@ -52,7 +52,9 @@ function imageFor(character:FighterCharacter,id:string) {
 // A fixed foot anchor preserves crouching and airborne movement.
 const registration:Record<string,[number,number,number]> = {
   'amaterasu/battle-ready':[100,249,238], 'zora/battle-ready':[125,244,229],
-  uppercut:[118,253,205], guard:[115,250,222], 'god-speed':[115,233,195],
+  // Keep Amaterasu's face/body scale near her idle and Zora's attack scale;
+  // the uppercut sheet also carries a tall flare on its impact frames.
+  uppercut:[118,253,218], guard:[115,250,222], 'god-speed':[115,233,195],
   'beam-cast':[115,236,221], 'paper-fan-slap-large':[130,247,231],
   'fighting-pose':[117,255,254], 'paper-fan-dash':[85,238,213],
   'water-gun-sniper':[48,221,186],

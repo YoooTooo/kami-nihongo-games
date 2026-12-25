@@ -135,3 +135,37 @@ button{font:inherit;font-weight:900;cursor:pointer;touch-action:manipulation}
   .choices button{min-height:44px}
 }
 @media(min-width:900px){.battle-panel{padding-inline:42px}.sprite{width:clamp(230px,25vw,320px)}.question-card{padding:22px 30px}.choices button{min-height:62px}}
+
+/* Phone cabinet, shared with the runner. */
+#app .title-screen{background:linear-gradient(0deg,#261936bb,#26193611),url('../../../asset/background/1.webp') center/cover;overflow:auto}
+#app .title-card{margin:0;max-width:442px;max-height:none;background:#fff5d8;border:4px solid #241b32;border-radius:0;box-shadow:inset 0 0 0 4px #efbe68,0 7px #241b32;padding:clamp(13px,4vw,23px);color:#241b32}
+#app .title-card h1{font:1000 clamp(26px,7.6vw,40px)/1.2 system-ui;color:#ab303b;text-shadow:2px 2px #f2b74b}
+#app .title-card:lang(ja) h1,#app .title-card:lang(zh) h1{font:900 clamp(34px,11vw,48px)/1.1 Wakaisho,serif}
+#app .title-card .eyebrow{color:#7e3954;letter-spacing:.08em;margin:6px 0;font-size:12px}
+#app .title-roster{background:linear-gradient(#fff4cf00 79%,#e6b05a66 79% 82%,transparent 82%);margin:6px auto}
+#app .title-roster figure{width:clamp(94px,30vw,145px)}
+#app .title-card .primary{border-radius:0;border:3px solid #2c2037;background:#c33542;color:#fff8e3;box-shadow:inset 0 -5px #951e34,0 4px #281d32;min-height:54px}
+#app .title-card .difficulty-select{margin:10px auto;justify-content:center}
+#app .title-card details{margin:13px 0 0}
+#app .battle-panel{width:100%;border-inline:0;padding-inline:10px;gap:5px}
+#app .choices button{font-family:system-ui,sans-serif;min-height:46px;overflow-wrap:anywhere}
+#app .question-card h2{font-size:clamp(17px,4.7vw,21px);line-height:1.4;margin:5px 0 8px;overflow-wrap:anywhere}
+#app .question-card{padding:12px 10px;height:clamp(222px,28dvh,266px)}
+#app .answer-review{font:600 14px/1.45 system-ui;margin-bottom:0;padding:6px 8px}
+#app .answer-review p span{min-width:0;margin-right:10px}
+#app .answer-review .explanation{font-weight:500}
+#app .battle-panel .announcement{min-height:38px;line-height:1.28}
+#app .battle-panel .locked{position:absolute;top:12px;right:10px;margin:0;max-width:61%;font-size:10px;text-align:right}
+#app .title-card .runner-link{display:inline-block;padding:8px 3px}
+#app .battle-screen{background-position:center bottom;background-size:auto 100%}
+#app .result-card .metrics :is(b,span){font-family:system-ui,sans-serif;line-height:1.2}
+#app .result-card .metrics span{font-size:11px;letter-spacing:0;display:block}
+#app .result-card .metrics b{font-size:17px}
+@media (max-height:710px){
+  #app .question-card{height:218px}
+  #app .title-card details{margin-top:10px}
+  #app .choices button{padding:5px}
+  #app .title-roster figure{width:95px}
+  #app .title-card h1{font-size:30px}
+}
+@media (max-height:520px){#app .battle-panel{height:580px}#app .battle-screen{overflow-y:auto;display:block}}

@@ -1,3 +1,5 @@
+import { StudyLog, bindLanguage, labels, languagePicker, levelHint, tr } from '../../learning-ui/learning.js';
+const study = new StudyLog();
 import './style.css';
 import { SeededRandom, safeStorage } from '@kami-nihongo/game-core';
 import { QUESTIONS_BY_LEVEL, QuestionDeck, type Question } from '@kami-nihongo/quiz-engine';
@@ -83,9 +85,16 @@ function feedbackReadDurationMs() {
 }
 
 const launchPosition = 12;
+const launcherFrameMs = 90;
 
 function cameraForFlight(x: number) {
   return x - launchPosition;
+}
+
+const reduceMovement = matchMedia('(prefers-reduced-motion: reduce)');
+
+function homeName() {
+  return tr('Cursed Home Run','呪いホームラン','Jonrón maldito','诅咒全垒打','저주의 홈런');
 }
 
 function menu() {
@@ -97,12 +106,13 @@ function menu() {
   teacherFlight = null;
   groundCharacter = null;
   cannonTeacher = null;
-  renderWorld(`<div class="title-controls"><h1 class="title">CURSED HOME RUN</h1><p>Charge your swing, pick an angle, and help Toyo Sensei fly as far as you can.</p><div class="level-picker" role="group" aria-label="Question level">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">START RUN</button><p class="instruction">N5 12s · N4 16s · N3 20s · answer, aim, launch</p><a href="../../index.html">AMATERASU RUNNER</a></div>`);
+  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr("Answer to build power. Aim for the cannon at 20 m!","正解で力をためて、20m先の大砲をねらおう！","¡Acierta para ganar fuerza y apunta al cañón a 20 m!","答对蓄力，瞄准20米外的大炮！","정답으로 힘을 모아 20m 앞 대포를 노리세요!")}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${levelHint(selectedLevel)} · ${chargeDurationMs()/1000}s</p><a href="../../index.html">${labels.runner()}</a></div>`);
   bindTitleControls();
   void loadMenuArt();
 }
 
 function bindTitleControls() {
+  bindLanguage(menu);
   document.querySelector<HTMLButtonElement>('#start')!.onclick = countdown;
   root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach(button => {
     button.onclick = () => {
@@ -123,6 +133,17 @@ async function loadMenuArt() {
   } catch { /* Title art is optional if assets are unavailable. */ }
 }
 
+// Standby is a one-way sequence (curse, pain, recovery, rest).
+// Use the resting cel at the menu, then build up the curse once on launch.
+function standbyFrame(count: number, elapsed: number) {
+  const rest = count - 1;
+  if (phase !== 'LAUNCH_ANIMATION' || reduceMovement.matches) return rest;
+  const remaining = contactFrame * launcherFrameMs - elapsed;
+  if (remaining > 380) return rest;
+  if (remaining > 200) return Math.max(0,rest - 1);
+  return remaining > 75 ? Math.min(1,rest) : 0;
+}
+
 function animateStandby() {
   if (!['MENU', 'COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) return;
   drawWorldSprites(0);
@@ -133,7 +154,7 @@ function countdown() {
   phase = 'COUNTDOWN';
   let count = 3;
   const draw = () => {
-    if (engine) renderWorld(`<div class="countdown-card"><b>${count || 'PURIFY!'}</b></div>`);
+    if (engine) renderWorld(`<div class="countdown-card"><b>${count || tr('Go!','打て！','¡Ya!','开始！','시작!')}</b></div>`);
     if (count--) setTimeout(draw, 700);
     else setTimeout(startCharge, 500);
   };
@@ -141,6 +162,7 @@ function countdown() {
 }
 
 function startCharge() {
+  study.reset();
   phase = 'CHARGING';
   launchAngle = C.angleDeg;
   engine = new HomeRunEngine(Date.now());
@@ -197,7 +219,7 @@ function nextCharge() {
 
 function renderCharge() {
   if (!current) return;
-  renderWorld(`<section class="question-card"><h2>${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
+  renderWorld(`<section class="question-card"><div class="study-level">${selectedLevel}</div><h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
   root.querySelectorAll<HTMLButtonElement>('[data-id]').forEach(button => {
     button.onclick = () => chargeAnswer(button.dataset.id!);
   });
@@ -208,17 +230,18 @@ function chargeAnswer(id: string) {
   answered = true;
   selectedChoiceId = id;
   chargePausedRemainingMs = Math.max(0, chargeEnd - performance.now());
+  study.add(current,id);
   total++;
   let reviewMs: number;
   if (id === current.correctChoiceId) {
     correct++;
     combo++;
     maxCombo = Math.max(maxCombo, combo);
-    feedback = `CORRECT · ${answerText()} · +1 POWER`;
+    feedback = `${labels.correct()} · ${answerText()} · +1`;
     reviewMs = 1000;
   } else {
     combo = 0;
-    feedback = `INCORRECT · CORRECT: ${answerText()}`;
+    feedback = `${labels.wrong()} · ${labels.correct()}: ${answerText()}`;
     reviewMs = feedbackReadDurationMs();
   }
   chargeEnd += reviewMs;
@@ -234,20 +257,20 @@ function tickCharge() {
     return;
   }
   const clock = root.querySelector<HTMLElement>('#charge-time');
-  if (clock) clock.textContent = `TIME ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s`;
+  if (clock) clock.textContent = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s`;
   drawWorldSprites(0);
   setTimeout(tickCharge, 250);
 }
 
 function renderLaunchAim() {
   if (phase !== 'AIMING') return;
-  renderWorld(`<section class="aim-controls"><h2>SET YOUR ANGLE</h2><p>POWER ${correct} · <span id="aim-preview"></span></p><label class="angle-control" for="launch-angle"><b>LAUNCH ANGLE</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">LAUNCH!</button></section>`, true);
+  renderWorld(`<section class="aim-controls"><h2>${tr("Set your angle","角度を決めよう","Elige el ángulo","选择角度","각도를 정하세요")}</h2><p>${tr("Power","パワー","Fuerza","力量","파워")} ${correct} · <span id="aim-preview"></span></p><label class="angle-control" for="launch-angle"><b>${tr("Launch angle","発射角度","Ángulo de tiro","发射角度","발사 각도")}</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">${tr("Launch!","打ち上げる！","¡Lanzar!","发射！","발사!")}</button></section>`, true);
   const slider = document.querySelector<HTMLInputElement>('#launch-angle')!;
   const update = () => {
     launchAngle = Number(slider.value);
     document.querySelector<HTMLOutputElement>('#angle-output')!.value = `${launchAngle}°`;
     const preview = HomeRunEngine.previewFirstTarget(correct, launchAngle);
-    document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? 'NO LAUNCH POWER' : preview === 'hit' ? '20m: IN RANGE' : preview === 'over' ? 'FLIES OVER' : 'FALLS SHORT';
+    document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? tr("No launch power","パワー不足","Sin fuerza","力量不足","파워 부족") : preview === 'hit' ? tr('20m: In range','20mの大砲に届く！','20 m: al alcance','20米：可命中','20m 명중 가능') : preview === 'over' ? tr("Flies over","大砲を飛び越える","Pasa por encima","飞过大炮","대포를 넘어갑니다") : tr("Falls short","大砲まで届かない","No llega","距离不足","거리가 부족해요");
     const line = document.querySelector<HTMLElement>('.aim-trajectory');
     if (line) line.style.transform = `rotate(${-launchAngle}deg)`;
   };
@@ -272,8 +295,8 @@ async function launch(angleDeg = launchAngle) {
       loadWorldMotion('toyo-sensei', 'roll-and-land'),
     ]);
     if (phase !== 'LAUNCH_ANIMATION') return;
-    const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, 90, false);
-    const teacher = makeWorldCharacter('toyo-sensei', 'standby', standby, launchPosition, 0, 180);
+    const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, launcherFrameMs, false);
+    const teacher = makeWorldCharacter('toyo-sensei', 'standby', standby, launchPosition, 0, 90);
     teacherFlight = makeWorldCharacter('toyo-sensei', 'flight', flight, 0, 0, 105);
     teacherFlight.landing = landing;
     teacherFlight.curseFlights = { large, medium, small };
@@ -386,7 +409,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   if (!engine) return;
   const state = engine.state;
   const camera = teacherFlight && phase !== 'LAUNCH_ANIMATION' ? cameraForFlight(state.x) : 0;
-  worldPixelsPerMeter = Math.min(25, Math.max(1, (Math.min(root.clientWidth, 960) - 48) / 24));
+  worldPixelsPerMeter = Math.max(1, (root.clientWidth - 36) / 24);
   if (teacherFlight && phase !== 'LAUNCH_ANIMATION') {
     teacherFlight.worldX = state.x;
     teacherFlight.worldY = state.y;
@@ -394,19 +417,25 @@ function renderWorld(bottomContent = '', showAimLine = false) {
     teacherFlight.wasGrounded = state.grounded;
   }
   const twins = cannonVisual
-    ? `<canvas class="pair-scene" id="pair-scene" aria-label="Yuri and Momoka cannon scene"></canvas>`
+    ? `<canvas class="pair-scene" id="pair-scene" aria-label="${tr('Cannon','大砲','Cañón','大炮','대포')}"></canvas>`
     : '';
   const aimLine = showAimLine ? `<div class="aim-trajectory" style="transform:rotate(${-launchAngle}deg)" aria-label="Launch direction"></div>` : '';
-  const controls = bottomContent || (phase === 'MENU' ? '' : `<p class="flight-status">${phase === 'LAUNCH_ANIMATION' || phase === 'CANNON_SETUP' || phase === 'CANNON_RESULT' ? 'LAUNCHING…' : 'IN FLIGHT · WATCH FOR THE NEXT BONUS'}</p>`);
+  const controls = bottomContent || (phase === 'MENU' ? '' : `<p class="flight-status">${phase === 'LAUNCH_ANIMATION' || phase === 'CANNON_SETUP' || phase === 'CANNON_RESULT' ? tr("Launching…","発射中…","Lanzando…","发射中…","발사 중…") : tr('In flight · Watch for the next bonus','飛行中 · 次のボーナスに注目！','En vuelo · Busca el siguiente extra','飞行中 · 留意奖励','비행 중 · 다음 보너스를 노리세요')}</p>`);
+  const launchInfo = phase === 'FLYING' || phase === 'LAUNCH_ANIMATION' ? `
+    <div class="launch-data">
+      <div><small>${tr('Angle','発射角度','Ángulo','角度','각도')}</small><b>${launchAngle}°</b></div>
+      <div><small>${tr('Power','パワー','Fuerza','力量','파워')}</small><b>${correct}</b></div>
+      <div><small>${tr('Bonuses','追加正解','Extras','奖励','보너스')}</small><b>${bonusCorrect}/${bonusTotal}</b></div>
+    </div>` : '';
   const hud = phase === 'CHARGING'
-    ? `<b id="charge-time">TIME ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s</b><b>POWER ${correct}</b><b>COMBO ${combo}</b>`
-    : phase === 'AIMING' ? '<b>FIRST CANNON · 20m</b>'
-    : `<b id="distance">DISTANCE ${state.distance.toFixed(1)}m</b><b>CURSE ${state.curse}%</b><div class="meter"><i style="width:${state.curse}%"></i></div>`;
+    ? `<b id="charge-time">${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s</b><b>${tr("Power","パワー","Fuerza","力量","파워")} ${correct}</b><b>${tr("Combo","コンボ","Combo","连击","콤보")} ${combo}</b>`
+    : phase === 'AIMING' ? `<b>${tr("First cannon","最初の大砲","Primer cañón","第一门大炮","첫 대포")} · 20m</b>`
+    : `<b id="distance">${tr("Distance","飛距離","Distancia","距离","비거리")} ${state.distance.toFixed(1)}m</b><b>${tr("Curse","呪い","Maldición","诅咒","저주")} ${state.curse}%</b><div class="meter"><i style="width:${state.curse}%"></i></div>`;
   const existing = root.querySelector<HTMLElement>('.world');
   if (phase === 'FLYING' && existing?.dataset.phase === phase && Boolean(existing.querySelector('#pair-scene')) === Boolean(cannonVisual)) {
-    root.querySelector<HTMLElement>('#distance')!.textContent = `DISTANCE ${state.distance.toFixed(1)}m`;
+    root.querySelector<HTMLElement>('#distance')!.textContent = `${tr("Distance","飛距離","Distancia","距离","비거리")} ${state.distance.toFixed(1)}m`;
   } else {
-    root.innerHTML = `<main class="game-shell"><header class="runner-hud"><div class="runner-brand">${phase === 'MENU' ? 'KAMI × NIHONGO' : 'CURSED HOME RUN'}</div><div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="Home Run stage">${aimLine}<canvas class="world-sprites" id="world-sprites" aria-label="Character animations"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}</section></main>`;
+    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud"><div class="runner-brand">${phase === 'MENU' ? languagePicker() : homeName()}</div><div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}">${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
   }
   drawWorldSprites(camera);
   if (cannonVisual) drawCannonFrame(cannonVisual);
@@ -451,15 +480,25 @@ function drawWorldSprites(camera: number) {
     const elapsed = Math.max(0, performance.now() - character.startedAt);
     const landingElapsed = Math.max(0, performance.now() - (character.landingStartedAt ?? performance.now()));
     const animationFrame = Math.floor(elapsed / character.frameMs);
-    const index = useLanding ? Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320)) : character.loop === false ? Math.min(clip.frames.length - 1, animationFrame) : animationFrame % clip.frames.length;
+    const ready = character.character === 'amaterasu' && character.motion === 'battle-ready';
+    const index = ready ? (reduceMovement.matches ? 0 : [0,1,2,1][Math.floor(performance.now()/320)%4]!)
+      : character.motion === 'standby'
+      ? standbyFrame(clip.frames.length, elapsed)
+      : useLanding ? Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320))
+      : character.loop === false ? Math.min(clip.frames.length - 1, animationFrame)
+      : animationFrame % clip.frames.length;
     const frame = clip.frames[index];
     if (!frame) return;
     // Match the standing figure's height, excluding the uppercut trail.
     const scale = worldSpriteScale(world) * (character.motion === 'uppercut' ? 238 / 205 : 1);
     let px = (character.worldX - camera) * worldPixelsPerMeter;
+    if (character.motion === 'battle-ready' || character.motion === 'uppercut') {
+      // Match the ready pose to the launch stance on narrow screens.
+      px = Math.max(px, 112 * scale - camera * worldPixelsPerMeter);
+    }
     if (character.motion === 'uppercut' && !character.loop) {
       const progress = Math.min(1, elapsed / (contactFrame * character.frameMs));
-      const step = Math.max(0, (launchPosition - character.worldX) * worldPixelsPerMeter - 86 * scale);
+      const step = Math.max(0, launchPosition * worldPixelsPerMeter - Math.max(character.worldX * worldPixelsPerMeter,112 * scale) - 86 * scale);
       px += step * progress * progress * (3 - 2 * progress);
       // The follow-through moves right within the strip. Keep the teacher
       // visible as the camera starts tracking the flight.
@@ -469,17 +508,29 @@ function drawWorldSprites(camera: number) {
         context.globalAlpha = 1 - followThrough;
       }
     }
+    // Keep the feet pinned while the torso breathes. Rebuilding the
+    // question panel must not restart the breathing cycle.
+    const breathing = character.motion === 'standby' && phase !== 'LAUNCH_ANIMATION'
+      && !reduceMovement.matches;
+    const verticalScale = breathing ? scale * (1 + .009 * Math.sin(performance.now() * Math.PI / 1900)) : scale;
+    // The title uses the same formation as the charge/launch phases.
+    if (phase === 'MENU') {
+      const readyX = Math.max(4 * worldPixelsPerMeter,112 * scale);
+      px += (width - launchPosition * worldPixelsPerMeter - readyX) / 2;
+    }
     const rawPy = baseline - character.worldY * 12;
-    const py = character === teacherFlight
-      ? useLanding ? baseline : Math.max(frame.originY * scale + 4, baseline - frame.originY * scale - character.worldY * 12)
+    // Project altitude from the feet. Flight origins are at the centre of
+    // the artwork, while the roll and the idle pose are anchored at the feet.
+    const py = character === teacherFlight && !useLanding
+      ? Math.max(frame.originY * scale + 4, rawPy - (frame.h - frame.originY) * scale)
       : rawPy;
-    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * scale, frame.w * scale, frame.h * scale);
+    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * verticalScale, frame.w * scale, frame.h * verticalScale);
     context.globalAlpha = 1;
   });
 }
 
 function worldSpriteScale(world: HTMLElement) {
-  return Math.min(0.78, (world.clientHeight * 0.45) / 256, (world.clientWidth * 0.9) / 774);
+  return Math.min(0.78, (world.clientHeight * 0.55) / 256, (world.clientWidth * 0.95) / 660);
 }
 
 function prepareCannonApproach() {
@@ -620,13 +671,13 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
       answered = false;
       bonusEnd = performance.now() + bonusDurationMs();
       groundEncounterType = 'zora';
-      openZoraBonus('TWINS BONUS');
+      openZoraBonus(tr('Twins bonus','双子ボーナス','Extra de las gemelas','双子奖励','쌍둥이 보너스'));
     }
     return;
   }
   bonusEnd = performance.now() + bonusDurationMs();
   groundEncounterType = targetKind === 'jelrinne' ? 'jelrinne' : 'zora';
-  openZoraBonus(groundEncounterType === 'zora' ? 'ZORA BONUS' : 'JELRINNE BONUS');
+  openZoraBonus(groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스"));
 }
 
 function openZoraBonus(title: string) {
@@ -638,9 +689,9 @@ function openZoraBonus(title: string) {
 
 function renderTwinBonus() {
   const status = phase === 'CANNON_SETUP'
-    ? 'CANNON READY'
-    : `TIME ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
-  renderWorld(bonusQuestionMarkup('YURI & MOMOKA', status, phase !== 'BONUS' || answered, 'pair-question', true));
+    ? tr("Cannon ready","大砲準備中","Cañón listo","大炮就绪","대포 준비")
+    : `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
+  renderWorld(bonusQuestionMarkup(tr("Yuri & Momoka","優里と桃花","Yuri y Momoka","优里和桃花","유리와 모모카"), status, phase !== 'BONUS' || answered, 'pair-question', true));
   bindBonusAnswers(answerTwinQuestion);
 }
 
@@ -655,16 +706,16 @@ function tickCannonStandby(clip: MotionClip) {
 }
 
 function renderQuestionOverlay(title: string, answer: (id: string) => void, tick: () => void) {
-  renderWorld(bonusQuestionMarkup(title, feedback || `TIME ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`, answered));
+  renderWorld(bonusQuestionMarkup(title, feedback || `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`, answered));
   bindBonusAnswers(answer);
   requestAnimationFrame(tick);
 }
 
 function bonusQuestionMarkup(title: string, status: string, disabled: boolean, className = 'overlay', statusBeforeChoices = false) {
   const statusMarkup = `<p class="feedback">${feedback || status}</p>`;
-  const choicesMarkup = `<div class="choices">${current!.choices.map(choice => `<button class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${disabled ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>`;
-  const explanation = answered && current!.explanation ? `<p class="answer-explanation">${current!.explanation}</p>` : '';
-  return `<section class="${className}"><h2>${title}</h2><p class="question-prompt">${current!.prompt}</p>${statusBeforeChoices ? statusMarkup : ''}${choicesMarkup}${statusBeforeChoices ? '' : statusMarkup}${explanation}</section>`;
+  const choicesMarkup = `<div class="choices">${current!.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${disabled ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>`;
+  const explanation = answered && current!.explanation ? `<p class="answer-explanation" lang="ja">${current!.explanation}</p>` : '';
+  return `<section class="${className}"><h2>${title}</h2><p class="question-prompt" lang="ja">${current!.prompt}</p>${statusBeforeChoices ? statusMarkup : ''}${choicesMarkup}${statusBeforeChoices ? '' : statusMarkup}${explanation}</section>`;
 }
 
 function answerChoiceClass(choiceId: string) {
@@ -703,15 +754,16 @@ function answerTwinQuestion(id: string) {
   if (performance.now() >= bonusEnd) id = '';
   answered = true;
   selectedChoiceId = id || null;
+  study.add(current!,id);
   bonusTotal++;
   const right = id === current!.correctChoiceId;
   if (right) {
     bonusCorrect++;
     engine!.boost(true);
-    feedback = `CORRECT · ${answerText()} · CANNON LAUNCH!`;
+    feedback = `${labels.correct()} · ${answerText()} · ${tr("Cannon launch!","大砲発射！","¡Disparo!","发射！","대포 발사!")}`;
   } else {
     engine!.misfire();
-    feedback = `${id ? 'INCORRECT' : 'TIME UP'} · CORRECT: ${answerText()} · MISFIRE`;
+    feedback = `${id ? labels.wrong() : labels.timeUp()} · ${labels.correct()}: ${answerText()} · ${tr("Misfire","不発","Fallo","哑火","불발")}`;
   }
   playCannonResult(right ? 'cannon-teacher-launch' : 'cannon-teacher-misfire');
 }
@@ -728,7 +780,7 @@ async function playCannonResult(id: string) {
   const animate = (frameIndex: number) => {
     if (phase !== 'CANNON_RESULT') return;
     if (frameIndex >= clip.frames.length) {
-      renderWorld(bonusQuestionMarkup('YURI & MOMOKA', feedback, true, 'pair-question', true));
+      renderWorld(bonusQuestionMarkup(tr("Yuri & Momoka","優里と桃花","Yuri y Momoka","优里和桃花","유리와 모모카"), feedback, true, 'pair-question', true));
       setTimeout(resumeFlight, feedbackReadDurationMs());
       return;
     }
@@ -741,18 +793,19 @@ async function playCannonResult(id: string) {
 
 function refreshBonusScene() {
   const clock = root.querySelector<HTMLElement>('.feedback');
-  if (clock) clock.textContent = `TIME ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
+  if (clock) clock.textContent = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
   if (engine) drawWorldSprites(cameraForFlight(engine.state.x));
 }
 
 function tickZoraBonus() {
   if (phase !== 'ZORA_BONUS' || answered) return;
-  const title = groundEncounterType === 'zora' ? 'ZORA BONUS' : 'JELRINNE BONUS';
+  const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
   if (performance.now() >= bonusEnd) {
+    study.add(current!);
     bonusTotal++;
     answered = true;
     selectedChoiceId = null;
-    feedback = `TIME UP · CORRECT: ${answerText()}`;
+    feedback = `${labels.timeUp()} · ${labels.correct()}: ${answerText()}`;
     renderQuestionOverlay(title, bonusAnswer, tickZoraBonus);
     setTimeout(resumeFlight, feedbackReadDurationMs());
   } else {
@@ -765,13 +818,14 @@ function bonusAnswer(id: string) {
   if (phase !== 'ZORA_BONUS' || answered || performance.now() > bonusEnd) return;
   answered = true;
   selectedChoiceId = id;
+  study.add(current!,id);
   bonusTotal++;
   if (id === current!.correctChoiceId) {
     bonusCorrect++;
     engine!.boost();
-    feedback = `CORRECT · ${answerText()} · BONUS BOOST!`;
-  } else feedback = `INCORRECT · CORRECT: ${answerText()} · BOOST FAILED`;
-  const title = groundEncounterType === 'zora' ? 'ZORA BONUS' : 'JELRINNE BONUS';
+    feedback = `${labels.correct()} · ${answerText()} · ${tr("Bonus boost!","追加ブースト！","¡Impulso extra!","额外加速！","추가 가속!")}`;
+  } else feedback = `${labels.wrong()} · ${labels.correct()}: ${answerText()} · ${tr("Boost failed","加速失敗","Sin impulso","加速失败","가속 실패")}`;
+  const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
   renderQuestionOverlay(title, bonusAnswer, tickZoraBonus);
   if (id === current!.correctChoiceId) void playGroundAttack();
   else setTimeout(resumeFlight, feedbackReadDurationMs());
@@ -786,8 +840,8 @@ async function playGroundAttack() {
     const attackX = engine!.state.x + 1.2;
     const frameMs = 90;
     groundCharacter = makeWorldCharacter(character, motion, asset, attackX, 0, frameMs, false);
-  const title = groundEncounterType === 'zora' ? 'ZORA BONUS' : 'JELRINNE BONUS';
-  const status = `${bonusQuestionMarkup(title, feedback, true)}<p class="attack-feedback">${groundEncounterType === 'zora' ? 'ZORA ATTACK' : 'JELRINNE ATTACK'} · BONUS BOOST!</p>`;
+  const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
+  const status = `${bonusQuestionMarkup(title, feedback, true)}<p class="attack-feedback">${groundEncounterType === 'zora' ? 'Zora' : 'Jelrinne'} · ${tr('Bonus boost!','追加加速！','¡Impulso extra!','额外加速！','추가 가속!')}</p>`;
     const animate = () => {
       if (phase !== 'ZORA_BONUS' || !groundCharacter) return;
       const frame = Math.floor((performance.now() - groundCharacter.startedAt) / frameMs);
@@ -818,9 +872,11 @@ function result() {
   const state = engine!.state;
   const best = Math.max(Number(storage.get('kami.cursed-home-run.v1.best') || 0), state.distance);
   storage.set('kami.cursed-home-run.v1.best', String(best));
-  root.innerHTML = `<main class="result-screen"><section class="result-card"><canvas id="result-character" class="result-character" aria-label="Toyo Sensei safely landed"></canvas><p class="result-kicker">${state.fullyPurified ? 'PURIFICATION COMPLETE!' : 'FLIGHT COMPLETE!'}</p><div class="distance-result"><span>HOME RUN</span><strong>${state.distance.toFixed(1)}<small>m</small></strong></div><div class="result-stats"><b>BEST ${best.toFixed(1)}m</b><b>PURIFIED ${100 - state.curse}%</b><b>ANGLE ${launchAngle}°</b></div><p class="result-detail">Charge ${correct}/${total} · Bonus ${bonusCorrect}/${bonusTotal} · Max combo ${maxCombo}</p><p class="result-detail">${state.finishReason}</p><button class="btn primary-btn" id="again">PLAY AGAIN</button><button class="btn menu-btn" id="back">MENU</button></section></main>`;
+  root.innerHTML = `<main class="result-screen"><section class="result-card">${languagePicker()}<canvas id="result-character" class="result-character" aria-label="${homeName()}"></canvas><p class="result-kicker">${state.fullyPurified ? tr("Curse lifted!","浄化成功！","¡Maldición rota!","净化成功！","정화 성공!") : tr("Flight complete!","飛行終了！","¡Vuelo terminado!","飞行结束！","비행 종료!")}</p><div class="distance-result"><span>${selectedLevel} · ${tr("Distance","飛距離","Distancia","距离","비거리")}</span><strong>${state.distance.toFixed(1)}<small>m</small></strong></div><div class="result-stats"><b>${tr("Best","自己ベスト","Récord","最佳","최고")} ${best.toFixed(1)}m</b><b>${tr("Purified","浄化率","Purificado","净化率","정화율")} ${100 - state.curse}%</b><b>${tr("Angle","角度","Ángulo","角度","각도")} ${launchAngle}°</b></div><p class="result-detail">${tr("Charge","チャージ","Carga","蓄力","충전")} ${correct}/${total} · ${tr("Bonus","ボーナス","Extra","奖励","보너스")} ${bonusCorrect}/${bonusTotal} · ${tr("Max combo","最大コンボ","Combo máximo","最高连击","최대 콤보")} ${maxCombo}</p>${study.resultTools()}<div class="study-actions"><button id="again">${labels.again()}</button><button id="back">${labels.menu()}</button></div></section></main>`;
   document.querySelector<HTMLButtonElement>('#again')!.onclick = countdown;
   document.querySelector<HTMLButtonElement>('#back')!.onclick = menu;
+  bindLanguage(result);
+  study.bindResult(`${homeName()} · ${selectedLevel}\n${state.distance.toFixed(1)}m · ${labels.accuracy()} ${Math.round((correct+bonusCorrect)*100/Math.max(1,total+bonusTotal))}%`);
   void drawResultCharacter();
 }
 
