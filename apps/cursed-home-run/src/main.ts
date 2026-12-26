@@ -468,6 +468,12 @@ function loadAirArt() {
   }
 }
 
+const daytime = new URL('../../../asset/background/cursed-home-run/starry-clouds.webp',import.meta.url).href;
+const sunset = new URL('../../../asset/background/cursed-home-run/sunset.webp',import.meta.url).href;
+const yomi = new URL('../../../asset/background/cursed-home-run/yomi-moon.webp',import.meta.url).href;
+const immortals = new URL('../../../asset/background/cursed-home-run/immortal-sky.webp',import.meta.url).href;
+const stageSkies = [daytime,daytime,daytime,daytime,sunset,sunset,yomi,immortals];
+
 const stageBackdrops = [
   new URL('../../../asset/background/1.webp',import.meta.url).href,
   new URL('../../../asset/background/2.webp',import.meta.url).href,
@@ -563,14 +569,14 @@ function drawWorldSprites(camera: number) {
   const stage=stageAt(engine?.state.distance ?? 0);
   if (world.dataset.stage!==String(stage)) {
     world.dataset.stage=String(stage);
-    world.style.setProperty('--sky-tint',['#ffcc5022','#fa91d844','#458cff18','#ec8a4c32','#65093855','#ffa03642','#37134377','#eee4ff16'][stage]!);
+    world.style.setProperty('--sky-art','url("'+stageSkies[stage]+'")');
     world.style.setProperty('--ground-art','url("'+stageBackdrops[stage]+'")');
     const status = root.querySelector<HTMLElement>('.flight-status');
     if (phase==='FLYING' && status) status.textContent=stageName(stage);
   }
   world.classList.toggle('high-altitude', highAltitude);
   world.classList.toggle('cannon-behind', Boolean(cannonVisual && (phase === 'CANNON_SETUP' || phase === 'BONUS' || (phase === 'CANNON_RESULT' && cannonVisual.compositeTeacher))));
-  world.style.backgroundPositionX = `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
+  world.style.backgroundPositionX = highAltitude ? 'center' : `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
   const context = canvas.getContext('2d');
   if (!context) return;
   context.clearRect(0, 0, width, height);

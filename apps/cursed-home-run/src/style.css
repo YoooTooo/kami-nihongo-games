@@ -56,7 +56,8 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 .play-controls .choices .choice{font-size:clamp(14px,1.8vw,18px)}
 .world-sprites{z-index:5}
 .world.cannon-behind .world-sprites{z-index:3}
-.world.high-altitude{background:linear-gradient(var(--sky-tint),#06113b22),url('../../../asset/background/cursed-home-run/starry-clouds.webp') center/cover no-repeat #102666!important}
+.world.high-altitude{background:var(--sky-art) center bottom/cover no-repeat #102666}
+.world.high-altitude:is([data-stage="6"],[data-stage="7"]){background-position:center}
 .answer-correct{background:#c5efd0!important;border-color:#33834d!important;color:#153d25!important;box-shadow:2px 3px #28603b!important}
 .answer-wrong{background:#f5c6c0!important;border-color:#aa3a38!important;color:#542020!important;box-shadow:2px 3px #762d31!important}
 .answer-explanation{margin:8px auto 2px;max-width:920px;padding:8px 11px;border-left:4px solid #d7952e;background:#f4e7c5;color:#39283c;font-weight:750;text-align:left;line-height:1.45}
