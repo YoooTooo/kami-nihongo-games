@@ -1,8 +1,9 @@
-import { StudyLog, bindLanguage, labels, languagePicker, levelHint, tr } from '../../learning-ui/learning.js';
+import { readingQuestions } from './readings.js';
+import { StudyLog, bindLanguage, labels, languagePicker, tr } from '../../learning-ui/learning.js';
 const study = new StudyLog();
 import './style.css';
 import { SeededRandom, safeStorage } from '@kami-nihongo/game-core';
-import { QUESTIONS_BY_LEVEL, QuestionDeck, type Question } from '@kami-nihongo/quiz-engine';
+import { QuestionDeck, type Question } from '@kami-nihongo/quiz-engine';
 import { HomeRunEngine } from './engine.js';
 import { HOME_RUN_CONFIG as C } from './config.js';
 
@@ -39,7 +40,7 @@ const gameMotionImageUrls: Record<string, string> = {
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
 const storage = safeStorage();
-let deck = new QuestionDeck(QUESTIONS_BY_LEVEL.N5);
+let deck = new QuestionDeck(readingQuestions('N5'));
 let engine: HomeRunEngine | null = null;
 let phase = 'MENU';
 let selectedLevel: QuestionLevel = 'N5';
@@ -106,7 +107,7 @@ function menu() {
   teacherFlight = null;
   groundCharacter = null;
   cannonTeacher = null;
-  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr("Answer to build power. Aim for the cannon at 20 m!","正解で力をためて、20m先の大砲をねらおう！","¡Acierta para ganar fuerza y apunta al cañón a 20 m!","答对蓄力，瞄准20米外的大炮！","정답으로 힘을 모아 20m 앞 대포를 노리세요!")}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${levelHint(selectedLevel)} · ${chargeDurationMs()/1000}s</p><a href="../../index.html">${labels.runner()}</a></div>`);
+  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr('Pick the reading. Each hit adds distance!','読みを選ぼう。正解するほど遠くへ！','Elige la lectura. ¡Cada acierto suma distancia!','选出读音。答对越多，飞得越远！','읽는 법을 고르세요. 맞힐수록 멀리 날아요!')}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${tr('Kanji reading','漢字の読み','Lectura de kanji','汉字读音','한자 읽기')} · ${chargeDurationMs()/1000}s</p><a href="../../index.html">${labels.runner()}</a></div>`);
   bindTitleControls();
   void loadMenuArt();
 }
@@ -166,7 +167,7 @@ function startCharge() {
   phase = 'CHARGING';
   launchAngle = C.angleDeg;
   engine = new HomeRunEngine(Date.now());
-  deck = new QuestionDeck(QUESTIONS_BY_LEVEL[selectedLevel], new SeededRandom(Date.now()));
+  deck = new QuestionDeck(readingQuestions(selectedLevel), new SeededRandom(Date.now()));
   chargeEnd = performance.now() + chargeDurationMs();
   chargePausedRemainingMs = 0;
   correct = total = combo = maxCombo = bonusCorrect = bonusTotal = 0;
@@ -270,7 +271,7 @@ function renderLaunchAim() {
     launchAngle = Number(slider.value);
     document.querySelector<HTMLOutputElement>('#angle-output')!.value = `${launchAngle}°`;
     const preview = HomeRunEngine.previewFirstTarget(correct, launchAngle);
-    document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? tr("No launch power","パワー不足","Sin fuerza","力量不足","파워 부족") : preview === 'hit' ? tr('20m: In range','20mの大砲に届く！','20 m: al alcance','20米：可命中','20m 명중 가능') : preview === 'over' ? tr("Flies over","大砲を飛び越える","Pasa por encima","飞过大炮","대포를 넘어갑니다") : tr("Falls short","大砲まで届かない","No llega","距离不足","거리가 부족해요");
+    document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? tr("No launch power","パワー不足","Sin fuerza","力量不足","파워 부족") : preview === 'hit' ? tr(`${C.firstCannon}m: In range`,`${C.firstCannon}mの大砲に届く！`,`${C.firstCannon} m: al alcance`,`${C.firstCannon}米：可命中`,`${C.firstCannon}m 명중 가능`) : preview === 'over' ? tr("Flies over","大砲を飛び越える","Pasa por encima","飞过大炮","대포를 넘어갑니다") : tr("Falls short","大砲まで届かない","No llega","距离不足","거리가 부족해요");
     const line = document.querySelector<HTMLElement>('.aim-trajectory');
     if (line) line.style.transform = `rotate(${-launchAngle}deg)`;
   };
@@ -429,7 +430,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
     </div>` : '';
   const hud = phase === 'CHARGING'
     ? `<b id="charge-time">${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s</b><b>${tr("Power","パワー","Fuerza","力量","파워")} ${correct}</b><b>${tr("Combo","コンボ","Combo","连击","콤보")} ${combo}</b>`
-    : phase === 'AIMING' ? `<b>${tr("First cannon","最初の大砲","Primer cañón","第一门大炮","첫 대포")} · 20m</b>`
+    : phase === 'AIMING' ? `<b>${tr("First cannon","最初の大砲","Primer cañón","第一门大炮","첫 대포")} · ${C.firstCannon}m</b>`
     : `<b id="distance">${tr("Distance","飛距離","Distancia","距离","비거리")} ${state.distance.toFixed(1)}m</b><b>${tr("Curse","呪い","Maldición","诅咒","저주")} ${state.curse}%</b><div class="meter"><i style="width:${state.curse}%"></i></div>`;
   const existing = root.querySelector<HTMLElement>('.world');
   if (phase === 'FLYING' && existing?.dataset.phase === phase && Boolean(existing.querySelector('#pair-scene')) === Boolean(cannonVisual)) {
@@ -456,11 +457,11 @@ function drawWorldSprites(camera: number) {
   const context = canvas.getContext('2d');
   if (!context) return;
   context.clearRect(0, 0, width, height);
-  const baseline = height * 0.72;
+  const baseline = height * 0.82;
   const line = world.querySelector<HTMLElement>('.aim-trajectory');
   if (line) {
     const originX = launchPosition * worldPixelsPerMeter;
-    const originY = baseline - Math.min(88, height * 0.18);
+    const originY = baseline - 113 * worldSpriteScale(world);
     line.style.left = `${originX}px`;
     line.style.top = `${originY}px`;
     line.style.width = `${Math.max(0, Math.min(width - originX - 18, originY - 16, 300))}px`;
@@ -490,15 +491,18 @@ function drawWorldSprites(camera: number) {
     const frame = clip.frames[index];
     if (!frame) return;
     // Match the standing figure's height, excluding the uppercut trail.
-    const scale = worldSpriteScale(world) * (character.motion === 'uppercut' ? 238 / 205 : 1);
+    const baseScale = worldSpriteScale(world);
+    // Measure the visible body, ignoring the curse and the uppercut trail.
+    const scale = baseScale * (character.motion === 'uppercut' ? 238 / 205
+      : character.motion === 'standby' ? 225 / 185 : 1);
     let px = (character.worldX - camera) * worldPixelsPerMeter;
     if (character.motion === 'battle-ready' || character.motion === 'uppercut') {
       // Match the ready pose to the launch stance on narrow screens.
-      px = Math.max(px, 112 * scale - camera * worldPixelsPerMeter);
+      px = Math.max(px, 112 * baseScale - camera * worldPixelsPerMeter);
     }
     if (character.motion === 'uppercut' && !character.loop) {
       const progress = Math.min(1, elapsed / (contactFrame * character.frameMs));
-      const step = Math.max(0, launchPosition * worldPixelsPerMeter - Math.max(character.worldX * worldPixelsPerMeter,112 * scale) - 86 * scale);
+      const step = Math.max(0, launchPosition * worldPixelsPerMeter - Math.max(character.worldX * worldPixelsPerMeter,112 * baseScale) - 86 * scale);
       px += step * progress * progress * (3 - 2 * progress);
       // The follow-through moves right within the strip. Keep the teacher
       // visible as the camera starts tracking the flight.
@@ -515,10 +519,10 @@ function drawWorldSprites(camera: number) {
     const verticalScale = breathing ? scale * (1 + .009 * Math.sin(performance.now() * Math.PI / 1900)) : scale;
     // The title uses the same formation as the charge/launch phases.
     if (phase === 'MENU') {
-      const readyX = Math.max(4 * worldPixelsPerMeter,112 * scale);
+      const readyX = Math.max(4 * worldPixelsPerMeter,112 * baseScale);
       px += (width - launchPosition * worldPixelsPerMeter - readyX) / 2;
     }
-    const rawPy = baseline - character.worldY * 12;
+    const rawPy = baseline - character.worldY * Math.min(10,height/70);
     // Project altitude from the feet. Flight origins are at the centre of
     // the artwork, while the roll and the idle pose are anchored at the feet.
     const py = character === teacherFlight && !useLanding
@@ -530,7 +534,7 @@ function drawWorldSprites(camera: number) {
 }
 
 function worldSpriteScale(world: HTMLElement) {
-  return Math.min(0.78, (world.clientHeight * 0.55) / 256, (world.clientWidth * 0.95) / 660);
+  return Math.min(0.54, (world.clientHeight * 0.38) / 256, (world.clientWidth * 0.68) / 660);
 }
 
 function prepareCannonApproach() {
@@ -623,7 +627,7 @@ function drawCannonFrame(visual: CannonVisual) {
   const anchorWorldX = visual.worldX ?? engine?.state.x ?? 0;
   const anchorX = (anchorWorldX - camera) * worldPixelsPerMeter;
   canvas.style.left = `${anchorX - frame.originX * scale}px`;
-  canvas.style.bottom = `calc(28% - ${(frame.h - frame.originY) * scale}px)`;
+  canvas.style.bottom = `calc(18% - ${(frame.h - frame.originY) * scale}px)`;
   const context = canvas.getContext('2d');
   if (!context) return;
   const image = cannonImages.get(visual.clip.image);

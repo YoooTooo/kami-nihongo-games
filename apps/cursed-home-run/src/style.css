@@ -10,7 +10,7 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 .hud-stats{display:flex;align-items:center;justify-content:flex-end;gap:clamp(7px,1.8vw,22px);font-size:clamp(12px,1.5vw,17px);white-space:nowrap}
 .meter{width:clamp(64px,12vw,150px);height:16px;border:2px solid #312238;background:#d7c4a0}
 .meter i{height:100%;display:block;background:linear-gradient(90deg,#e2a12a,#bd373b)}
-.world{position:relative;isolation:isolate;min-height:0;width:100%;overflow:hidden;border:5px solid #fff5d7;box-shadow:6px 6px #120d1b;background:linear-gradient(#0000 0 71%,#3c2d2a55 72%,#2b1a22cc 100%),url('../../../asset/background/2.webp') center top/auto 86% repeat-x,#3d2f2b;}
+.world{position:relative;isolation:isolate;min-height:0;width:100%;overflow:hidden;border:5px solid #fff5d7;box-shadow:6px 6px #120d1b;background:linear-gradient(#0000 0 81%,#3c2d2a55 82%,#2b1a22cc 100%),url('../../../asset/background/2.webp') center 49%/auto 105% repeat-x,#3d2f2b;}
 .world-sprites{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none;image-rendering:auto}
 .pair-scene{position:absolute;z-index:4;pointer-events:none;max-width:100%;height:auto;image-rendering:auto}
 .aim-trajectory{position:absolute;z-index:4;height:5px;background:#fff4a6;box-shadow:0 0 9px #ffcf4d;transform-origin:left center;pointer-events:none}
@@ -127,3 +127,6 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
   #app .play-controls{padding:9px;max-height:48dvh}
   #app .aim-controls h2{font-size:18px}
 }
+#app .game-shell .play-controls .question-card h2[lang=ja]{font-size:clamp(30px,8vw,40px);line-height:1.15;margin:4px 0 10px}
+#app .game-shell .play-controls .question-card .choices button.choice{font-size:clamp(17px,4.6vw,21px)}
+#app .game-shell .play-controls .question-card .answer-explanation{font-size:17px}
