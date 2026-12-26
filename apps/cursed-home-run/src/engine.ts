@@ -6,7 +6,7 @@ export type FlightState={x:number;y:number;vx:number;vy:number;grounded:boolean;
 export class HomeRunEngine{
  readonly state:FlightState={x:0,y:0,vx:0,vy:0,grounded:true,distance:0,curse:C.curseStart,boosts:0,flightTime:0,activeTime:0,encounters:0,finished:false,fullyPurified:false,finishReason:null};private stopTime=0;private targets:number[]=[];private targetIndex=0;
  private readonly skyRandom:SeededRandom;
- private airborne:SkyTarget={x:36,y:16,kind:'fox'};
+ private airborne:SkyTarget={x:36,y:16,kind:'lantern'};
  lastAirHit:{kind:SkyTarget['kind'];time:number}|null=null;
 
  nextAirTarget(){return this.airborne}
@@ -17,8 +17,7 @@ export class HomeRunEngine{
    if(passSkyTarget(target,this.state,oldX,oldY)){
      this.lastAirHit={kind:target.kind,time:this.state.flightTime};
    }
-   const next={fox:'tengu',tengu:'crow',crow:'fox'} as const;
-   this.airborne=skyTarget(target.x+this.skyRandom.int(135,185),next[target.kind],this.skyRandom);
+   this.airborne=skyTarget(target.x+this.skyRandom.int(135,185),this.skyRandom);
  }
 
  constructor(seed=1){this.skyRandom=new SeededRandom(seed+31);const random=new SeededRandom(seed);let x:number=C.firstCannon;while(this.targets.length<C.maxEncounters){this.targets.push(x);x+=random.int(130,190)}}

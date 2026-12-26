@@ -10,7 +10,7 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 .hud-stats{display:flex;align-items:center;justify-content:flex-end;gap:clamp(7px,1.8vw,22px);font-size:clamp(12px,1.5vw,17px);white-space:nowrap}
 .meter{width:clamp(64px,12vw,150px);height:16px;border:2px solid #312238;background:#d7c4a0}
 .meter i{height:100%;display:block;background:linear-gradient(90deg,#e2a12a,#bd373b)}
-.world{position:relative;isolation:isolate;min-height:0;width:100%;overflow:hidden;border:5px solid #fff5d7;box-shadow:6px 6px #120d1b;background:linear-gradient(#0000 0 81%,#3c2d2a55 82%,#2b1a22cc 100%),url('../../../asset/background/2.webp') center 49%/auto 105% repeat-x,#3d2f2b;}
+.world{position:relative;isolation:isolate;min-height:0;width:100%;overflow:hidden;border:5px solid #fff5d7;box-shadow:6px 6px #120d1b;background:linear-gradient(#0000 0 81%,#3c2d2a55 82%,#2b1a22cc 100%),var(--ground-art) center 49%/auto 105% repeat-x,#3d2f2b;}
 .world-sprites{position:absolute;inset:0;z-index:3;width:100%;height:100%;pointer-events:none;image-rendering:auto}
 .pair-scene{position:absolute;z-index:4;pointer-events:none;max-width:100%;height:auto;image-rendering:auto}
 .aim-trajectory{position:absolute;z-index:4;height:5px;background:#fff4a6;box-shadow:0 0 9px #ffcf4d;transform-origin:left center;pointer-events:none}
@@ -56,7 +56,7 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 .play-controls .choices .choice{font-size:clamp(14px,1.8vw,18px)}
 .world-sprites{z-index:5}
 .world.cannon-behind .world-sprites{z-index:3}
-.world.high-altitude{background:linear-gradient(#06113b22,#06113b22),url('../../../asset/background/cursed-home-run/starry-clouds.webp') center/cover no-repeat #102666!important}
+.world.high-altitude{background:linear-gradient(var(--sky-tint),#06113b22),url('../../../asset/background/cursed-home-run/starry-clouds.webp') center/cover no-repeat #102666!important}
 .answer-correct{background:#c5efd0!important;border-color:#33834d!important;color:#153d25!important;box-shadow:2px 3px #28603b!important}
 .answer-wrong{background:#f5c6c0!important;border-color:#aa3a38!important;color:#542020!important;box-shadow:2px 3px #762d31!important}
 .answer-explanation{margin:8px auto 2px;max-width:920px;padding:8px 11px;border-left:4px solid #d7952e;background:#f4e7c5;color:#39283c;font-weight:750;text-align:left;line-height:1.45}

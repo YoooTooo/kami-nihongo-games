@@ -1,4 +1,4 @@
-import type { SkyKind } from './sky.js';
+import { skyEffects, skyHeight, stageAt, stages, type SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
 import { StudyLog, bindLanguage, labels, languagePicker, tr } from '../../learning-ui/learning.js';
 const study = new StudyLog();
@@ -446,6 +446,14 @@ function renderWorld(bottomContent = '', showAimLine = false) {
 
 // Runner aerial strips use square cels. Keep these out of the title load.
 const airArt = {
+  lantern: {url:new URL('../../../asset/object/optimized/animate/choochin.webp',import.meta.url).href, fps:5},
+  blossom: {url:new URL('../../../asset/object/optimized/depth/sakura.webp',import.meta.url).href, fps:0},
+  bird: {url:new URL('../../../asset/object/optimized/animate/tori.webp',import.meta.url).href, fps:7},
+  kite: {url:new URL('../../../asset/object/optimized/animate/tako.webp',import.meta.url).href, fps:4},
+  ghost: {url:new URL('../../../asset/object/optimized/animate/hitodama.webp',import.meta.url).href, fps:5},
+  tanuki: {url:new URL('../../../asset/object/optimized/animate/tanuki_kintoun.webp',import.meta.url).href, fps:4},
+  dragon: {url:new URL('../../../asset/object/optimized/animate/ryuu.webp',import.meta.url).href, fps:4},
+
   fox: {url:new URL('../../../asset/object/optimized/animate/kitsune_kintoun.webp',import.meta.url).href, fps:4},
   tengu: {url:new URL('../../../asset/object/optimized/animate/tengu.webp',import.meta.url).href, fps:4},
   crow: {url:new URL('../../../asset/object/optimized/animate/karasu.webp',import.meta.url).href, fps:8},
@@ -460,21 +468,48 @@ function loadAirArt() {
   }
 }
 
+const stageBackdrops = [
+  new URL('../../../asset/background/1.webp',import.meta.url).href,
+  new URL('../../../asset/background/2.webp',import.meta.url).href,
+  new URL('../../../asset/background/3.webp',import.meta.url).href,
+  new URL('../../../asset/background/4-01.webp',import.meta.url).href,
+  new URL('../../../asset/background/5-00.webp',import.meta.url).href,
+  new URL('../../../asset/background/6.webp',import.meta.url).href,
+  new URL('../../../asset/background/7.webp',import.meta.url).href,
+  new URL('../../../asset/background/8.webp',import.meta.url).href,
+];
+const airNames = {
+  lantern:()=>tr('Lantern','提灯','Farol','灯笼','등불'),
+  blossom:()=>tr('Cherry blossom','桜','Cerezo','樱花','벚꽃'),
+  bird:()=>tr('Bird','小鳥','Pájaro','小鸟','새'),
+  kite:()=>tr('Kite','凧','Cometa','风筝','연'),
+  ghost:()=>tr('Spirit','人魂','Espíritu','鬼火','도깨비불'),
+  tanuki:()=>tr('Tanuki','タヌキ','Tanuki','狸猫','너구리'),
+  dragon:()=>tr('Dragon','龍','Dragón','龙','용'),
+};
+
 function skyLabel(kind:SkyKind) {
+  if(kind in airNames){
+    const name=airNames[kind as keyof typeof airNames]();
+    const effect=skyEffects[kind];
+    return name+' · '+(effect==='speed' ? tr('Speed up','加速','Acelera','加速','가속')
+      : effect==='slow' ? tr('Slowdown','減速','Freno','减速','감속')
+      : tr('Updraft','上昇','Ascenso','上升','상승'));
+  }
   if(kind==='fox')return tr('Fox · Speed up','キツネ · 加速','Zorro · Acelera','狐狸 · 加速','여우 · 가속');
   if(kind==='tengu')return tr('Tengu · Updraft','天狗 · 上昇','Tengu · Ascenso','天狗 · 上升','텐구 · 상승');
   return tr('Crow · Slowdown','カラス · 減速','Cuervo · Freno','乌鸦 · 减速','까마귀 · 감속');
 }
 
 function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,unit:number) {
-  if(!engine || phase !== 'FLYING')return;
+  if(!engine)return;
   const target=engine.nextAirTarget();
   const image=airImages.get(target.kind);
   const size=unit*142;
   const x=(target.x-camera)*worldPixelsPerMeter;
   const y=baseline-128*unit-target.y*Math.min(10,context.canvas.height/70);
   const {flightTime}=engine.state;
-  if(image?.naturalHeight && x-size/2<context.canvas.width && y+size/2>0) {
+  if(stageAt(target.x)===stageAt(engine.state.distance) && image?.naturalHeight && x-size/2<context.canvas.width && y+size/2>0) {
     const cell=image.naturalHeight;
     const count=Math.round(image.naturalWidth/cell);
     const index=reduceMovement.matches ? 0 : Math.floor(flightTime*airArt[target.kind].fps)%count;
@@ -493,13 +528,27 @@ function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,
   context.textAlign='center';
   context.lineWidth=4;
   context.strokeStyle='#181427';
-  context.fillStyle=hit.kind==='crow'?'#ffad99':'#fff483';
+  context.fillStyle=skyEffects[hit.kind]==='slow'?'#ffad99':'#fff483';
   const label=skyLabel(hit.kind);
-  const halfWidth=context.measureText(label).width/2+4;
-  const labelX=Math.max(halfWidth,Math.min(context.canvas.width-halfWidth,context.canvas.width/2));
+  const labelX=context.canvas.width/2;
   context.strokeText(label,labelX,38);
   context.fillText(label,labelX,38);
   context.restore();
+}
+
+function stageName(index:number) {
+  const stage=stages[index]!;
+  const names=[
+    tr('Shrine','神社','Santuario','神社','신사'),
+    tr('Cherry avenue','桜並木','Cerezos','樱花大道','벚꽃길'),
+    tr('Hokusai waves','北斎の波','Olas de Hokusai','北斋之浪','호쿠사이의 파도'),
+    tr('Mt. Fuji','富士山','Monte Fuji','富士山','후지산'),
+    tr('Haunted village','田舎のホラー','Pueblo embrujado','恐怖乡村','공포의 마을'),
+    tr('Kyoto','京都','Kioto','京都','교토'),
+    tr('Underworld','黄泉の国','Inframundo','黄泉之国','황천'),
+    tr('Immortal village','仙人の里','Aldea de sabios','仙人之乡','신선 마을'),
+  ];
+  return 'STAGE '+(index+1)+' · '+names[index]+' · '+stage.at+'m';
 }
 
 function drawWorldSprites(camera: number) {
@@ -510,7 +559,15 @@ function drawWorldSprites(camera: number) {
   const height = world.clientHeight;
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  const highAltitude = phase === 'FLYING' && (engine?.state.y ?? 0) >= 7;
+  const highAltitude = phase === 'FLYING' && (engine?.state.y ?? 0) >= skyHeight;
+  const stage=stageAt(engine?.state.distance ?? 0);
+  if (world.dataset.stage!==String(stage)) {
+    world.dataset.stage=String(stage);
+    world.style.setProperty('--sky-tint',['#ffcc5022','#fa91d844','#458cff18','#ec8a4c32','#65093855','#ffa03642','#37134377','#eee4ff16'][stage]!);
+    world.style.setProperty('--ground-art','url("'+stageBackdrops[stage]+'")');
+    const status = root.querySelector<HTMLElement>('.flight-status');
+    if (phase==='FLYING' && status) status.textContent=stageName(stage);
+  }
   world.classList.toggle('high-altitude', highAltitude);
   world.classList.toggle('cannon-behind', Boolean(cannonVisual && (phase === 'CANNON_SETUP' || phase === 'BONUS' || (phase === 'CANNON_RESULT' && cannonVisual.compositeTeacher))));
   world.style.backgroundPositionX = `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
@@ -518,7 +575,7 @@ function drawWorldSprites(camera: number) {
   if (!context) return;
   context.clearRect(0, 0, width, height);
   const baseline = height * 0.82;
-  drawSky(context,camera,baseline,worldSpriteScale(world));
+  if (highAltitude) drawSky(context,camera,baseline,worldSpriteScale(world));
   const line = world.querySelector<HTMLElement>('.aim-trajectory');
   if (line) {
     const originX = launchPosition * worldPixelsPerMeter;

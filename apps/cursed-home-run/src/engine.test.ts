@@ -1,3 +1,4 @@
+import {stageAt, stages, passSkyTarget} from './sky.js';
 import {describe,expect,it} from 'vitest';import {HomeRunEngine} from './engine.js';
 describe('home run physics',()=>{it('does not launch with zero answers',()=>{const e=new HomeRunEngine();e.launch(0);expect(e.state.finishReason).toBe('no-energy');expect(e.state.distance).toBe(0)});it('uses a player-selected angle and keeps the default launch angle',()=>{const normal=new HomeRunEngine(),high=new HomeRunEngine();normal.launch(8);high.launch(8,60);expect(normal.state.vy).toBeCloseTo(67*Math.sin(35*Math.PI/180));expect(high.state.vy).toBeGreaterThan(normal.state.vy);const clamped=new HomeRunEngine();clamped.launch(8,100);expect(clamped.state.vy).toBeCloseTo(67*Math.sin(65*Math.PI/180))});it('gives non-decreasing launch speed',()=>{const a=new HomeRunEngine(),b=new HomeRunEngine();a.launch(1);b.launch(10);expect(b.state.vx).toBeGreaterThan(a.state.vx)});it('is deterministic across render frame rates',()=>{const run=(renderDt:number)=>{const e=new HomeRunEngine(9);e.launch(8);let accumulator=0;for(let t=0;t<89&&!e.state.finished;t+=renderDt){accumulator+=renderDt;while(accumulator>=1/60){e.step(1/60);accumulator-=1/60}}return e.state.distance};expect(Math.abs(run(1/30)-run(1/120))).toBeLessThan(.1)});it('purifies after ten finite boosts',()=>{const e=new HomeRunEngine();e.launch(5);for(let i=0;i<10;i++)expect(e.boost()).toBe(true);expect(e.state.curse).toBe(0);expect(e.state.fullyPurified).toBe(true);expect(e.boost()).toBe(false)});it('applies an upward cannon misfire without purifying',()=>{const e=new HomeRunEngine();e.launch(20);e.state.x=12;e.state.y=4;e.state.vy=-3;const curse=e.state.curse;expect(e.misfire()).toBe(true);expect(e.state.x).toBe(12);expect(e.state.y).toBe(0);expect(e.state.vx).toBeGreaterThanOrEqual(2);expect(e.state.vx).toBeGreaterThan(4);expect(e.state.vy).toBe(8);expect(e.state.grounded).toBe(false);expect(e.state.curse).toBe(curse);expect(e.state.boosts).toBe(0)});it('launches from the cannon at ground height',()=>{const e=new HomeRunEngine();e.launch(10);e.state.y=12;e.state.vy=-5;expect(e.boost(true)).toBe(true);expect(e.state.y).toBe(0);expect(e.state.vy).toBe(15);expect(e.state.curse).toBe(90)});it('always reaches a safety end',()=>{const e=new HomeRunEngine();e.launch(30);for(let i=0;i<60*100&&!e.state.finished;i++)e.step();expect(e.state.finished).toBe(true)})});
 
@@ -74,34 +75,47 @@ it('offers four distinct readings and one answer for every home run prompt', () 
   }
 });
 
-describe('sparse airborne encounters',()=>{
-  it('gives a single speed boost without changing bonus stats',()=>{
+describe('distance stages and aerial encounters', () => {
+  it('changes scenery at the boundary and reserves the cloud riders for the final stage', () => {
+    for (const [index,stage] of stages.entries()) {
+      expect(stageAt(stage.at)).toBe(index);
+      if(index) expect(stageAt(stage.at-.01)).toBe(index-1);
+      if(index<7) expect(stage.objects).not.toContain('fox');
+      if(index<7) expect(stage.objects).not.toContain('tengu');
+    }
+    expect(stageAt(5000)).toBe(7);
+    expect(stages[7]!.objects).toEqual(['fox','tengu','tanuki','dragon']);
+  });
+
+  it('uses each stage pool and keeps encounters sparse independently of bonuses', () => {
     const game=new HomeRunEngine(15);
     game.launch(5,35);
-    while(game.state.x<35) game.step();
-    const speed=game.state.vx;
     while(game.state.x<37) game.step();
-    expect(game.state.vx).toBeCloseTo(speed+12,0);
-    expect(game.lastAirHit?.kind).toBe('fox');
+    expect(game.lastAirHit?.kind).toBe('lantern');
     expect(game.state.boosts).toBe(0);
     expect(game.state.encounters).toBe(0);
-    const second=game.nextAirTarget();
-    expect(second.x-36).toBeGreaterThanOrEqual(135);
-    expect(second.kind).toBe('tengu');
-    Object.assign(game.state,{x:second.x-.2,y:second.y,vx:37,vy:-3});
-    game.step();
-    expect(game.state.vy).toBeGreaterThan(0);
-    const third=game.nextAirTarget();
-    expect(third.kind).toBe('crow');
-    Object.assign(game.state,{x:third.x-.2,y:third.y,vx:37,vy:2});
-    game.step();
-    expect(game.state.vx).toBeCloseTo(32.5,0);
+    for(let i=0;i<9;i++) {
+      const target=game.nextAirTarget();
+      expect(stages[stageAt(target.x)]!.objects).toContain(target.kind);
+      Object.assign(game.state,{x:target.x-.1,y:target.y,vx:35,vy:-2});
+      game.step();
+      expect(game.nextAirTarget().x-target.x).toBeGreaterThanOrEqual(135);
+    }
   });
-  it('passes under a fox on a low shot',()=>{
+
+  it('applies speed, updraft and slowdown only in the sky',()=>{
     const game=new HomeRunEngine();
-    game.launch(5,15);
-    while(game.state.x<37) game.step();
-    expect(game.lastAirHit).toBeNull();
-    expect(game.nextAirTarget().kind).toBe('tengu');
+    game.launch(5,35);
+    const state=game.state;
+    Object.assign(state,{x:10,y:12,vx:40,vy:-5});
+    passSkyTarget({x:9,y:12,kind:'fox'},state,8,12);
+    expect(state.vx).toBe(52);
+    passSkyTarget({x:9,y:12,kind:'tengu'},state,8,12);
+    expect(state.vy).toBeGreaterThan(0);
+    passSkyTarget({x:9,y:12,kind:'crow'},state,8,12);
+    expect(state.vx).toBeCloseTo(52*.88);
+    state.y=6;
+    expect(passSkyTarget({x:9,y:8,kind:'fox'},state,8,6)).toBe(false);
+    expect(state.vx).toBeCloseTo(52*.88);
   });
 });
