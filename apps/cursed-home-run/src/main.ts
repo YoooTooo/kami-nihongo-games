@@ -1,3 +1,4 @@
+import type { SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
 import { StudyLog, bindLanguage, labels, languagePicker, tr } from '../../learning-ui/learning.js';
 const study = new StudyLog();
@@ -283,6 +284,7 @@ function renderLaunchAim() {
 async function launch(angleDeg = launchAngle) {
   if (phase !== 'AIMING') return;
   phase = 'LAUNCH_ANIMATION';
+  loadAirArt();
   launchAngle = angleDeg;
   engine = new HomeRunEngine(Date.now());
   try {
@@ -442,6 +444,64 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   if (cannonVisual) drawCannonFrame(cannonVisual);
 }
 
+// Runner aerial strips use square cels. Keep these out of the title load.
+const airArt = {
+  fox: {url:new URL('../../../asset/object/optimized/animate/kitsune_kintoun.webp',import.meta.url).href, fps:4},
+  tengu: {url:new URL('../../../asset/object/optimized/animate/tengu.webp',import.meta.url).href, fps:4},
+  crow: {url:new URL('../../../asset/object/optimized/animate/karasu.webp',import.meta.url).href, fps:8},
+};
+const airImages = new Map<SkyKind,HTMLImageElement>();
+function loadAirArt() {
+  for(const kind of Object.keys(airArt) as SkyKind[]) {
+    if(airImages.has(kind)) continue;
+    const image = new Image();
+    image.src=airArt[kind].url;
+    airImages.set(kind,image);
+  }
+}
+
+function skyLabel(kind:SkyKind) {
+  if(kind==='fox')return tr('Fox · Speed up','キツネ · 加速','Zorro · Acelera','狐狸 · 加速','여우 · 가속');
+  if(kind==='tengu')return tr('Tengu · Updraft','天狗 · 上昇','Tengu · Ascenso','天狗 · 上升','텐구 · 상승');
+  return tr('Crow · Slowdown','カラス · 減速','Cuervo · Freno','乌鸦 · 减速','까마귀 · 감속');
+}
+
+function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,unit:number) {
+  if(!engine || phase !== 'FLYING')return;
+  const target=engine.nextAirTarget();
+  const image=airImages.get(target.kind);
+  const size=unit*142;
+  const x=(target.x-camera)*worldPixelsPerMeter;
+  const y=baseline-128*unit-target.y*Math.min(10,context.canvas.height/70);
+  const {flightTime}=engine.state;
+  if(image?.naturalHeight && x-size/2<context.canvas.width && y+size/2>0) {
+    const cell=image.naturalHeight;
+    const count=Math.round(image.naturalWidth/cell);
+    const index=reduceMovement.matches ? 0 : Math.floor(flightTime*airArt[target.kind].fps)%count;
+    context.save();
+    context.shadowColor='#fff6cb';
+    context.shadowBlur=5;
+    context.drawImage(image,index*cell,0,cell,cell,x-size/2,y-size/2,size,size);
+    context.restore();
+  }
+  const hit=engine.lastAirHit;
+  const age=hit ? flightTime-hit.time : Infinity;
+  if(!hit || age>1)return;
+  context.save();
+  context.globalAlpha=Math.min(1,(1-age)*4);
+  context.font='bold 16px system-ui';
+  context.textAlign='center';
+  context.lineWidth=4;
+  context.strokeStyle='#181427';
+  context.fillStyle=hit.kind==='crow'?'#ffad99':'#fff483';
+  const label=skyLabel(hit.kind);
+  const halfWidth=context.measureText(label).width/2+4;
+  const labelX=Math.max(halfWidth,Math.min(context.canvas.width-halfWidth,context.canvas.width/2));
+  context.strokeText(label,labelX,38);
+  context.fillText(label,labelX,38);
+  context.restore();
+}
+
 function drawWorldSprites(camera: number) {
   const canvas = document.querySelector<HTMLCanvasElement>('#world-sprites');
   const world = canvas?.parentElement;
@@ -458,6 +518,7 @@ function drawWorldSprites(camera: number) {
   if (!context) return;
   context.clearRect(0, 0, width, height);
   const baseline = height * 0.82;
+  drawSky(context,camera,baseline,worldSpriteScale(world));
   const line = world.querySelector<HTMLElement>('.aim-trajectory');
   if (line) {
     const originX = launchPosition * worldPixelsPerMeter;

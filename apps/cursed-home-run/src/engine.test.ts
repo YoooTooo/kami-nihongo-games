@@ -73,3 +73,35 @@ it('offers four distinct readings and one answer for every home run prompt', () 
     }
   }
 });
+
+describe('sparse airborne encounters',()=>{
+  it('gives a single speed boost without changing bonus stats',()=>{
+    const game=new HomeRunEngine(15);
+    game.launch(5,35);
+    while(game.state.x<35) game.step();
+    const speed=game.state.vx;
+    while(game.state.x<37) game.step();
+    expect(game.state.vx).toBeCloseTo(speed+12,0);
+    expect(game.lastAirHit?.kind).toBe('fox');
+    expect(game.state.boosts).toBe(0);
+    expect(game.state.encounters).toBe(0);
+    const second=game.nextAirTarget();
+    expect(second.x-36).toBeGreaterThanOrEqual(135);
+    expect(second.kind).toBe('tengu');
+    Object.assign(game.state,{x:second.x-.2,y:second.y,vx:37,vy:-3});
+    game.step();
+    expect(game.state.vy).toBeGreaterThan(0);
+    const third=game.nextAirTarget();
+    expect(third.kind).toBe('crow');
+    Object.assign(game.state,{x:third.x-.2,y:third.y,vx:37,vy:2});
+    game.step();
+    expect(game.state.vx).toBeCloseTo(32.5,0);
+  });
+  it('passes under a fox on a low shot',()=>{
+    const game=new HomeRunEngine();
+    game.launch(5,15);
+    while(game.state.x<37) game.step();
+    expect(game.lastAirHit).toBeNull();
+    expect(game.nextAirTarget().kind).toBe('tengu');
+  });
+});
