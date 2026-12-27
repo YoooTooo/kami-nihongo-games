@@ -1,5 +1,5 @@
 import motionData from '../../../asset/charactor/motions.json';
-import { airPose, skyEffects, skyHeight, stageAt, stages, type SkyKind } from './sky.js';
+import { airPose, skyEffects, stageAt, stages, type SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
 import { StudyLog, bindLanguage, labels, languagePicker, playSe, runnerHref, tr } from '../../learning-ui/learning.js';
 const study = new StudyLog();
@@ -11,10 +11,12 @@ import { HOME_RUN_CONFIG as C } from './config.js';
 
 type MotionFrame = { x: number; y: number; w: number; h: number; originX: number; originY: number };
 type MotionClip = { image: string; frames: MotionFrame[] };
-type CannonVisual = { clip: MotionClip; frameIndex: number; compositeTeacher: boolean; worldX: number | null };
+type CannonClipId = 'cannon-standby' | 'cannon-loaded' | 'cannon-teacher-launch' | 'cannon-teacher-misfire';
+type CannonVisual = { id: CannonClipId; clip: MotionClip; frameIndex: number; compositeTeacher: boolean; worldX: number | null };
 type TargetKind = 'cannon' | 'zora' | 'jelrinne';
 type QuestionLevel = 'N5' | 'N4' | 'N3';
-type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; loop?: boolean; landing?: { clip: MotionClip; image: HTMLImageElement }; landingStartedAt?: number; wasGrounded?: boolean; curseFlights?: { large: { clip: MotionClip; image: HTMLImageElement }; medium: { clip: MotionClip; image: HTMLImageElement }; small: { clip: MotionClip; image: HTMLImageElement } } };
+type MotionAsset = { clip: MotionClip; image: HTMLImageElement };
+type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; loop?: boolean; landing?: MotionAsset; hit?: MotionAsset; roll1?: MotionAsset; roll2?: MotionAsset; seated?: MotionAsset; landingStartedAt?: number; wasGrounded?: boolean; curseFlights?: { large: MotionAsset; medium: MotionAsset; small: MotionAsset } };
 
 // Keep the frame definitions in the JS bundle. Only images are fetched at play time.
 const motionClips = motionData.characters as Record<string,Record<string,MotionClip>>;
@@ -33,11 +35,14 @@ const gameMotionImageUrls: Record<string, string> = {
   'toyo-sensei/cursed-flight-medium': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-flight-medium.webp', import.meta.url).href,
   'toyo-sensei/cursed-flight-small': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-flight-small.webp', import.meta.url).href,
   'toyo-sensei/roll-and-land': new URL('../../../asset/charactor/toyo-sensei/motions/roll-and-land.webp', import.meta.url).href,
+  'toyo-sensei/hit': new URL('../../../asset/charactor/toyo-sensei/motions/hit.webp', import.meta.url).href,
+  'toyo-sensei/ground-roll-1': new URL('../../../asset/charactor/toyo-sensei/motions/ground-roll-1.webp', import.meta.url).href,
+  'toyo-sensei/ground-roll-2': new URL('../../../asset/charactor/toyo-sensei/motions/ground-roll-2.webp', import.meta.url).href,
+  'toyo-sensei/seated': new URL('../../../asset/charactor/toyo-sensei/motions/seated.webp', import.meta.url).href,
   'toyo-sensei/finish-1': new URL('../../../asset/charactor/toyo-sensei/motions/finish-1.webp', import.meta.url).href,
   'zora/battle-ready': new URL('../../../asset/charactor/zora/motions/battle-ready.webp', import.meta.url).href,
   'zora/scooter-attack': new URL('../../../asset/charactor/zora/motions/scooter-attack.webp', import.meta.url).href,
   'jelrinne/stand-right': new URL('../../../asset/charactor/jelrinne/motions/stand-right.webp', import.meta.url).href,
-  'jelrinne/walk-right': new URL('../../../asset/charactor/jelrinne/motions/walk-right.webp', import.meta.url).href,
   'jelrinne/dark-impact': new URL('../../../asset/charactor/jelrinne/motions/dark-impact.webp', import.meta.url).href,
 };
 
@@ -62,6 +67,8 @@ let bonusCorrect = 0;
 let bonusTotal = 0;
 let lastBonusCorrect = false;
 let lastAirHitTime = -1;
+let lastBounceAt = 0;
+let encounterWorldX: number | null = null;
 let last = 0;
 let accumulator = 0;
 let raf = 0;
@@ -142,7 +149,7 @@ const launchPosition = 12;
 const launcherFrameMs = 90;
 
 function cameraForFlight(x: number) {
-  return x - launchPosition;
+  return x;
 }
 
 const reduceMovement = matchMedia('(prefers-reduced-motion: reduce)');
@@ -247,6 +254,8 @@ function startCharge() {
   correct = total = combo = maxCombo = bonusCorrect = bonusTotal = 0;
   lastBonusCorrect = false;
   lastAirHitTime = -1;
+  lastBounceAt = 0;
+  encounterWorldX = null;
   cannonApproachLoading = false;
   cannonApproachFailed = false;
   cannonApproachTarget = Infinity;
@@ -410,14 +419,22 @@ async function launch(angleDeg = launchAngle) {
 }
 
 async function attachFlightEffects(flight:WorldCharacter) {
-  const [large, medium, small, landing] = await Promise.all([
+  const [large, medium, small, landing, hit, roll1, roll2, seated] = await Promise.all([
     loadWorldMotion('toyo-sensei', 'cursed-flight-large').catch(()=>null),
     loadWorldMotion('toyo-sensei', 'cursed-flight-medium').catch(()=>null),
     loadWorldMotion('toyo-sensei', 'cursed-flight-small').catch(()=>null),
     loadWorldMotion('toyo-sensei', 'roll-and-land').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'hit').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'ground-roll-1').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'ground-roll-2').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'seated').catch(()=>null),
   ]);
   if (teacherFlight !== flight) return;
   if (landing) flight.landing = landing;
+  if (hit) flight.hit = hit;
+  if (roll1) flight.roll1 = roll1;
+  if (roll2) flight.roll2 = roll2;
+  if (seated) flight.seated = seated;
   const normal = {image:flight.image,clip:flight.clip};
   flight.curseFlights = {large:large ?? normal,medium:medium ?? normal,small:small ?? normal};
 }
@@ -444,6 +461,7 @@ function startFlight(launcher: WorldCharacter) {
     return;
   }
   phase = 'FLYING';
+  lastBounceAt = 0;
   if (teacherFlight) {
     teacherFlight.startedAt = performance.now();
     teacherFlight.wasGrounded = false;
@@ -493,17 +511,28 @@ function flightLoop(now: number) {
   last = now;
   let contact = false;
   let contactKind: TargetKind | null = null;
+  let contactTarget = Infinity;
   while (accumulator >= C.fixedStep) {
     const targetKind = engine.nextTargetKind();
+    const nextX = engine.nextTarget();
+    const beforeY = engine.state.y;
     contact = engine.step(C.fixedStep);
+    if (beforeY > 0.25 && engine.state.y <= 0.01 && !engine.state.grounded) {
+      lastBounceAt = performance.now();
+      playSe('land');
+    }
     accumulator -= C.fixedStep;
     if (contact) {
       contactKind = targetKind;
+      contactTarget = nextX;
       accumulator = 0;
       break;
     }
   }
-  if (contactKind) contactedTargetKind = contactKind;
+  if (contactKind) {
+    contactedTargetKind = contactKind;
+    encounterWorldX = Number.isFinite(contactTarget) ? launchPosition + contactTarget : launchPosition + engine.state.x;
+  }
   if (!contact) {
     prepareCannonApproach();
     prepareGroundApproach();
@@ -519,7 +548,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   const state = engine.state;
   const camera = teacherFlight && phase !== 'LAUNCH_ANIMATION' ? cameraForFlight(state.x) : 0;
   if (teacherFlight && phase !== 'LAUNCH_ANIMATION') {
-    teacherFlight.worldX = state.x;
+    teacherFlight.worldX = launchPosition + state.x;
     teacherFlight.worldY = state.y;
     if (state.grounded && !teacherFlight.wasGrounded) {
       teacherFlight.landingStartedAt = performance.now();
@@ -555,7 +584,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
     const headerBrand = phase === 'MENU'
       ? `<div class="runner-brand">${languagePicker()}</div>`
       : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit ${exitArmed ? 'armed' : ''}" id="hud-exit" aria-label="${labels.menu()}">${exitArmed ? labels.confirmExit() : '×'}</button></div>`;
-    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}">${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
+    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}"><div class="sky-backdrop" id="sky-backdrop" aria-hidden="true"></div>${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
     const exitBtn = root.querySelector<HTMLButtonElement>('#hud-exit');
     if (exitBtn) exitBtn.onclick = handleExitClick;
   }
@@ -637,19 +666,51 @@ function skyLabel(kind:SkyKind) {
   return tr('Crow · Slowdown','カラス · 減速','Cuervo · Freno','乌鸦 · 减速','까마귀 · 감속');
 }
 
-function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,unit:number) {
+const skySizes: Record<SkyKind, number> = {
+  cloud: 178, balloon: 170, dragon: 178, ufo: 168,
+  plane: 138, kite: 138, fox: 142, tengu: 146, tanuki: 142, drone: 126,
+  bird: 102, crow: 108, lantern: 108, ghost: 102, blossom: 96,
+};
+
+function verticalPixelsPerMeter(height: number) {
+  return Math.min(11, Math.max(4.5, (height * 0.62) / 28));
+}
+
+function drawWindStreaks(context: CanvasRenderingContext2D, width: number, height: number, opacity: number) {
+  if (!engine || reduceMovement.matches || opacity <= 0.1 || engine.state.vx <= 4) return;
+  const t = engine.state.flightTime;
+  const speed = Math.min(900, engine.state.vx * 14);
+  context.save();
+  context.strokeStyle = `rgba(255, 250, 224, ${(0.24 * opacity).toFixed(3)})`;
+  context.lineWidth = 2;
+  context.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const len = 34 + (i % 3) * 22;
+    const span = width + len + 60;
+    const x = width - (((t * speed * (0.75 + (i % 4) * 0.16)) + i * 137) % span);
+    const y = 18 + ((i * 37) % Math.max(40, height - 48));
+    context.beginPath();
+    context.moveTo(x, y);
+    context.lineTo(x + len, y);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,unit:number,skyOpacity:number) {
   if(!engine)return;
   const target=engine.nextAirTarget();
   const image=airImages.get(target.kind);
-  const size=unit*(target.kind==='cloud'?212:target.kind==='plane'?176:142);
-  const x=(target.x-camera)*worldPixelsPerMeter;
-  const y=baseline-128*unit-target.y*Math.min(10,context.canvas.height/70);
+  const size=unit*skySizes[target.kind];
+  const x=(launchPosition+target.x-camera)*worldPixelsPerMeter;
+  const y=baseline-128*unit-target.y*verticalPixelsPerMeter(context.canvas.height);
   const {flightTime}=engine.state;
-  if(stageAt(target.x)===stageAt(engine.state.distance) && image?.naturalHeight && x-size/2<context.canvas.width && y+size/2>0) {
+  if(skyOpacity>0.12 && stageAt(target.x)===stageAt(engine.state.distance) && image?.naturalHeight && x-size/2<context.canvas.width && x+size/2>0 && y+size/2>0) {
     const cell=image.naturalHeight;
     const count=Math.round(image.naturalWidth/cell);
     const {index,dy} = airPose(target.kind,flightTime,count,airArt[target.kind].fps,reduceMovement.matches);
     context.save();
+    context.globalAlpha=Math.min(1,skyOpacity*1.25);
     context.shadowColor='#fff6cb';
     context.shadowBlur=5;
     context.drawImage(image,index*cell,0,cell,cell,x-size/2,y-size/2+dy,size,size);
@@ -698,7 +759,9 @@ function drawWorldSprites(camera: number) {
   worldPixelsPerMeter = width / (2 * launchPosition);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
-  const highAltitude = phase === 'FLYING' && (engine?.state.y ?? 0) >= skyHeight;
+  const yAlt = phase === 'FLYING' ? (engine?.state.y ?? 0) : 0;
+  const skyOpacity = Math.max(0, Math.min(1, (yAlt - 4.5) / 5.5));
+  const highAltitude = skyOpacity >= 0.7;
   const stage=stageAt(engine?.state.distance ?? 0);
   if (world.dataset.stage!==String(stage)) {
     world.dataset.stage=String(stage);
@@ -709,51 +772,95 @@ function drawWorldSprites(camera: number) {
   }
   world.classList.toggle('high-altitude', highAltitude);
   world.classList.toggle('cannon-behind', Boolean(cannonVisual && (phase === 'CANNON_SETUP' || phase === 'BONUS' || (phase === 'CANNON_RESULT' && cannonVisual.compositeTeacher))));
-  world.style.backgroundPositionX = highAltitude
-    ? `calc(50% - ${camera * worldPixelsPerMeter * 0.22}px)`
-    : `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
+  world.style.backgroundPositionX = `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
+  const skyBackdrop = world.querySelector<HTMLElement>('#sky-backdrop');
+  if (skyBackdrop) {
+    skyBackdrop.style.opacity = skyOpacity.toFixed(3);
+    const panY = Math.max(0, Math.min(100, 100 - ((yAlt - 4.5) / 28) * 100));
+    skyBackdrop.style.backgroundPositionY = `${panY.toFixed(1)}%`;
+  }
   const context = canvas.getContext('2d');
   if (!context) return;
   context.clearRect(0, 0, width, height);
   const baseline = height * 0.82;
-  if (highAltitude) drawSky(context,camera,baseline,worldSpriteScale(world));
+  const unit = worldSpriteScale(world);
+  if (skyOpacity > 0.1) drawWindStreaks(context, width, height, skyOpacity);
+  if (skyOpacity > 0.12 || engine?.lastAirHit) drawSky(context, camera, baseline, unit, skyOpacity);
   const line = world.querySelector<HTMLElement>('.aim-trajectory');
   if (line) {
     const originX = launchPosition * worldPixelsPerMeter;
-    const originY = baseline - 113 * worldSpriteScale(world);
+    const originY = baseline - 113 * unit;
     line.style.left = `${originX}px`;
     line.style.top = `${originY}px`;
     line.style.width = `${Math.max(0, Math.min(width - originX - 18, originY - 16, 300))}px`;
   }
-  const showFlightTeacher = Boolean(teacherFlight && phase !== 'LAUNCH_ANIMATION' && (!cannonVisual || phase === 'FLYING' || (phase === 'CANNON_RESULT' && !cannonVisual.compositeTeacher)));
+  const showFlightTeacher = Boolean(teacherFlight && phase !== 'LAUNCH_ANIMATION' && (!cannonVisual || phase === 'FLYING'));
   const sprites = [...worldCharacters].filter(sprite => sprite !== teacherFlight || showFlightTeacher);
   if (teacherFlight && showFlightTeacher && !sprites.includes(teacherFlight)) sprites.push(teacherFlight);
   if (cannonTeacher && phase === 'CANNON_SETUP') sprites.push(cannonTeacher);
-  if (groundCharacter && !cannonVisual && !highAltitude) sprites.push(groundCharacter);
+  if (groundCharacter && !cannonVisual && skyOpacity < 0.75) sprites.push(groundCharacter);
+  const now = performance.now();
   sprites.forEach(character => {
-    const useLanding = character === teacherFlight && engine?.state.grounded && character.landing;
-    const intensity = character === teacherFlight && character.curseFlights
-      ? engine!.state.curse >= 70 ? character.curseFlights.large : engine!.state.curse >= 40 ? character.curseFlights.medium : engine!.state.curse > 0 ? character.curseFlights.small : null
-      : null;
-    const clip = useLanding ? character.landing!.clip : intensity?.clip ?? character.clip;
-    const image = useLanding ? character.landing!.image : intensity?.image ?? character.image;
-    const elapsed = Math.max(0, performance.now() - character.startedAt);
-    const landingElapsed = Math.max(0, performance.now() - (character.landingStartedAt ?? performance.now()));
+    const isTeacherFlight = character === teacherFlight;
+    const elapsed = Math.max(0, now - character.startedAt);
+    const landingElapsed = Math.max(0, now - (character.landingStartedAt ?? now));
+    const grounded = Boolean(isTeacherFlight && engine?.state.grounded);
+    const justHitLaunch = Boolean(isTeacherFlight && phase === 'FLYING' && elapsed < 180 && character.hit);
+    const justBounced = Boolean(isTeacherFlight && phase === 'FLYING' && !grounded && now - lastBounceAt < 170 && character.landing);
+    let activeAsset: MotionAsset = { clip: character.clip, image: character.image };
+    let curseTier: 'large' | 'medium' | 'small' | null = null;
+    let isGroundPose = !isTeacherFlight || grounded || justHitLaunch || justBounced;
+    if (isTeacherFlight) {
+      if (grounded) {
+        if ((engine?.state.vx ?? 0) > 1.5 && character.roll1 && character.roll2) {
+          activeAsset = Math.floor(landingElapsed / 130) % 2 === 0 ? character.roll1 : character.roll2;
+        } else if (character.seated) {
+          activeAsset = character.seated;
+        } else if (character.landing) {
+          activeAsset = character.landing;
+        }
+      } else if (justHitLaunch && character.hit) {
+        activeAsset = character.hit;
+      } else if (justBounced && character.landing) {
+        activeAsset = character.landing;
+      } else if (character.curseFlights && engine) {
+        if (engine.state.curse >= 70) { activeAsset = character.curseFlights.large; curseTier = 'large'; }
+        else if (engine.state.curse >= 40) { activeAsset = character.curseFlights.medium; curseTier = 'medium'; }
+        else if (engine.state.curse > 0) { activeAsset = character.curseFlights.small; curseTier = 'small'; }
+      }
+    }
+    const { clip, image } = activeAsset;
     const animationFrame = Math.floor(elapsed / character.frameMs);
     const ready = character.character === 'amaterasu' && character.motion === 'battle-ready';
-    const index = ready ? (reduceMovement.matches ? 0 : [0,1,2,1][Math.floor(performance.now()/320)%4]!)
-      : character.motion === 'standby'
-      ? standbyFrame(clip.frames.length, elapsed)
-      : useLanding ? Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320))
-      : character.loop === false ? Math.min(clip.frames.length - 1, animationFrame)
-      : animationFrame % clip.frames.length;
+    let index: number;
+    if (ready) {
+      index = reduceMovement.matches ? 0 : [0,1,2,1][Math.floor(now/320)%4]!;
+    } else if (character.motion === 'standby') {
+      index = standbyFrame(clip.frames.length, elapsed);
+    } else if (justBounced) {
+      index = Math.min(clip.frames.length - 1, 1);
+    } else if (grounded) {
+      index = Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320));
+    } else if (curseTier === 'small') {
+      // Frame 2 of cursed-flight-small is an upright standing pose; loop only airborne cels 0-1.
+      index = reduceMovement.matches ? 0 : [0, 1][Math.floor(elapsed / 150) % 2]!;
+    } else if (curseTier === 'medium') {
+      index = reduceMovement.matches ? 0 : [0, 2, 0, 2, 1][Math.floor(elapsed / 180) % 5]!;
+    } else if (curseTier === 'large') {
+      index = reduceMovement.matches ? 0 : [0, 1, 2, 2, 1][Math.floor(elapsed / 170) % 5]!;
+    } else if (character.loop === false) {
+      index = Math.min(clip.frames.length - 1, animationFrame);
+    } else {
+      index = animationFrame % clip.frames.length;
+    }
     const frame = clip.frames[index];
     if (!frame) return;
-    // Match the standing figure's height, excluding the uppercut trail.
-    const baseScale = worldSpriteScale(world);
-    // Measure the visible body, ignoring the curse and the uppercut trail.
+    // Match the standing figure's height across standby, uppercut, and flight.
+    const baseScale = unit;
     const scale = baseScale * (character.motion === 'uppercut' ? 238 / 205
-      : character.motion === 'standby' ? 225 / 185 : 1);
+      : character.motion === 'standby' ? 225 / 185
+      : isTeacherFlight && !isGroundPose ? 1.12
+      : 1);
     let px = (character.worldX - camera) * worldPixelsPerMeter;
     if (character.motion === 'battle-ready' || character.motion === 'uppercut') {
       // Match the ready pose to the launch stance on narrow screens.
@@ -763,31 +870,31 @@ function drawWorldSprites(camera: number) {
       const progress = Math.min(1, elapsed / (contactFrame * character.frameMs));
       const step = Math.max(0, launchPosition * worldPixelsPerMeter - Math.max(character.worldX * worldPixelsPerMeter,112 * baseScale) - 86 * scale);
       px += step * progress * progress * (3 - 2 * progress);
-      // The follow-through moves right within the strip. Keep the teacher
-      // visible as the camera starts tracking the flight.
-      if (teacherFlight && phase === 'FLYING') {
-        const followThrough = Math.min(1, engine!.state.x / 6);
-        px -= followThrough * 120 * scale;
-        context.globalAlpha = 1 - followThrough;
-      }
     }
     // Keep the feet pinned while the torso breathes. Rebuilding the
     // question panel must not restart the breathing cycle.
     const breathing = character.motion === 'standby' && phase !== 'LAUNCH_ANIMATION'
       && !reduceMovement.matches;
-    const verticalScale = breathing ? scale * (1 + .009 * Math.sin(performance.now() * Math.PI / 1900)) : scale;
-    // The title uses the same formation as the charge/launch phases.
-    if (phase === 'MENU') {
-      const readyX = Math.max(4 * worldPixelsPerMeter,112 * baseScale);
-      px += (width - launchPosition * worldPixelsPerMeter - readyX) / 2;
-    }
-    const rawPy = baseline - character.worldY * Math.min(10,height/70);
+    const verticalScale = breathing ? scale * (1 + .009 * Math.sin(now * Math.PI / 1900)) : scale;
+    const rawPy = baseline - character.worldY * verticalPixelsPerMeter(height);
+    // Correct known transparent foot padding on Zora clips so feet/wheels touch the road.
+    const footPadPx = character.character === 'zora' && character.motion === 'scooter-attack' ? 14
+      : character.character === 'zora' && character.motion === 'battle-ready' ? 8 : 0;
     // Project altitude from the feet. Flight origins are at the centre of
     // the artwork, while the roll and the idle pose are anchored at the feet.
-    const py = character === teacherFlight && !useLanding
+    const py = isTeacherFlight && !isGroundPose
       ? Math.max(frame.originY * scale + 4, rawPy - (frame.h - frame.originY) * scale)
-      : rawPy;
-    context.drawImage(image, frame.x, frame.y, frame.w, frame.h, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * verticalScale, frame.w * scale, frame.h * verticalScale);
+      : rawPy + footPadPx * scale;
+    // Strip the baked-in teal ground shadow from cursed-flight strips while airborne.
+    let srcH = frame.h;
+    if (curseTier && character.worldY > 0.3) {
+      const maxH = curseTier === 'large' ? (index === 2 ? 231 : 223) : curseTier === 'medium' ? 214 : 218;
+      srcH = Math.min(frame.h, maxH);
+    }
+    if (character === groundCharacter && skyOpacity > 0.15) {
+      context.globalAlpha = Math.max(0, 1 - skyOpacity * 1.4);
+    }
+    context.drawImage(image, frame.x, frame.y, frame.w, srcH, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * verticalScale, frame.w * scale, srcH * verticalScale);
     context.globalAlpha = 1;
     if (phase === 'CHARGING' || phase === 'AIMING') {
       const name = ready
@@ -814,7 +921,8 @@ function worldSpriteScale(world: HTMLElement) {
 function prepareCannonApproach() {
   if (!engine || phase !== 'FLYING') return;
   const target = engine.nextTarget();
-  if (cannonVisual && (engine.nextTargetKind() !== 'cannon' || cannonVisual.worldX !== target)) cannonVisual = null;
+  const targetWorldX = launchPosition + target;
+  if (cannonVisual && (engine.nextTargetKind() !== 'cannon' || cannonVisual.worldX !== targetWorldX)) cannonVisual = null;
   if (target !== cannonApproachTarget) {
     cannonApproachTarget = target;
     cannonApproachFailed = false;
@@ -825,7 +933,7 @@ function prepareCannonApproach() {
   void loadCannonClips().then(clips => {
     cannonApproachLoading = false;
     if (phase !== 'FLYING' || !engine || engine.nextTargetKind() !== 'cannon' || engine.nextTarget() !== target) return;
-    cannonVisual = { clip: clips['cannon-standby']!, frameIndex: 0, compositeTeacher: false, worldX: target };
+    cannonVisual = { id: 'cannon-standby', clip: clips['cannon-standby']!, frameIndex: 0, compositeTeacher: false, worldX: targetWorldX };
     renderWorld();
   }).catch(() => {
     cannonApproachLoading = false;
@@ -836,8 +944,9 @@ function prepareCannonApproach() {
 function prepareGroundApproach() {
   if (!engine || phase !== 'FLYING') return;
   const target = engine.nextTarget();
+  const targetWorldX = launchPosition + target;
   const targetKind = engine.nextTargetKind();
-  if (groundCharacter && (groundCharacter.worldX !== target || targetKind !== groundEncounterType)) groundCharacter = null;
+  if (groundCharacter && (groundCharacter.worldX !== targetWorldX || targetKind !== groundEncounterType)) groundCharacter = null;
   if (target !== groundApproachTarget) {
     groundApproachTarget = target;
     groundApproachFailedTarget = Infinity;
@@ -846,11 +955,11 @@ function prepareGroundApproach() {
   groundApproachLoading = true;
   groundEncounterType = targetKind;
   const character = groundEncounterType === 'zora' ? 'zora' : 'jelrinne';
-  const motion = groundEncounterType === 'zora' ? 'battle-ready' : 'walk-right';
+  const motion = groundEncounterType === 'zora' ? 'battle-ready' : 'stand-right';
   void loadWorldMotion(character, motion).then(asset => {
     groundApproachLoading = false;
     if (phase !== 'FLYING' || !engine || engine.nextTargetKind() !== targetKind || engine.nextTarget() !== target) return;
-    groundCharacter = makeWorldCharacter(character, motion, asset, target, 0, 140);
+    groundCharacter = makeWorldCharacter(character, motion, asset, targetWorldX, 0, 140);
     renderWorld();
   }).catch(() => { groundApproachLoading = false; groundApproachFailedTarget = target; });
 }
@@ -887,16 +996,23 @@ function drawCannonFrame(visual: CannonVisual) {
   const frame = visual.clip.frames[visual.frameIndex];
   if (!canvas || !frame) return;
   const world = canvas.parentElement!;
-  const scale = worldSpriteScale(world);
+  const baseScale = worldSpriteScale(world);
+  // Normalize cannon-teacher-misfire (445x444, body width 429) to match standby/loaded (body width 378).
+  const scale = visual.id === 'cannon-teacher-misfire' ? baseScale * (378 / 429) : baseScale;
+  const footShiftPx = visual.id === 'cannon-teacher-launch'
+    ? (visual.frameIndex >= 4 ? 24 : 0)
+    : visual.id === 'cannon-teacher-misfire'
+    ? (visual.frameIndex <= 3 ? 10 : visual.frameIndex === 4 ? 4 : -3)
+    : 0;
   canvas.width = frame.w;
   canvas.height = frame.h;
   canvas.style.width = `${frame.w * scale}px`;
   canvas.style.height = `${frame.h * scale}px`;
   const camera = engine ? cameraForFlight(engine.state.x) : 0;
-  const anchorWorldX = visual.worldX ?? engine?.state.x ?? 0;
+  const anchorWorldX = visual.worldX ?? (launchPosition + (engine?.state.x ?? 0));
   const anchorX = (anchorWorldX - camera) * worldPixelsPerMeter;
   canvas.style.left = `${anchorX - frame.originX * scale}px`;
-  canvas.style.bottom = `calc(18% - ${(frame.h - frame.originY) * scale}px)`;
+  canvas.style.bottom = `calc(18% - ${(frame.h - frame.originY + footShiftPx) * scale}px)`;
   const context = canvas.getContext('2d');
   if (!context) return;
   const image = cannonImages.get(visual.clip.image);
@@ -923,8 +1039,9 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
         loadWorldMotion('toyo-sensei', 'standby'),
       ]);
       if (phase !== 'CANNON_SETUP') return;
-      cannonTeacher = makeWorldCharacter('toyo-sensei', 'standby', teacher, engine!.state.x, 1.2, 180);
-      cannonVisual = { clip: clips['cannon-standby']!, frameIndex: 0, compositeTeacher: false, worldX: null };
+      const anchorX = encounterWorldX ?? (launchPosition + engine!.state.x);
+      cannonTeacher = makeWorldCharacter('toyo-sensei', 'standby', teacher, anchorX, 1.2, 180);
+      cannonVisual = { id: 'cannon-standby', clip: clips['cannon-standby']!, frameIndex: 0, compositeTeacher: false, worldX: anchorX };
       renderWorld();
       tickCannonStandby(clips['cannon-standby']!);
       later(() => {
@@ -934,7 +1051,7 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
         cannonTeacher = null;
         answered = false;
         bonusEnd = performance.now() + bonusDurationMs();
-        cannonVisual = { clip: clips['cannon-loaded']!, frameIndex: 0, compositeTeacher: true, worldX: null };
+        cannonVisual = { id: 'cannon-loaded', clip: clips['cannon-loaded']!, frameIndex: 0, compositeTeacher: true, worldX: anchorX };
         renderTwinBonus();
         later(tickTwinBonus, 250);
       }, 900);
@@ -1044,12 +1161,13 @@ function answerTwinQuestion(id: string) {
   playCannonResult(right ? 'cannon-teacher-launch' : 'cannon-teacher-misfire');
 }
 
-async function playCannonResult(id: string) {
+async function playCannonResult(id: 'cannon-teacher-launch' | 'cannon-teacher-misfire') {
   const clips = await loadCannonClips();
   if (phase !== 'BONUS') return;
   const clip = clips[id]!;
+  const anchorX = encounterWorldX ?? (launchPosition + engine!.state.x);
   cannonTeacher = null;
-  cannonVisual = { clip, frameIndex: 0, compositeTeacher: true, worldX: null };
+  cannonVisual = { id, clip, frameIndex: 0, compositeTeacher: true, worldX: anchorX };
   phase = 'CANNON_RESULT';
   if (lastBonusCorrect) playSe('jump');
   renderWorld();
@@ -1061,7 +1179,7 @@ async function playCannonResult(id: string) {
       later(resumeFlight, bonusResumeDelayMs(lastBonusCorrect));
       return;
     }
-    cannonVisual = { clip, frameIndex, compositeTeacher: frameIndex < 3, worldX: null };
+    cannonVisual = { id, clip, frameIndex, compositeTeacher: true, worldX: anchorX };
     renderWorld();
     later(() => animate(frameIndex + 1), frameMs);
   };
@@ -1124,7 +1242,8 @@ async function playGroundAttack() {
     const asset = await loadWorldMotion(character, motion);
     if (phase !== 'ZORA_BONUS') return;
     playSe('jump');
-    const attackX = engine!.state.x + 1.2;
+    // Position the attacker on Toyo Sensei's left so right-facing attacks strike him rightward.
+    const attackX = launchPosition + engine!.state.x - 1.8;
     const frameMs = 90;
     groundCharacter = makeWorldCharacter(character, motion, asset, attackX, 0, frameMs, false);
     const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");

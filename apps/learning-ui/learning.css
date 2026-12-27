@@ -219,7 +219,7 @@ body{background:#171526}
 #app .game-shell .title-controls details{margin:8px 0 2px;padding:7px 9px;border:2px solid #77648e;background:#281f3b;color:#fff4cd;text-align:left;font-size:12px}
 #app .game-shell .title-controls summary{text-align:center;cursor:pointer;font-weight:900}
 #app .game-shell .title-controls details p{margin:6px 0 0;font-size:12px;line-height:1.5;color:#fff4cd}
-#app .game-shell .world.high-altitude{background-repeat:repeat-x;background-size:auto 105%}
+#app .game-shell .world.high-altitude{background-repeat:no-repeat;background-size:100% auto}
 @media(max-height:690px){
  #app .battle-screen .question-card.review-mode .answer-review{font-size:13px;line-height:1.28}
  #app .battle-screen .question-card.review-mode .answer-review .explanation{font-size:13px}
