@@ -169,6 +169,7 @@ function showTitleScreen(): void {
   const { signal } = abort;
   const modeDef = MODES[selectedMode];
   const s = audio.getSettings();
+  const runnerHref = location.pathname.includes('/dist/') ? '../../../index.html' : C.runnerUrl;
 
   root.innerHTML = `
     <main class="screen title-screen">
@@ -224,7 +225,7 @@ function showTitleScreen(): void {
 
         <div class="title-footer-links">
           <a class="btn-secondary" href="${C.gamesHubUrl}" target="_blank" rel="noopener noreferrer">KAMI × NIHONGO</a>
-          <a class="btn-secondary" href="${C.runnerUrl}">AMATERASU RUNNER</a>
+          <a class="btn-secondary" href="${runnerHref}">AMATERASU RUNNER</a>
         </div>
       </section>
     </main>
