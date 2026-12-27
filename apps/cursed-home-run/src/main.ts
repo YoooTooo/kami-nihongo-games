@@ -390,12 +390,14 @@ function quizTimerStrip(remMs: number, totalMs: number, urgentSec: number) {
 function stageOverlayHud() {
   if (phase === 'CHARGING' || phase === 'AIMING') {
     const speed = Math.round(HomeRunEngine.launchSpeed(correct));
+    const sec = phase === 'CHARGING' ? Math.max(0, Math.ceil(chargeRemainingMs() / 1000)) : 0;
+    const showFinal = phase === 'CHARGING' && sec >= 1 && sec <= 5;
     return `<div class="stage-overlay-hud" aria-live="off">
       <div class="stage-power-box ${correct >= 14 ? 'maxed' : ''}">
         <div class="stage-power-head"><small>${tr('POWER','パワー','FUERZA','力量','파워')}</small><strong>${correct} · ${powerTier(correct)}</strong><em>${speed}m/s</em></div>
         <div class="stage-power-bar"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div>
       </div>
-    </div>`;
+    </div>${phase === 'CHARGING' ? `<div class="stage-final-count ${showFinal ? 'pop' : ''}" id="stage-final-count" data-sec="${showFinal ? sec : ''}" ${showFinal ? '' : 'hidden'} aria-live="polite">${showFinal ? sec : ''}</div>` : ''}`;
   }
   return '';
 }
@@ -411,6 +413,26 @@ function updateStageClock(remMs: number, totalMs: number, urgentSec: number) {
   if (stripEl) {
     stripEl.classList.toggle('urgent', sec <= urgentSec);
     stripEl.classList.toggle('paused', answered);
+  }
+  if (phase === 'CHARGING') {
+    const countEl = root.querySelector<HTMLElement>('#stage-final-count');
+    if (countEl) {
+      if (sec >= 1 && sec <= 5) {
+        const next = String(sec);
+        if (countEl.dataset.sec !== next || countEl.hidden) {
+          countEl.dataset.sec = next;
+          countEl.textContent = next;
+          countEl.hidden = false;
+          countEl.classList.remove('pop');
+          void countEl.offsetWidth;
+          countEl.classList.add('pop');
+        }
+      } else if (!countEl.hidden) {
+        countEl.hidden = true;
+        countEl.dataset.sec = '';
+        countEl.textContent = '';
+      }
+    }
   }
 }
 

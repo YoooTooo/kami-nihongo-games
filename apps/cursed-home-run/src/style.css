@@ -33,6 +33,9 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 .stage-power-bar i{display:block;height:100%;background:linear-gradient(90deg,#4fd8f2,#ffc94a,#ff5f3f);transition:width .25s ease-out}
 .stage-power-box.maxed{border-color:#ffd452;box-shadow:0 0 12px #ffbf3f99,3px 3px #080711}
 .stage-power-box.maxed .stage-power-head strong{color:#ffe066}
+.stage-final-count{position:absolute;z-index:7;top:clamp(54px,21%,76px);left:50%;transform:translateX(-50%);pointer-events:none;font:1000 clamp(44px,12vw,68px)/1 Impact,"Arial Black","Courier New",sans-serif;color:#fff6cc;text-shadow:3px 3px 0 #b82830,-2px -2px 0 #171526,2px -2px 0 #171526,-2px 2px 0 #171526,0 5px 14px #000b}
+.stage-final-count.pop{animation:final-count-pop .28s ease-out both}
+@keyframes final-count-pop{from{transform:translateX(-50%) scale(1.45);opacity:.4}to{transform:translateX(-50%) scale(1);opacity:1}}
 .quiz-timer-strip{display:flex;align-items:center;gap:8px;width:100%;margin:0 auto 6px}
 .quiz-timer-track{flex:1 1 auto;height:12px;background:#2a203b;border:2px solid #171526;box-shadow:inset 0 2px #100c1a;overflow:hidden}
 .quiz-timer-track i{display:block;height:100%;background:linear-gradient(90deg,#38cfe5,#ffd057);transition:width .12s linear}
