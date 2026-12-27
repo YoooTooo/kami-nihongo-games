@@ -1,7 +1,7 @@
 import motionData from '../../../asset/charactor/motions.json';
 import { airPose, skyEffects, skyHeight, stageAt, stages, type SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
-import { StudyLog, bindLanguage, labels, languagePicker, tr } from '../../learning-ui/learning.js';
+import { StudyLog, bindLanguage, labels, languagePicker, playSe, runnerHref, tr } from '../../learning-ui/learning.js';
 const study = new StudyLog();
 import './style.css';
 import { SeededRandom, safeStorage } from '@kami-nihongo/game-core';
@@ -48,6 +48,7 @@ let engine: HomeRunEngine | null = null;
 let phase = 'MENU';
 let selectedLevel: QuestionLevel = 'N5';
 let launchAngle: number = C.angleDeg;
+let launchSeed = 1;
 let chargeEnd = 0;
 let chargePausedRemainingMs = 0;
 let bonusEnd = 0;
@@ -59,6 +60,8 @@ let combo = 0;
 let maxCombo = 0;
 let bonusCorrect = 0;
 let bonusTotal = 0;
+let lastBonusCorrect = false;
+let lastAirHitTime = -1;
 let last = 0;
 let accumulator = 0;
 let raf = 0;
@@ -82,8 +85,57 @@ let groundApproachLoading = false;
 let groundApproachFailedTarget = Infinity;
 let groundApproachTarget = Infinity;
 let groundEncounterType: 'zora' | 'jelrinne' = 'zora';
+let exitArmed = false;
+let exitArmTimer = 0;
+const activeTimers = new Set<number>();
+
+function later(fn: () => void, ms: number) {
+  const id = window.setTimeout(() => {
+    activeTimers.delete(id);
+    fn();
+  }, ms);
+  activeTimers.add(id);
+  return id;
+}
+
+function clearTimers() {
+  for (const id of activeTimers) clearTimeout(id);
+  activeTimers.clear();
+  clearTimeout(exitArmTimer);
+  cancelAnimationFrame(raf);
+  exitArmed = false;
+}
+
 function feedbackReadDurationMs() {
   return selectedLevel === 'N3' ? 3600 : selectedLevel === 'N4' ? 3000 : 2200;
+}
+
+function bonusResumeDelayMs(wasCorrect: boolean) {
+  return wasCorrect ? 750 : feedbackReadDurationMs();
+}
+
+function handleExitClick() {
+  if (exitArmed) {
+    playSe('click');
+    menu();
+    return;
+  }
+  playSe('click');
+  exitArmed = true;
+  const btn = document.querySelector<HTMLButtonElement>('#hud-exit');
+  if (btn) {
+    btn.classList.add('armed');
+    btn.textContent = labels.confirmExit();
+  }
+  clearTimeout(exitArmTimer);
+  exitArmTimer = window.setTimeout(() => {
+    exitArmed = false;
+    const b = document.querySelector<HTMLButtonElement>('#hud-exit');
+    if (b) {
+      b.classList.remove('armed');
+      b.textContent = '×';
+    }
+  }, 2800);
 }
 
 const launchPosition = 12;
@@ -100,7 +152,7 @@ function homeName() {
 }
 
 function menu() {
-  cancelAnimationFrame(raf);
+  clearTimers();
   phase = 'MENU';
   engine = new HomeRunEngine(Date.now());
   cannonVisual = null;
@@ -108,7 +160,7 @@ function menu() {
   teacherFlight = null;
   groundCharacter = null;
   cannonTeacher = null;
-  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr('Pick the reading. Each hit adds distance!','読みを選ぼう。正解するほど遠くへ！','Elige la lectura. ¡Cada acierto suma distancia!','选出读音。答对越多，飞得越远！','읽는 법을 고르세요. 맞힐수록 멀리 날아요!')}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${tr('Kanji reading','漢字の読み','Lectura de kanji','汉字读音','한자 읽기')} · ${chargeDurationMs()/1000}s</p><a href="../../index.html">${labels.runner()}</a></div>`);
+  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr('Pick the reading. Each hit adds distance!','読みを選ぼう。正解するほど遠くへ！','Elige la lectura. ¡Cada acierto suma distancia!','选出读音。答对越多，飞得越远！','읽는 법을 고르세요. 맞힐수록 멀리 날아요!')}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${tr('Kanji reading','漢字の読み','Lectura de kanji','汉字读音','한자 읽기')} · ${chargeDurationMs()/1000}s</p><details><summary>${tr("How to play","遊び方","Cómo jugar","玩法","게임 방법")}</summary><p>${tr("1) Answer fast to charge launch power. 2) Set your angle to hit the 60m cannon or fly further. 3) Land on allies for bonus quizzes that boost you and purify the Curse (100% → 0%). Sky objects speed up, lift, or slow you down!","①制限時間内に多く正解してパワーをためよう。②角度を決めて打ち上げ！60mの大砲や地上の仲間に当たるとボーナス問題が発生し、正解で加速＆呪い浄化（100%→0%）。空のアイテムは加速・上昇・減速の効果があるよ！","1) Responde rápido para cargar fuerza. 2) Ajusta el ángulo hacia el cañón de 60 m o más allá. 3) Los aliados dan preguntas extra para acelerar y purificar la Maldición (100% → 0%).","①限时内多答对来蓄力。②调整角度发射！命中60米大炮或地面同伴可触发奖励题，答对可加速并净化诅咒（100%→0%）。空中道具会加速、上升或减速！","①제한 시간 안에 많이 맞혀 파워를 모으세요. ②각도를 정해 발사! 60m 대포나 지상 동료에게 닿으면 보너스 퀴즈로 가속하고 저주(100%→0%)를 정화합니다.")}</p></details><a href="${runnerHref()}">${labels.runner()}</a></div>`);
   bindTitleControls();
   const loading = document.createElement('span');
   loading.className = 'stage-loading';
@@ -120,9 +172,10 @@ function menu() {
 
 function bindTitleControls() {
   bindLanguage(menu);
-  document.querySelector<HTMLButtonElement>('#start')!.onclick = countdown;
+  document.querySelector<HTMLButtonElement>('#start')!.onclick = () => { playSe('click'); countdown(); };
   root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach(button => {
     button.onclick = () => {
+      playSe('click');
       selectedLevel = button.dataset.level as QuestionLevel;
       menu();
     };
@@ -167,27 +220,33 @@ function animateStandby() {
 }
 
 function countdown() {
+  clearTimers();
   phase = 'COUNTDOWN';
   let count = 3;
   const draw = () => {
+    if (phase !== 'COUNTDOWN') return;
     if (engine) renderWorld(`<div class="countdown-card"><b>${count || tr('Go!','打て！','¡Ya!','开始！','시작!')}</b></div>`);
-    if (count--) setTimeout(draw, 700);
-    else setTimeout(startCharge, 500);
+    if (count--) later(draw, 700);
+    else later(startCharge, 500);
   };
   draw();
 }
 
 function startCharge() {
+  clearTimers();
   study.reset();
   phase = 'CHARGING';
   void loadWorldMotion('toyo-sensei', 'flight').catch(()=>{ /* Retried at launch. */ });
   void loadCannonClips().catch(()=>{ cannonLoad = null; });
   launchAngle = C.angleDeg;
-  engine = new HomeRunEngine(Date.now());
-  deck = new QuestionDeck(readingQuestions(selectedLevel), new SeededRandom(Date.now()));
+  launchSeed = Date.now();
+  engine = new HomeRunEngine(launchSeed);
+  deck = new QuestionDeck(readingQuestions(selectedLevel), new SeededRandom(launchSeed + 17));
   chargeEnd = performance.now() + chargeDurationMs();
   chargePausedRemainingMs = 0;
   correct = total = combo = maxCombo = bonusCorrect = bonusTotal = 0;
+  lastBonusCorrect = false;
+  lastAirHitTime = -1;
   cannonApproachLoading = false;
   cannonApproachFailed = false;
   cannonApproachTarget = Infinity;
@@ -252,42 +311,53 @@ function chargeAnswer(id: string) {
   total++;
   let reviewMs: number;
   if (id === current.correctChoiceId) {
+    playSe('correct');
     correct++;
     combo++;
     maxCombo = Math.max(maxCombo, combo);
     feedback = `${labels.correct()} · ${answerText()} · +1`;
-    reviewMs = 1000;
+    reviewMs = 800;
   } else {
+    playSe('hit');
     combo = 0;
     feedback = `${labels.wrong()} · ${labels.correct()}: ${answerText()}`;
     reviewMs = feedbackReadDurationMs();
   }
   chargeEnd += reviewMs;
   renderCharge();
-  setTimeout(() => phase === 'CHARGING' && nextCharge(), reviewMs);
+  later(() => {
+    if (phase !== 'CHARGING') return;
+    if (chargePausedRemainingMs <= 120) enterAiming();
+    else nextCharge();
+  }, reviewMs);
+}
+
+function enterAiming() {
+  if (phase !== 'CHARGING') return;
+  phase = 'AIMING';
+  // Offer an angle that actually reaches the pair when possible, using the
+  // same seed as the real launch so the preview always matches flight.
+  if (correct > 0 && HomeRunEngine.previewFirstTarget(correct, launchAngle, launchSeed) !== 'hit') {
+    for (let angle: number = C.angleDeg - 1; angle >= C.minAngleDeg; angle--) {
+      if (HomeRunEngine.previewFirstTarget(correct, angle, launchSeed) === 'hit') {
+        launchAngle = angle;
+        break;
+      }
+    }
+  }
+  renderLaunchAim();
 }
 
 function tickCharge() {
   if (phase !== 'CHARGING') return;
-  if (performance.now() >= chargeEnd) {
-    phase = 'AIMING';
-    // Offer an angle that actually reaches the pair when possible. The
-    // slider can still be used to skip the cannon and go for distance.
-    if (correct > 0 && HomeRunEngine.previewFirstTarget(correct,launchAngle) !== 'hit') {
-      for (let angle:number = C.angleDeg - 1; angle >= C.minAngleDeg; angle--) {
-        if (HomeRunEngine.previewFirstTarget(correct,angle) === 'hit') {
-          launchAngle = angle;
-          break;
-        }
-      }
-    }
-    renderLaunchAim();
+  if (!answered && performance.now() >= chargeEnd) {
+    enterAiming();
     return;
   }
   const clock = root.querySelector<HTMLElement>('#charge-time');
   if (clock) clock.textContent = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s`;
   drawWorldSprites(0);
-  setTimeout(tickCharge, 250);
+  later(tickCharge, 250);
 }
 
 function renderLaunchAim() {
@@ -297,14 +367,14 @@ function renderLaunchAim() {
   const update = () => {
     launchAngle = Number(slider.value);
     document.querySelector<HTMLOutputElement>('#angle-output')!.value = `${launchAngle}°`;
-    const preview = HomeRunEngine.previewFirstTarget(correct, launchAngle);
+    const preview = HomeRunEngine.previewFirstTarget(correct, launchAngle, launchSeed);
     document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? tr("Short hop","パワー0でも少し飛びます","Vuelo corto","轻轻飞起","짧은 비행") : preview === 'hit' ? tr(`${C.firstCannon}m: In range`,`${C.firstCannon}mの大砲に届く！`,`${C.firstCannon} m: al alcance`,`${C.firstCannon}米：可命中`,`${C.firstCannon}m 명중 가능`) : preview === 'over' ? tr("Flies over","大砲を飛び越える","Pasa por encima","飞过大炮","대포를 넘어갑니다") : tr("Falls short","大砲まで届かない","No llega","距离不足","거리가 부족해요");
     const line = document.querySelector<HTMLElement>('.aim-trajectory');
     if (line) line.style.transform = `rotate(${-launchAngle}deg)`;
   };
   update();
   slider.oninput = update;
-  document.querySelector<HTMLButtonElement>('#launch')!.onclick = () => launch(launchAngle);
+  document.querySelector<HTMLButtonElement>('#launch')!.onclick = () => { playSe('click'); void launch(launchAngle); };
 }
 
 async function launch(angleDeg = launchAngle) {
@@ -312,7 +382,7 @@ async function launch(angleDeg = launchAngle) {
   phase = 'LAUNCH_ANIMATION';
   loadAirArt();
   launchAngle = angleDeg;
-  engine = new HomeRunEngine(Date.now());
+  engine = new HomeRunEngine(launchSeed);
   try {
     // A missing effect must never turn the launched teacher invisible.
     const [amaterasu, standby, flight] = await Promise.all([
@@ -358,11 +428,12 @@ function playLaunchFrames(launcher: WorldCharacter, frameIndex: number) {
   if (phase !== 'LAUNCH_ANIMATION') return;
   launcher.startedAt = performance.now() - frameIndex * launcher.frameMs;
   if (frameIndex === contactFrame) {
+    playSe('jump');
     startFlight(launcher);
     return;
   }
   renderWorld();
-  setTimeout(() => playLaunchFrames(launcher, frameIndex + 1), launcher.frameMs);
+  later(() => playLaunchFrames(launcher, frameIndex + 1), launcher.frameMs);
 }
 
 function startFlight(launcher: WorldCharacter) {
@@ -450,8 +521,15 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   if (teacherFlight && phase !== 'LAUNCH_ANIMATION') {
     teacherFlight.worldX = state.x;
     teacherFlight.worldY = state.y;
-    if (state.grounded && !teacherFlight.wasGrounded) teacherFlight.landingStartedAt = performance.now();
+    if (state.grounded && !teacherFlight.wasGrounded) {
+      teacherFlight.landingStartedAt = performance.now();
+      playSe('land');
+    }
     teacherFlight.wasGrounded = state.grounded;
+  }
+  if (engine.lastAirHit && engine.lastAirHit.time !== lastAirHitTime) {
+    lastAirHitTime = engine.lastAirHit.time;
+    playSe(skyEffects[engine.lastAirHit.kind] === 'slow' ? 'hit' : 'jump');
   }
   const twins = cannonVisual
     ? `<canvas class="pair-scene" id="pair-scene" aria-label="${tr('Cannon','大砲','Cañón','大炮','대포')}"></canvas>`
@@ -461,7 +539,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   const launchInfo = phase === 'FLYING' || phase === 'LAUNCH_ANIMATION' ? `
     <div class="launch-data">
       <div><small>${tr('Angle','発射角度','Ángulo','角度','각도')}</small><b>${launchAngle}°</b></div>
-      <div><small>${tr('Power','パワー','Fuerza','力量','파워')}</small><b>${correct}</b></div>
+      <div><small>${tr('Alt','高度','Alt.','高度','고도')}</small><b id="altitude">${Math.round(state.y)}m</b></div>
       <div><small>${tr('Bonuses','追加正解','Extras','奖励','보너스')}</small><b>${bonusCorrect}/${bonusTotal}</b></div>
     </div>` : '';
   const hud = phase === 'CHARGING'
@@ -471,8 +549,15 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   const existing = root.querySelector<HTMLElement>('.world');
   if (phase === 'FLYING' && existing?.dataset.phase === phase && Boolean(existing.querySelector('#pair-scene')) === Boolean(cannonVisual)) {
     root.querySelector<HTMLElement>('#distance')!.textContent = `${tr("Distance","飛距離","Distancia","距离","비거리")} ${state.distance.toFixed(1)}m`;
+    const altEl = root.querySelector<HTMLElement>('#altitude');
+    if (altEl) altEl.textContent = `${Math.round(state.y)}m`;
   } else {
-    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud"><div class="runner-brand">${phase === 'MENU' ? languagePicker() : homeName()}</div><div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}">${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
+    const headerBrand = phase === 'MENU'
+      ? `<div class="runner-brand">${languagePicker()}</div>`
+      : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit ${exitArmed ? 'armed' : ''}" id="hud-exit" aria-label="${labels.menu()}">${exitArmed ? labels.confirmExit() : '×'}</button></div>`;
+    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}">${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
+    const exitBtn = root.querySelector<HTMLButtonElement>('#hud-exit');
+    if (exitBtn) exitBtn.onclick = handleExitClick;
   }
   drawWorldSprites(camera);
   if (cannonVisual) drawCannonFrame(cannonVisual);
@@ -624,7 +709,9 @@ function drawWorldSprites(camera: number) {
   }
   world.classList.toggle('high-altitude', highAltitude);
   world.classList.toggle('cannon-behind', Boolean(cannonVisual && (phase === 'CANNON_SETUP' || phase === 'BONUS' || (phase === 'CANNON_RESULT' && cannonVisual.compositeTeacher))));
-  world.style.backgroundPositionX = highAltitude ? 'center' : `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
+  world.style.backgroundPositionX = highAltitude
+    ? `calc(50% - ${camera * worldPixelsPerMeter * 0.22}px)`
+    : `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
   const context = canvas.getContext('2d');
   if (!context) return;
   context.clearRect(0, 0, width, height);
@@ -840,7 +927,7 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
       cannonVisual = { clip: clips['cannon-standby']!, frameIndex: 0, compositeTeacher: false, worldX: null };
       renderWorld();
       tickCannonStandby(clips['cannon-standby']!);
-      setTimeout(() => {
+      later(() => {
         if (phase !== 'CANNON_SETUP') return;
         phase = 'BONUS';
         // The loaded cannon strip already includes the teacher.
@@ -849,7 +936,7 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
         bonusEnd = performance.now() + bonusDurationMs();
         cannonVisual = { clip: clips['cannon-loaded']!, frameIndex: 0, compositeTeacher: true, worldX: null };
         renderTwinBonus();
-        setTimeout(tickTwinBonus, 250);
+        later(tickTwinBonus, 250);
       }, 900);
     } catch {
       cannonLoad = null;
@@ -883,7 +970,7 @@ function renderTwinBonus() {
 
 function tickCannonStandby(clip: MotionClip) {
   if (phase !== 'CANNON_SETUP' || cannonVisual?.clip !== clip) return;
-  setTimeout(() => {
+  later(() => {
     if (phase !== 'CANNON_SETUP' || cannonVisual?.clip !== clip) return;
     cannonVisual.frameIndex = (cannonVisual.frameIndex + 1) % clip.frames.length;
     renderWorld();
@@ -894,7 +981,7 @@ function tickCannonStandby(clip: MotionClip) {
 function renderQuestionOverlay(title: string, answer: (id: string) => void, tick: () => void) {
   renderWorld(bonusQuestionMarkup(title, feedback || `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`, answered));
   bindBonusAnswers(answer);
-  requestAnimationFrame(tick);
+  if (!answered) later(tick, 200);
 }
 
 function bonusQuestionMarkup(title: string, status: string, disabled: boolean, className = 'overlay', statusBeforeChoices = false) {
@@ -932,7 +1019,7 @@ function tickTwinBonus() {
   }
   if (visual) drawCannonFrame(visual);
   refreshBonusScene();
-  setTimeout(tickTwinBonus, 250);
+  later(tickTwinBonus, 250);
 }
 
 function answerTwinQuestion(id: string) {
@@ -943,11 +1030,14 @@ function answerTwinQuestion(id: string) {
   study.add(current!,id);
   bonusTotal++;
   const right = id === current!.correctChoiceId;
+  lastBonusCorrect = right;
   if (right) {
+    playSe('correct');
     bonusCorrect++;
     engine!.boost(true);
     feedback = `${labels.correct()} · ${answerText()} · ${tr("Cannon launch!","大砲発射！","¡Disparo!","发射！","대포 발사!")}`;
   } else {
+    playSe('hit');
     engine!.misfire();
     feedback = `${id ? labels.wrong() : labels.timeUp()} · ${labels.correct()}: ${answerText()} · ${tr("Misfire","不発","Fallo","哑火","불발")}`;
   }
@@ -961,25 +1051,27 @@ async function playCannonResult(id: string) {
   cannonTeacher = null;
   cannonVisual = { clip, frameIndex: 0, compositeTeacher: true, worldX: null };
   phase = 'CANNON_RESULT';
+  if (lastBonusCorrect) playSe('jump');
   renderWorld();
   const frameMs = 100;
   const animate = (frameIndex: number) => {
     if (phase !== 'CANNON_RESULT') return;
     if (frameIndex >= clip.frames.length) {
       renderWorld(bonusQuestionMarkup(tr("Yuri & Momoka","優里と桃花","Yuri y Momoka","优里和桃花","유리와 모모카"), feedback, true, 'pair-question', true));
-      setTimeout(resumeFlight, feedbackReadDurationMs());
+      later(resumeFlight, bonusResumeDelayMs(lastBonusCorrect));
       return;
     }
     cannonVisual = { clip, frameIndex, compositeTeacher: frameIndex < 3, worldX: null };
     renderWorld();
-    setTimeout(() => animate(frameIndex + 1), frameMs);
+    later(() => animate(frameIndex + 1), frameMs);
   };
   animate(0);
 }
 
 function refreshBonusScene() {
   const clock = root.querySelector<HTMLElement>('.feedback');
-  if (clock) clock.textContent = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
+  const nextText = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
+  if (clock && clock.textContent !== nextText) clock.textContent = nextText;
   if (engine) drawWorldSprites(cameraForFlight(engine.state.x));
 }
 
@@ -987,16 +1079,18 @@ function tickZoraBonus() {
   if (phase !== 'ZORA_BONUS' || answered) return;
   const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
   if (performance.now() >= bonusEnd) {
+    playSe('hit');
     study.add(current!);
     bonusTotal++;
+    lastBonusCorrect = false;
     answered = true;
     selectedChoiceId = null;
     feedback = `${labels.timeUp()} · ${labels.correct()}: ${answerText()}`;
     renderQuestionOverlay(title, bonusAnswer, tickZoraBonus);
-    setTimeout(resumeFlight, feedbackReadDurationMs());
+    later(resumeFlight, feedbackReadDurationMs());
   } else {
     refreshBonusScene();
-    requestAnimationFrame(tickZoraBonus);
+    later(tickZoraBonus, 200);
   }
 }
 
@@ -1006,15 +1100,21 @@ function bonusAnswer(id: string) {
   selectedChoiceId = id;
   study.add(current!,id);
   bonusTotal++;
-  if (id === current!.correctChoiceId) {
+  const right = id === current!.correctChoiceId;
+  lastBonusCorrect = right;
+  if (right) {
+    playSe('correct');
     bonusCorrect++;
     engine!.boost();
     feedback = `${labels.correct()} · ${answerText()} · ${tr("Bonus boost!","追加ブースト！","¡Impulso extra!","额外加速！","추가 가속!")}`;
-  } else feedback = `${labels.wrong()} · ${labels.correct()}: ${answerText()} · ${tr("Boost failed","加速失敗","Sin impulso","加速失败","가속 실패")}`;
+  } else {
+    playSe('hit');
+    feedback = `${labels.wrong()} · ${labels.correct()}: ${answerText()} · ${tr("Boost failed","加速失敗","Sin impulso","加速失败","가속 실패")}`;
+  }
   const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
   renderQuestionOverlay(title, bonusAnswer, tickZoraBonus);
-  if (id === current!.correctChoiceId) void playGroundAttack();
-  else setTimeout(resumeFlight, feedbackReadDurationMs());
+  if (right) void playGroundAttack();
+  else later(resumeFlight, feedbackReadDurationMs());
 }
 
 async function playGroundAttack() {
@@ -1023,26 +1123,27 @@ async function playGroundAttack() {
   try {
     const asset = await loadWorldMotion(character, motion);
     if (phase !== 'ZORA_BONUS') return;
+    playSe('jump');
     const attackX = engine!.state.x + 1.2;
     const frameMs = 90;
     groundCharacter = makeWorldCharacter(character, motion, asset, attackX, 0, frameMs, false);
-  const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
-  const status = `${bonusQuestionMarkup(title, feedback, true)}<p class="attack-feedback">${groundEncounterType === 'zora' ? 'Zora' : 'Jelrinne'} · ${tr('Bonus boost!','追加加速！','¡Impulso extra!','额外加速！','추가 가속!')}</p>`;
+    const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
+    const status = `${bonusQuestionMarkup(title, feedback, true)}<p class="attack-feedback">${groundEncounterType === 'zora' ? 'Zora' : 'Jelrinne'} · ${tr('Bonus boost!','追加加速！','¡Impulso extra!','额外加速！','추가 가속!')}</p>`;
     const animate = () => {
       if (phase !== 'ZORA_BONUS' || !groundCharacter) return;
       const frame = Math.floor((performance.now() - groundCharacter.startedAt) / frameMs);
       renderWorld(status);
-      if (frame < asset.clip.frames.length - 1) setTimeout(animate, Math.min(50, frameMs));
-      else setTimeout(resumeFlight, feedbackReadDurationMs());
+      if (frame < asset.clip.frames.length - 1) later(animate, Math.min(50, frameMs));
+      else later(resumeFlight, bonusResumeDelayMs(true));
     };
     animate();
   } catch {
-    setTimeout(resumeFlight, C.bonusResultMs);
+    later(resumeFlight, C.bonusResultMs);
   }
 }
 
 function resumeFlight() {
-  if (!engine) return;
+  if (!engine || phase === 'MENU' || phase === 'RESULT') return;
   cannonVisual = null;
   cannonTeacher = null;
   groundCharacter = null;
@@ -1053,14 +1154,17 @@ function resumeFlight() {
 }
 
 function result() {
-  cancelAnimationFrame(raf);
+  clearTimers();
+  playSe('land');
   phase = 'RESULT';
   const state = engine!.state;
-  const best = Math.max(Number(storage.get('kami.cursed-home-run.v1.best') || 0), state.distance);
-  storage.set('kami.cursed-home-run.v1.best', String(best));
-  root.innerHTML = `<main class="result-screen"><section class="result-card">${languagePicker()}<canvas id="result-character" class="result-character" aria-label="${homeName()}"></canvas><p class="result-kicker">${state.fullyPurified ? tr("Curse lifted!","浄化成功！","¡Maldición rota!","净化成功！","정화 성공!") : tr("Flight complete!","飛行終了！","¡Vuelo terminado!","飞行结束！","비행 종료!")}</p><div class="distance-result"><span>${selectedLevel} · ${tr("Distance","飛距離","Distancia","距离","비거리")}</span><strong>${state.distance.toFixed(1)}<small>m</small></strong></div><div class="result-stats"><b>${tr("Best","自己ベスト","Récord","最佳","최고")} ${best.toFixed(1)}m</b><b>${tr("Purified","浄化率","Purificado","净化率","정화율")} ${100 - state.curse}%</b><b>${tr("Angle","角度","Ángulo","角度","각도")} ${launchAngle}°</b></div><p class="result-detail">${tr("Charge","チャージ","Carga","蓄力","충전")} ${correct}/${total} · ${tr("Bonus","ボーナス","Extra","奖励","보너스")} ${bonusCorrect}/${bonusTotal} · ${tr("Max combo","最大コンボ","Combo máximo","最高连击","최대 콤보")} ${maxCombo}</p>${study.resultTools()}<div class="study-actions"><button id="again">${labels.again()}</button><button id="back">${labels.menu()}</button></div></section></main>`;
-  document.querySelector<HTMLButtonElement>('#again')!.onclick = countdown;
-  document.querySelector<HTMLButtonElement>('#back')!.onclick = menu;
+  const bestKey = 'kami.cursed-home-run.v1.best.' + selectedLevel;
+  const stored = storage.get(bestKey) ?? (selectedLevel === 'N5' ? storage.get('kami.cursed-home-run.v1.best') : null);
+  const best = Math.max(Number(stored || 0), state.distance);
+  storage.set(bestKey, String(best));
+  root.innerHTML = `<main class="result-screen"><section class="result-card">${languagePicker()}<canvas id="result-character" class="result-character" aria-label="${homeName()}"></canvas><p class="result-kicker">${state.fullyPurified ? tr("Curse lifted!","浄化成功！","¡Maldición rota!","净化成功！","정화 성공!") : tr("Flight complete!","飛行終了！","¡Vuelo terminado!","飞行结束！","비행 종료!")}</p><div class="distance-result"><span>${selectedLevel} · ${tr("Distance","飛距離","Distancia","距离","비거리")}</span><strong>${state.distance.toFixed(1)}<small>m</small></strong></div><div class="result-stats"><b>${tr("Best","自己ベスト","Récord","最佳","최고")} (${selectedLevel}) ${best.toFixed(1)}m</b><b>${tr("Purified","浄化率","Purificado","净化率","정화율")} ${100 - state.curse}%</b><b>${tr("Angle","角度","Ángulo","角度","각도")} ${launchAngle}°</b></div><p class="result-detail">${tr("Charge","チャージ","Carga","蓄力","충전")} ${correct}/${total} · ${tr("Bonus","ボーナス","Extra","奖励","보너스")} ${bonusCorrect}/${bonusTotal} · ${tr("Max combo","最大コンボ","Combo máximo","最高连击","최대 콤보")} ${maxCombo}</p>${study.resultTools()}<div class="study-actions"><button id="again">${labels.again()}</button><button id="back">${labels.menu()}</button></div></section></main>`;
+  document.querySelector<HTMLButtonElement>('#again')!.onclick = () => { playSe('click'); countdown(); };
+  document.querySelector<HTMLButtonElement>('#back')!.onclick = () => { playSe('click'); menu(); };
   bindLanguage(result);
   study.bindResult(`${homeName()} · ${selectedLevel}\n${state.distance.toFixed(1)}m · ${labels.accuracy()} ${Math.round((correct+bonusCorrect)*100/Math.max(1,total+bonusTotal))}%`);
   void drawResultCharacter();
@@ -1087,6 +1191,44 @@ document.addEventListener('visibilitychange', () => {
   else if (!document.hidden && phase === 'FLYING') {
     last = performance.now();
     raf = requestAnimationFrame(flightLoop);
+  }
+});
+
+window.addEventListener('keydown', event => {
+  if (event.repeat) return;
+  if (!answered && current && (phase === 'CHARGING' || phase === 'BONUS' || phase === 'ZORA_BONUS')) {
+    const index = ['1', '2', '3', '4'].indexOf(event.key);
+    const choice = index >= 0 ? current.choices[index] : null;
+    if (choice) {
+      if (phase === 'CHARGING') chargeAnswer(choice.id);
+      else if (phase === 'BONUS') answerTwinQuestion(choice.id);
+      else bonusAnswer(choice.id);
+      return;
+    }
+  }
+  if (phase === 'AIMING') {
+    const slider = document.querySelector<HTMLInputElement>('#launch-angle');
+    if (slider && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      const step = event.shiftKey ? 5 : 1;
+      const next = Math.max(C.minAngleDeg, Math.min(C.maxAngleDeg, launchAngle + (event.key === 'ArrowRight' ? step : -step)));
+      slider.value = String(next);
+      slider.dispatchEvent(new Event('input'));
+      return;
+    }
+    if ((event.key === 'Enter' || event.key === ' ') && document.activeElement !== document.querySelector('#hud-exit')) {
+      event.preventDefault();
+      playSe('click');
+      void launch(launchAngle);
+      return;
+    }
+  }
+  if ((event.key === 'Enter' || event.key === ' ') && document.activeElement === document.body) {
+    if (phase === 'MENU' || phase === 'RESULT') {
+      event.preventDefault();
+      playSe('click');
+      countdown();
+    }
   }
 });
 

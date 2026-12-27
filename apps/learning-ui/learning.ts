@@ -33,7 +33,7 @@ export function bindLanguage(render:()=>void) {
 }
 
 export const labels = {
-  correct:()=>tr('Correct','正解','Aciertos','正确','정답'),
+  correct:()=>tr('Correct','正解','Correcto','正确','정답'),
   accuracy:()=>tr('Accuracy','正答率','Precisión','正确率','정답률'),
   picked:()=>tr('Your answer','あなたの回答','Tu respuesta','你的答案','내 답'),
   skipped:()=>tr('No answer','未回答','Sin respuesta','未作答','미응답'),
@@ -46,7 +46,48 @@ export const labels = {
   copy:()=>tr('Copy','コピー','Copiar','复制','복사'),
   wrong:()=>tr('Incorrect','不正解','Incorrecto','错误','오답'),
   timeUp:()=>tr('Time up','時間切れ','Se acabó el tiempo','时间到','시간 종료'),
+  confirmExit:()=>tr('Exit?','終了？','¿Salir?','退出？','종료?'),
 };
+
+export function runnerHref():string {
+  if (typeof location !== 'undefined' && location.pathname.includes('/dist/')) {
+    return '../../../index.html';
+  }
+  return '../../index.html';
+}
+
+export type SeKind = 'click' | 'correct' | 'hit' | 'jump' | 'land';
+const seUrls: Record<SeKind, string> = {
+  click: new URL('../../asset/audio/SE/click.mp3', import.meta.url).href,
+  correct: new URL('../../asset/audio/SE/correct_answer.mp3', import.meta.url).href,
+  hit: new URL('../../asset/audio/SE/kurai.mp3', import.meta.url).href,
+  jump: new URL('../../asset/audio/SE/jump.mp3', import.meta.url).href,
+  land: new URL('../../asset/audio/SE/landing.mp3', import.meta.url).href,
+};
+const seVolumes: Record<SeKind, number> = {
+  click: 0.45,
+  correct: 0.55,
+  hit: 0.55,
+  jump: 0.45,
+  land: 0.5,
+};
+const seCache = new Map<SeKind, HTMLAudioElement>();
+
+export function playSe(kind: SeKind): void {
+  if (typeof Audio === 'undefined') return;
+  try {
+    let audio = seCache.get(kind);
+    if (!audio) {
+      audio = new Audio(seUrls[kind]);
+      audio.preload = 'none';
+      audio.volume = seVolumes[kind];
+      seCache.set(kind, audio);
+    }
+    audio.currentTime = 0;
+    const promise = audio.play();
+    if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+  } catch { /* Ignore audio playback failures in restricted environments. */ }
+}
 
 type Attempt = {question:Question; choiceId:string|null};
 export class StudyLog {

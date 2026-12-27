@@ -37,8 +37,8 @@ export class HomeRunEngine{
    return Number.isFinite(this.nextTarget()) ? targetOrder[this.targetIndex % targetOrder.length]! : null;
  }
 
- static previewFirstTarget(correct: number, angleDeg: number) {
-   const preview = new HomeRunEngine();
+ static previewFirstTarget(correct: number, angleDeg: number, seed = 1) {
+   const preview = new HomeRunEngine(seed);
    preview.launch(correct, angleDeg);
    while (!preview.state.finished && preview.targetIndex === 0) {
      if (preview.step()) return 'hit';

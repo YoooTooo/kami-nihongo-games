@@ -28,14 +28,26 @@ const words = {
 
 export function readingQuestions(level: Question['level']): Question[] {
   const list = words[level];
-  return list.map((entry,index) => {
-    const [word,reading] = entry.split(' ') as [string,string];
+  const entries = list.map(entry => entry.split(' ') as [string,string]);
+  return entries.map(([word,reading],index) => {
     const id = 'home-' + level + '-' + index;
-    const offsets = level === 'N3' ? [0,1,2,3] : [0,3,8,13];
-    const choices = offsets.map((offset,i) => ({
-      id: id+'-'+i,
-      text: list[(index+offset)%list.length]!.split(' ')[1]!,
-    }));
+    let choiceReadings: string[];
+    if (level === 'N3') {
+      choiceReadings = [0,1,2,3].map(offset => entries[(index+offset)%entries.length]![1]);
+    } else {
+      // Pick distractors with similar kana length so learners cannot solve by string length alone.
+      const candidates = entries
+        .map(([,r],j) => ({reading:r, dist:Math.abs(r.length - reading.length), step:(j - index + entries.length) % entries.length}))
+        .filter(item => item.step !== 0 && item.reading !== reading)
+        .sort((a,b) => a.dist - b.dist || ((a.step * 7) % entries.length) - ((b.step * 7) % entries.length));
+      const picked: string[] = [reading];
+      for (const item of candidates) {
+        if (picked.length >= 4) break;
+        if (!picked.includes(item.reading)) picked.push(item.reading);
+      }
+      choiceReadings = picked;
+    }
+    const choices = choiceReadings.map((text,i) => ({ id: id+'-'+i, text }));
     return {
       id, level, category:'kanji', prompt:word, choices,
       correctChoiceId:id+'-0', explanation:word+' → '+reading,

@@ -208,6 +208,18 @@ body{background:#171526}
 #app .game-shell .play-controls .question-card .choices{min-height:0}
 #app .game-shell .play-controls .question-card .feedback{line-height:1.25}
 #app .study-tools #share-status:empty{display:none}
+#app .sound.armed,#app .hud-exit.armed{width:auto;padding:0 10px;border-radius:9px;background:#c33542;color:#fff8e3;border-color:#ffc94a;font-size:12px}
+#app .shields.full .on{color:#ffdf63;text-shadow:0 0 10px #ffae2b}
+#app .shields .shield-ready{margin-left:5px;font-style:normal;font-size:10px;padding:1px 4px;background:#ffce55;color:#171526;border-radius:3px;vertical-align:middle}
+#app .fighter.ko .sprite{filter:grayscale(.85) brightness(.65);transform:rotate(-16deg) translateY(14px);opacity:.8}
+#app .fighter.cpu.ko .sprite{transform:rotate(16deg) translateY(14px)}
+#app .review-next{margin-top:6px;width:100%;min-height:36px;padding:4px 10px;border:2px solid #271f37;background:#ffce55;color:#171526;font:900 13px/1.2 system-ui;box-shadow:0 2px #171526}
+#app .runner-hud-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+#app .hud-exit{flex:0 0 auto;min-width:34px;height:34px;padding:0 6px;border:2px solid #291d31;border-radius:50%;background:#27203a;color:#fff4cd;font-size:18px;line-height:1}
+#app .game-shell .title-controls details{margin:8px 0 2px;padding:7px 9px;border:2px solid #77648e;background:#281f3b;color:#fff4cd;text-align:left;font-size:12px}
+#app .game-shell .title-controls summary{text-align:center;cursor:pointer;font-weight:900}
+#app .game-shell .title-controls details p{margin:6px 0 0;font-size:12px;line-height:1.5;color:#fff4cd}
+#app .game-shell .world.high-altitude{background-repeat:repeat-x;background-size:auto 105%}
 @media(max-height:690px){
  #app .battle-screen .question-card.review-mode .answer-review{font-size:13px;line-height:1.28}
  #app .battle-screen .question-card.review-mode .answer-review .explanation{font-size:13px}

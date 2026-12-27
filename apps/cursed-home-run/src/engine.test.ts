@@ -26,6 +26,24 @@ describe('ground encounters and launch preview', () => {
     expect(HomeRunEngine.previewFirstTarget(0, 35)).toBe('short');
   });
 
+  it('matches actual flight outcome for the same seed across all starting sky layouts', () => {
+    for (const seed of [3, 4, 5, 12, 13, 14]) {
+      for (const correct of [2, 5, 8]) {
+        for (const angle of [15, 25, 35, 50]) {
+          const preview = HomeRunEngine.previewFirstTarget(correct, angle, seed);
+          const actual = new HomeRunEngine(seed);
+          actual.launch(correct, angle);
+          let hit = false;
+          while (!actual.state.finished && actual.state.encounters === 0 && actual.nextTarget() === 60) {
+            if (actual.step()) { hit = true; break; }
+          }
+          const outcome = hit ? 'hit' : actual.nextTarget() === 60 ? 'short' : 'over';
+          expect(outcome).toBe(preview);
+        }
+      }
+    }
+  });
+
   it('advances past a missed cannon without consuming a quiz or a boost', () => {
     const engine = new HomeRunEngine(1);
     engine.launch(7, 35);
