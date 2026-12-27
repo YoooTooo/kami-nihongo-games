@@ -447,7 +447,6 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   if (!engine) return;
   const state = engine.state;
   const camera = teacherFlight && phase !== 'LAUNCH_ANIMATION' ? cameraForFlight(state.x) : 0;
-  worldPixelsPerMeter = Math.max(1, (root.clientWidth - 36) / 24);
   if (teacherFlight && phase !== 'LAUNCH_ANIMATION') {
     teacherFlight.worldX = state.x;
     teacherFlight.worldY = state.y;
@@ -598,6 +597,9 @@ function drawWorldSprites(camera: number) {
   if (!canvas || !world) return;
   const width = world.clientWidth;
   const height = world.clientHeight;
+  // The game column is capped at 520px even on wide phones and tablets.
+  // Project the camera, fighters, aim line and encounters in canvas pixels.
+  worldPixelsPerMeter = width / (2 * launchPosition);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const highAltitude = phase === 'FLYING' && (engine?.state.y ?? 0) >= skyHeight;
