@@ -132,3 +132,23 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 #app .game-shell .play-controls .question-card .choices button.choice{font-size:clamp(17px,4.6vw,21px)}
 #app .game-shell .play-controls .question-card .answer-explanation{font-size:17px}
 .world .stage-loading{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;padding:8px 12px;background:#171526e8;color:#fff4cd;border:2px solid #fff4cd;font-weight:800}
+
+
+/* BR Wakaisho Medium: subset of the prompts and readings in readings.ts. */
+@font-face{
+  font-family:"Home Wakaisho";
+  src:url("../../../asset/fonts/BRWakaisho-Medium-homerun.woff") format("woff");
+  font-display:swap;
+  font-weight:500;
+}
+#app .game-shell .question-card h2[lang=ja],
+#app .game-shell .question-prompt[lang=ja],
+#app .game-shell .choices button[lang=ja],
+#app .game-shell .answer-explanation[lang=ja],
+#app .result-card .study-tools [lang=ja]:not([data-locale]),
+#app .result-card .study-tools .study-options button[lang=ja],
+#app .result-card .study-tools .miss-text{
+  font-family:"Home Wakaisho","Hiragino Mincho ProN",serif;
+  font-weight:500;
+  font-synthesis:none;
+}

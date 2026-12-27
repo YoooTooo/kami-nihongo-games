@@ -1,5 +1,5 @@
 import motionData from '../../../asset/charactor/motions.json';
-import { skyEffects, skyHeight, stageAt, stages, type SkyKind } from './sky.js';
+import { airPose, skyEffects, skyHeight, stageAt, stages, type SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
 import { StudyLog, bindLanguage, labels, languagePicker, tr } from '../../learning-ui/learning.js';
 const study = new StudyLog();
@@ -480,6 +480,12 @@ function renderWorld(bottomContent = '', showAimLine = false) {
 
 // Runner aerial strips use square cels. Keep these out of the title load.
 const airArt = {
+  plane: {url:new URL('../../../asset/object/optimized/animate/paper-plane.webp',import.meta.url).href, fps:0},
+  cloud: {url:new URL('../../../asset/object/optimized/animate/kasa-cloud.webp',import.meta.url).href, fps:0},
+  balloon: {url:new URL('../../../asset/object/optimized/animate/balloon.webp',import.meta.url).href, fps:0},
+  ufo: {url:new URL('../../../asset/object/optimized/animate/ufo.webp',import.meta.url).href, fps:0},
+  drone: {url:new URL('../../../asset/object/optimized/animate/drone.webp',import.meta.url).href, fps:0},
+
   lantern: {url:new URL('../../../asset/object/optimized/animate/choochin.webp',import.meta.url).href, fps:5},
   blossom: {url:new URL('../../../asset/object/optimized/depth/sakura.webp',import.meta.url).href, fps:0},
   bird: {url:new URL('../../../asset/object/optimized/animate/tori.webp',import.meta.url).href, fps:7},
@@ -519,6 +525,11 @@ const stageBackdrops = [
   new URL('../../../asset/background/8.webp',import.meta.url).href,
 ];
 const airNames = {
+  plane:()=>tr('Paper plane','紙飛行機','Avión de papel','纸飞机','종이비행기'),
+  cloud:()=>tr('Cap cloud','笠雲','Nube lenticular','笠云','삿갓구름'),
+  balloon:()=>tr('Balloon','気球','Globo','热气球','열기구'),
+  ufo:()=>tr('UFO','UFO','OVNI','飞碟','UFO'),
+  drone:()=>tr('Drone','ドローン','Dron','无人机','드론'),
   lantern:()=>tr('Lantern','提灯','Farol','灯笼','등불'),
   blossom:()=>tr('Cherry blossom','桜','Cerezo','樱花','벚꽃'),
   bird:()=>tr('Bird','小鳥','Pájaro','小鸟','새'),
@@ -545,18 +556,18 @@ function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,
   if(!engine)return;
   const target=engine.nextAirTarget();
   const image=airImages.get(target.kind);
-  const size=unit*142;
+  const size=unit*(target.kind==='cloud'?212:target.kind==='plane'?176:142);
   const x=(target.x-camera)*worldPixelsPerMeter;
   const y=baseline-128*unit-target.y*Math.min(10,context.canvas.height/70);
   const {flightTime}=engine.state;
   if(stageAt(target.x)===stageAt(engine.state.distance) && image?.naturalHeight && x-size/2<context.canvas.width && y+size/2>0) {
     const cell=image.naturalHeight;
     const count=Math.round(image.naturalWidth/cell);
-    const index=reduceMovement.matches ? 0 : Math.floor(flightTime*airArt[target.kind].fps)%count;
+    const {index,dy} = airPose(target.kind,flightTime,count,airArt[target.kind].fps,reduceMovement.matches);
     context.save();
     context.shadowColor='#fff6cb';
     context.shadowBlur=5;
-    context.drawImage(image,index*cell,0,cell,cell,x-size/2,y-size/2,size,size);
+    context.drawImage(image,index*cell,0,cell,cell,x-size/2,y-size/2+dy,size,size);
     context.restore();
   }
   const hit=engine.lastAirHit;

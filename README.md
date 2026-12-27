@@ -11,6 +11,7 @@
 | Grammar Battle | `apps/grammar-battle/` | `npm run dev:battle` | `npm run build:battle` |
 | One Question, One Kill | `apps/one-question-one-kill/` | `npm run dev:one-kill` | `npm run build:one-kill` |
 | Cursed Home Run | `apps/cursed-home-run/` | `npm run dev:homerun` | `npm run build:homerun` |
+| Kana Drop | `apps/kana-drop/` | `npm run dev:kana-drop` | `npm run build:kana-drop` |
 
 Install once with `npm install`. Run all automated checks with:
 
@@ -21,6 +22,7 @@ npm run build:runner
 npm run build:battle
 npm run build:one-kill
 npm run build:homerun
+npm run build:kana-drop
 ```
 
 The new prototypes use `packages/game-core` for deterministic random numbers and

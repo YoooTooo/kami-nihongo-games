@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Amaterasu Learning Runner - Core v0.1</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Noto+Serif+JP:wght@400;700&display=swap');
+    :root { --ink:#2f2a25; --good:#2e8b57; --bad:#d35a5a; --shadow:0 10px 24px rgba(0,0,0,.18); }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#111; font-family:'Press Start 2P', monospace; }
+    button { font-family:'Press Start 2P', monospace; }
+    #app { width:100%; height:100%; display:flex; justify-content:center; background:#111; }
+    .phone { position:relative; width:min(100vw,430px); height:100%; overflow:hidden; background:#bfe7ff; }
+    .screen { position:absolute; inset:0; display:none; }
+    .screen.active { display:flex; }
+
+    #titleScreen, #resultScreen { align-items:center; justify-content:center; padding:20px; background:linear-gradient(#8fd3ff,#eaf8ff); }
+    .panel { width:100%; background:rgba(255,255,255,.94); border-radius:22px; padding:20px; box-shadow:var(--shadow); text-align:center; }
+    h1 { font-size:clamp(22px,7vw,34px); line-height:1.5; margin:0 0 14px; }
+    .sub { font-size:10px; line-height:1.8; opacity:.7; margin-bottom:20px; }
+    .btn { width:100%; min-height:58px; border:0; border-radius:16px; padding:12px; font-size:15px; font-weight:900; box-shadow:var(--shadow); cursor:pointer; background:linear-gradient(#ffe09e,#ffca63); }
+    .btn.secondary { margin-top:10px; background:linear-gradient(#fff,#eee8df); }
+
+    #gameScreen { flex-direction:column; background:#000; }
+    #gameWrap { position:relative; flex:1 1 auto; min-height:0; overflow:hidden; background:#bfe7ff; }
+    #game-root { position:absolute; inset:0; }
+    #game-root canvas { width:100%!important; height:100%!important; display:block; image-rendering:pixelated; }
+
+    .hud { position:absolute; inset:0; pointer-events:none; padding:10px; }
+    .hud-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:7px; }
+    .pill { min-height:38px; display:flex; align-items:center; justify-content:center; border-radius:999px; background:rgba(255,255,255,.9); box-shadow:var(--shadow); font-size:11px; }
+    #phaseText { position:absolute; top:92px; left:50%; transform:translateX(-50%); min-width:250px; text-align:center; padding:10px 14px; border-radius:16px; background:rgba(255,255,255,.9); box-shadow:var(--shadow); font-size:11px; line-height:1.5; }
+    #countdown { position:absolute; left:50%; top:39%; transform:translate(-50%,-50%); font-size:clamp(62px,20vw,96px); color:#fff; text-shadow:0 5px 0 rgba(0,0,0,.35), 0 0 18px rgba(0,0,0,.3); }
+
+    .question-area { flex:0 0 auto; padding:10px; background:linear-gradient(#f7efe4,#eadfce); box-shadow:0 -8px 24px rgba(0,0,0,.18); }
+    .question-card { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px; background:#fff; border-radius:18px; padding:12px 14px; box-shadow:var(--shadow); }
+    .label { font-size:9px; opacity:.6; margin-bottom:6px; }
+    #kana { font-family:'Noto Serif JP',serif; font-size:54px; font-weight:900; line-height:1; }
+    #matchHint { font-size:9px; line-height:1.6; text-align:right; opacity:.7; }
+    #jumpBtn { margin-top:10px; min-height:68px; font-size:18px; transition:transform .08s ease, filter .12s ease; }
+    #jumpBtn.ready { background:linear-gradient(#bff0d2,#79d89b); transform:translateY(-2px); filter:brightness(1.03); }
+    #jumpBtn:disabled { opacity:.55; cursor:not-allowed; }
+
+    .result-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:18px 0; }
+    .result-item { background:#fff9ef; border-radius:14px; padding:14px 8px; }
+    .result-label { font-size:8px; opacity:.62; margin-bottom:8px; }
+    .result-value { font-size:18px; line-height:1.4; }
+    .good { color:var(--good); }
+    .bad { color:var(--bad); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="phone">
+    <section id="titleScreen" class="screen active">
+      <div class="panel">
+        <h1>Amaterasu<br>Learning Runner</h1>
+        <div class="sub">CORE PROTOTYPE v0.1<br><br>Listen → Decide → Jump</div>
+        <button id="startBtn" class="btn">START RUN</button>
+      </div>
+    </section>
+
+    <section id="gameScreen" class="screen">
+      <div id="gameWrap">
+        <div id="game-root"></div>
+        <div class="hud">
+          <div class="hud-grid">
+            <div id="hudHeart" class="pill">❤️❤️❤️</div>
+            <div id="hudCombo" class="pill">COMBO 0</div>
+            <div id="hudScore" class="pill">SCORE 0</div>
+            <div id="hudDistance" class="pill">DIST 0</div>
+          </div>
+          <div id="phaseText">GET READY</div>
+          <div id="countdown">—</div>
+        </div>
+      </div>
+
+      <div class="question-area">
+        <div class="question-card">
+          <div>
+            <div class="label">KANA</div>
+            <div id="kana">—</div>
+          </div>
+          <div id="matchHint">Audio placeholder<br>for core test</div>
+        </div>
+        <button id="jumpBtn" class="btn" disabled>JUMP</button>
+      </div>
+    </section>
+
+    <section id="resultScreen" class="screen">
+      <div class="panel">
+        <h1>RUN OVER</h1>
+        <div class="result-grid">
+          <div class="result-item"><div class="result-label">SCORE</div><div id="resultScore" class="result-value">0</div></div>
+          <div class="result-item"><div class="result-label">MAX COMBO</div><div id="resultCombo" class="result-value">0</div></div>
+          <div class="result-item"><div class="result-label">ANSWERED</div><div id="resultAnswered" class="result-value">0</div></div>
+          <div class="result-item"><div class="result-label">ACCURACY</div><div id="resultAccuracy" class="result-value">0%</div></div>
+        </div>
+        <button id="retryBtn" class="btn">RUN AGAIN</button>
+        <button id="titleBtn" class="btn secondary">TITLE</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+<script>
+  const GAME_WIDTH = 390;
+  const GAME_HEIGHT = 700;
+  const GROUND_Y = 535;
+  const WORLD_WIDTH = 10000000;
+  const BASE_SPEED = 140;
+
+  // MVP: 10 characters only. Actual audio is intentionally deferred to the next step.
+  const KANA_SET = ["あ","い","う","え","お","か","き","く","け","こ"];
+
+  // Config-driven from the start so thresholds can be changed without rewriting game logic.
+  const COMBO_CONFIG = [
+    { combo: 3,  speed: 150, label: "AMATERASU" },
+    { combo: 10, speed: 160, label: "10 COMBO" },
+    { combo: 20, speed: 172, label: "SUPER AMATERASU" },
+    { combo: 30, speed: 184, label: "30 COMBO" },
+    { combo: 40, speed: 196, label: "40 COMBO" },
+    { combo: 50, speed: 208, label: "RADIANT AMATERASU" }
+  ];
+
+  const UI = {
+    titleScreen: document.getElementById('titleScreen'),
+    gameScreen: document.getElementById('gameScreen'),
+    resultScreen: document.getElementById('resultScreen'),
+    startBtn: document.getElementById('startBtn'),
+    retryBtn: document.getElementById('retryBtn'),
+    titleBtn: document.getElementById('titleBtn'),
+    jumpBtn: document.getElementById('jumpBtn'),
+    kana: document.getElementById('kana'),
+    countdown: document.getElementById('countdown'),
+    phaseText: document.getElementById('phaseText'),
+    hudHeart: document.getElementById('hudHeart'),
+    hudCombo: document.getElementById('hudCombo'),
+    hudScore: document.getElementById('hudScore'),
+    hudDistance: document.getElementById('hudDistance'),
+    resultScore: document.getElementById('resultScore'),
+    resultCombo: document.getElementById('resultCombo'),
+    resultAnswered: document.getElementById('resultAnswered'),
+    resultAccuracy: document.getElementById('resultAccuracy')
+  };
+
+  const Store = {
+    scene: null,
+    running: false,
+    hearts: 3,
+    combo: 0,
+    maxCombo: 0,
+    score: 0,
+    answered: 0,
+    correct: 0,
+    distance: 0,
+    currentSpeed: BASE_SPEED,
+    jumpReady: false,
+    acceptingInput: false,
+    currentQuestion: null,
+    questionToken: 0
+  };
+
+  function showScreen(name) {
+    [UI.titleScreen, UI.gameScreen, UI.resultScreen].forEach(el => el.classList.remove('active'));
+    UI[name + 'Screen'].classList.add('active');
+  }
+
+  function resetRunState() {
+    Store.running = true;
+    Store.hearts = 3;
+    Store.combo = 0;
+    Store.maxCombo = 0;
+    Store.score = 0;
+    Store.answered = 0;
+    Store.correct = 0;
+    Store.distance = 0;
+    Store.currentSpeed = BASE_SPEED;
+    Store.jumpReady = false;
+    Store.acceptingInput = false;
+    Store.currentQuestion = null;
+    Store.questionToken += 1;
+    updateHUD();
+    setJumpReady(false);
+  }
+
+  function updateHUD() {
+    UI.hudHeart.textContent = '❤️'.repeat(Math.max(0, Store.hearts));
+    UI.hudCombo.textContent = `COMBO ${Store.combo}`;
+    UI.hudScore.textContent = `SCORE ${Store.score}`;
+    UI.hudDistance.textContent = `DIST ${Math.floor(Store.distance)}`;
+  }
+
+  function setJumpReady(ready) {
+    Store.jumpReady = ready;
+    UI.jumpBtn.textContent = ready ? 'JUMP READY' : 'JUMP';
+    UI.jumpBtn.classList.toggle('ready', ready);
+  }
+
+  function getComboState(combo) {
+    let state = { combo: 0, speed: BASE_SPEED, label: 'LUX' };
+    for (const item of COMBO_CONFIG) {
+      if (combo >= item.combo) state = item;
+      else break;
+    }
+    return state;
+  }
+
+  function randomQuestion() {
+    const audioKana = Phaser.Utils.Array.GetRandom(KANA_SET);
+    const isMatch = Math.random() < 0.5;
+    let displayKana = audioKana;
+    if (!isMatch) {
+      const others = KANA_SET.filter(k => k !== audioKana);
+      displayKana = Phaser.Utils.Array.GetRandom(others);
+    }
+    return { audioKana, displayKana, isMatch };
+  }
+
+  function startRun() {
+    resetRunState();
+    showScreen('game');
+    UI.phaseText.textContent = 'GET READY';
+    UI.countdown.textContent = '—';
+    UI.kana.textContent = '—';
+    UI.jumpBtn.disabled = true;
+
+    if (Store.scene) {
+      Store.scene.scene.restart();
+    } else {
+      phaserGame.scene.start('GameScene');
+    }
+  }
+
+  function endRun() {
+    if (!Store.running) return;
+    Store.running = false;
+    Store.acceptingInput = false;
+    UI.jumpBtn.disabled = true;
+
+    UI.resultScore.textContent = Store.score.toLocaleString();
+    UI.resultCombo.textContent = Store.maxCombo;
+    UI.resultAnswered.textContent = Store.answered;
+    const accuracy = Store.answered ? (Store.correct / Store.answered) * 100 : 0;
+    UI.resultAccuracy.textContent = `${accuracy.toFixed(1)}%`;
+
+    if (Store.scene) Store.scene.scene.pause();
+    showScreen('result');
+  }
+
+  function registerCorrect() {
+    Store.answered += 1;
+    Store.correct += 1;
+    Store.combo += 1;
+    Store.maxCombo = Math.max(Store.maxCombo, Store.combo);
+    Store.score += 100 + Store.combo * 10;
+
+    const state = getComboState(Store.combo);
+    Store.currentSpeed = state.speed;
+    updateHUD();
+
+    UI.phaseText.textContent = Store.combo > 0 && COMBO_CONFIG.some(v => v.combo === Store.combo)
+      ? `${state.label}!`
+      : 'CORRECT!';
+  }
+
+  function registerWrong() {
+    Store.answered += 1;
+    Store.hearts -= 1;
+    Store.combo = 0;
+    Store.currentSpeed = BASE_SPEED;
+    updateHUD();
+    UI.phaseText.textContent = 'MISS!  POWER DOWN';
+    if (Store.scene) Store.scene.showDamage();
+
+    if (Store.hearts <= 0) {
+      setTimeout(endRun, 650);
+    }
+  }
+
+  class GameScene extends Phaser.Scene {
+    constructor() { super('GameScene'); }
+
+    preload() {
+      this.load.image('groundTile', 'assets/ground_01.png');
+      this.load.image('underGroundTile', 'assets/under_ground.png');
+      this.load.image('rockTile', 'assets/rock_01.png');
+      this.load.image('cloudSprite', 'assets/cloud.png');
+      this.load.image('mountainBg', 'assets/back_ground_mountain.png');
+      this.load.spritesheet('amaterasu', 'assets/amaterasu_behaviour.png', { frameWidth:64, frameHeight:64 });
+    }
+
+    create() {
+      Store.scene = this;
+      this.physics.world.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
+      this.createAnimations();
+      this.createBackground();
+      this.createPlayer();
+      this.createCamera();
+      this.activeObstacle = null;
+      this.questionTimer = null;
+
+      this.time.delayedCall(700, () => this.beginQuestion());
+    }
+
+    createAnimations() {
+      const defs = [
+        ['amaterasu-idle', [{ key:'amaterasu', frame:0 }], 1],
+        ['amaterasu-walk', this.anims.generateFrameNumbers('amaterasu',{start:1,end:4}), 10],
+        ['amaterasu-jump-up', [{ key:'amaterasu', frame:5 }], 1],
+        ['amaterasu-jump-down', [{ key:'amaterasu', frame:6 }], 1],
+        ['amaterasu-damage', [{ key:'amaterasu', frame:7 }], 1]
+      ];
+      defs.forEach(([key,frames,frameRate]) => {
+        if (!this.anims.exists(key)) this.anims.create({ key, frames, frameRate, repeat:-1 });
+      });
+    }
+
+    createBackground() {
+      this.add.rectangle(WORLD_WIDTH/2, GAME_HEIGHT/2, WORLD_WIDTH, GAME_HEIGHT, 0xbfe7ff).setDepth(-30);
+
+      // Fixed-camera parallax layers. No finite stage art dependency yet.
+      this.mountainLayer = this.add.tileSprite(GAME_WIDTH/2, GROUND_Y-80, GAME_WIDTH, 240, 'mountainBg')
+        .setScrollFactor(0).setDepth(-20).setAlpha(.95);
+      this.mountainLayer.setDisplaySize(GAME_WIDTH, 240);
+
+      this.clouds = [];
+      [[70,145,1.0],[245,205,1.25],[355,120,.9]].forEach(([x,y,s]) => {
+        const c = this.add.image(x,y,'cloudSprite').setScrollFactor(0).setScale(s).setDepth(-10);
+        this.clouds.push(c);
+      });
+
+      this.groundVisual = this.add.tileSprite(GAME_WIDTH/2, GROUND_Y+30, GAME_WIDTH, 64, 'groundTile')
+        .setScrollFactor(0).setDepth(4);
+      this.underGroundVisual = this.add.tileSprite(GAME_WIDTH/2, GROUND_Y+94, GAME_WIDTH, 128, 'underGroundTile')
+        .setScrollFactor(0).setDepth(3);
+
+      this.ground = this.add.zone(WORLD_WIDTH/2, GROUND_Y+24, WORLD_WIDTH, 48);
+      this.physics.add.existing(this.ground, true);
+    }
+
+    createPlayer() {
+      this.player = this.physics.add.sprite(96, GROUND_Y-44, 'amaterasu', 0);
+      this.player.setScale(1.15);
+      this.player.body.setSize(30,50);
+      this.player.body.setOffset(17,14);
+      this.player.body.setGravityY(1750);
+      this.physics.add.collider(this.player, this.ground);
+      this.player.play('amaterasu-walk');
+    }
+
+    createCamera() {
+      this.cameras.main.setBounds(0,0,WORLD_WIDTH,GAME_HEIGHT);
+      this.cameras.main.startFollow(this.player,false,.09,.09,-50,80);
+    }
+
+    beginQuestion() {
+      if (!Store.running || Store.hearts <= 0) return;
+      this.clearObstacle();
+      const token = ++Store.questionToken;
+      const q = randomQuestion();
+      Store.currentQuestion = q;
+      Store.acceptingInput = true;
+      setJumpReady(false);
+      UI.jumpBtn.disabled = false;
+      UI.kana.textContent = q.displayKana;
+
+      // For v0.1 we display the would-be audio kana so the timing loop can be tested without sound assets.
+      // This line will disappear in the audio implementation step.
+      UI.phaseText.textContent = `TEST AUDIO: 「${q.audioKana}」`;
+
+      this.runCountdown(token, 3);
+    }
+
+    runCountdown(token, value) {
+      if (!Store.running || token !== Store.questionToken) return;
+      UI.countdown.textContent = value;
+
+      if (value <= 0) {
+        Store.acceptingInput = false;
+        UI.jumpBtn.disabled = true;
+        this.revealAndResolve(token);
+        return;
+      }
+
+      this.time.delayedCall(650, () => this.runCountdown(token, value-1));
+    }
+
+    revealAndResolve(token) {
+      if (!Store.running || token !== Store.questionToken) return;
+      const q = Store.currentQuestion;
+      const shouldJump = q.isMatch;
+      const choseJump = Store.jumpReady;
+
+      this.spawnObstacle(shouldJump ? 'JUMP_REQUIRED' : 'NO_JUMP');
+      UI.phaseText.textContent = shouldJump ? 'MATCH → JUMP!' : 'MISMATCH → STAY!';
+
+      if (choseJump) {
+        this.time.delayedCall(120, () => this.doJump());
+      }
+
+      this.time.delayedCall(720, () => {
+        if (!Store.running || token !== Store.questionToken) return;
+        const correct = choseJump === shouldJump;
+        correct ? registerCorrect() : registerWrong();
+
+        if (Store.hearts > 0) {
+          this.time.delayedCall(850, () => this.beginQuestion());
+        }
+      });
+    }
+
+    spawnObstacle(type) {
+      this.clearObstacle();
+      const x = this.player.x + 250;
+
+      if (type === 'JUMP_REQUIRED') {
+        const rock = this.physics.add.staticImage(x, GROUND_Y+4, 'rockTile').setOrigin(.5,1).setScale(1.15).setDepth(7);
+        rock.refreshBody();
+        this.activeObstacle = rock;
+      } else {
+        const parts = [];
+        const post1 = this.add.rectangle(x-34, GROUND_Y-67, 12, 122, 0x7c5231).setDepth(7);
+        const post2 = this.add.rectangle(x+34, GROUND_Y-67, 12, 122, 0x7c5231).setDepth(7);
+        const beam = this.add.rectangle(x, GROUND_Y-128, 82, 18, 0xb07842).setDepth(7);
+        const sign = this.add.text(x, GROUND_Y-151, 'NO JUMP', { fontFamily:'Press Start 2P', fontSize:'8px', color:'#4c3020', backgroundColor:'#f3d29b', padding:{x:5,y:4} }).setOrigin(.5).setDepth(8);
+        parts.push(post1,post2,beam,sign);
+        this.activeObstacle = { destroy: () => parts.forEach(p => p.destroy()) };
+      }
+    }
+
+    clearObstacle() {
+      if (this.activeObstacle) {
+        try { this.activeObstacle.destroy(); } catch (_) {}
+        this.activeObstacle = null;
+      }
+    }
+
+    doJump() {
+      if (!this.player.body.blocked.down && !this.player.body.touching.down) return;
+      this.player.body.setVelocityY(-820);
+    }
+
+    showDamage() {
+      this.player.play('amaterasu-damage', true);
+      this.cameras.main.shake(180, .008);
+      this.time.delayedCall(350, () => {
+        if (Store.running) this.player.play('amaterasu-walk', true);
+      });
+    }
+
+    update(_, delta) {
+      if (!Store.running) return;
+      this.player.body.setVelocityX(Store.currentSpeed);
+      Store.distance += Store.currentSpeed * (delta / 1000);
+      updateHUD();
+
+      const camX = this.cameras.main.scrollX;
+      this.mountainLayer.tilePositionX = camX * .18;
+      this.groundVisual.tilePositionX = camX;
+      this.underGroundVisual.tilePositionX = camX;
+      this.clouds.forEach((c,i) => c.x = (([70,245,355][i] - camX*.06) % 500 + 500) % 500 - 40);
+
+      if (!this.player.body.blocked.down && !this.player.body.touching.down) {
+        this.player.play(this.player.body.velocity.y < 0 ? 'amaterasu-jump-up' : 'amaterasu-jump-down', true);
+      } else if (Store.hearts > 0) {
+        this.player.play('amaterasu-walk', true);
+      }
+    }
+  }
+
+  const config = {
+    type: Phaser.AUTO,
+    parent: 'game-root',
+    width: GAME_WIDTH,
+    height: GAME_HEIGHT,
+    backgroundColor: '#bfe7ff',
+    physics: { default:'arcade', arcade:{ gravity:{y:0}, debug:false } },
+    scene: [GameScene],
+    scale: { mode:Phaser.Scale.FIT, autoCenter:Phaser.Scale.CENTER_BOTH, width:GAME_WIDTH, height:GAME_HEIGHT }
+  };
+
+  const phaserGame = new Phaser.Game(config);
+
+  UI.jumpBtn.addEventListener('click', () => {
+    if (!Store.running || !Store.acceptingInput) return;
+    setJumpReady(!Store.jumpReady);
+  });
+
+  window.addEventListener('keydown', e => {
+    if ((e.code === 'Space' || e.code === 'ArrowUp') && Store.running && Store.acceptingInput) {
+      e.preventDefault();
+      setJumpReady(!Store.jumpReady);
+    }
+  });
+
+  UI.startBtn.addEventListener('click', startRun);
+  UI.retryBtn.addEventListener('click', startRun);
+  UI.titleBtn.addEventListener('click', () => {
+    Store.running = false;
+    if (Store.scene) Store.scene.scene.pause();
+    showScreen('title');
+  });
+</script>
+</body>
+</html>

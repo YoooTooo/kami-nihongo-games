@@ -6,7 +6,7 @@ export type FlightState={x:number;y:number;vx:number;vy:number;grounded:boolean;
 export class HomeRunEngine{
  readonly state:FlightState={x:0,y:0,vx:0,vy:0,grounded:true,distance:0,curse:C.curseStart,boosts:0,flightTime:0,activeTime:0,encounters:0,finished:false,fullyPurified:false,finishReason:null};private stopTime=0;private targets:number[]=[];private targetIndex=0;
  private readonly skyRandom:SeededRandom;
- private airborne:SkyTarget={x:36,y:16,kind:'lantern'};
+ private airborne:SkyTarget;
  lastAirHit:{kind:SkyTarget['kind'];time:number}|null=null;
 
  nextAirTarget(){return this.airborne}
@@ -20,7 +20,14 @@ export class HomeRunEngine{
    this.airborne=skyTarget(target.x+this.skyRandom.int(135,185),this.skyRandom);
  }
 
- constructor(seed=1){this.skyRandom=new SeededRandom(seed+31);const random=new SeededRandom(seed);let x:number=C.firstCannon;while(this.targets.length<C.maxEncounters){this.targets.push(x);x+=random.int(130,190)}}
+ constructor(seed=1){this.skyRandom=new SeededRandom(seed+31);
+   // Vary the first stretch so the cherry avenue isn't always skipped
+   // by the minimum 135 m gap. Keep the first shrine shot within reach.
+   const start=seed>>>0;
+   this.airborne=start%3===0 ? {x:36,y:16,kind:'lantern'}
+     : start%3===1 ? {x:36,y:16,kind:'plane'}
+     : skyTarget(95,this.skyRandom);
+   const random=new SeededRandom(seed);let x:number=C.firstCannon;while(this.targets.length<C.maxEncounters){this.targets.push(x);x+=random.int(130,190)}}
  launch(correct:number,angleDeg:number=C.angleDeg){const speed=correct<=0 ? 12 : Math.min(95,C.baseSpeed+C.speedPerAnswer*correct),angle=clamp(angleDeg,C.minAngleDeg,C.maxAngleDeg)*Math.PI/180;Object.assign(this.state,{vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),grounded:false})}
  nextTarget() {
    return this.state.fullyPurified || this.state.finished ? Infinity : this.targets[this.targetIndex] ?? Infinity;

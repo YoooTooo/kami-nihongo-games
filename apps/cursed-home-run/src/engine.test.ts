@@ -1,3 +1,4 @@
+import {airPose,airTiming} from './sky.js';
 import {stageAt, stages, passSkyTarget} from './sky.js';
 import {describe,expect,it} from 'vitest';import {HomeRunEngine} from './engine.js';
 describe('home run physics',()=>{it('makes a short, visible flight even with zero power',()=>{
@@ -133,5 +134,33 @@ describe('distance stages and aerial encounters', () => {
     state.y=6;
     expect(passSkyTarget({x:9,y:8,kind:'fox'},state,8,6)).toBe(false);
     expect(state.vx).toBeCloseTo(52*.88);
+  });
+});
+
+describe('runner sky art',()=>{
+  it('loops each two-cel strip at the requested cadence',()=>{
+    for(const kind of Object.keys(airTiming) as (keyof typeof airTiming)[]){
+      const ms=airTiming[kind];
+      expect(airPose(kind,(ms-1)/1000,2,0,false).index).toBe(0);
+      expect(airPose(kind,(ms+1)/1000,2,0,false).index).toBe(1);
+      expect(airPose(kind,(2*ms+1)/1000,2,0,false).index).toBe(0);
+      expect(airPose(kind,1.23,2,0,true)).toEqual({index:0,dy:0});
+    }
+    expect(airPose('drone',.425,2,0,false).dy).toBeCloseTo(2.5);
+  });
+  it('can reach the new objects without crowding the first two fields',()=>{
+    const kinds=new Set<string>();
+    for(let seed=1;seed<=300;seed++){
+      const game=new HomeRunEngine(seed);
+      game.launch(5);
+      for(let i=0;i<5;i++){
+        const target=game.nextAirTarget();
+        kinds.add(target.kind);
+        Object.assign(game.state,{x:target.x-.1,y:target.y,vx:40,vy:3});
+        game.step();
+        expect(game.nextAirTarget().x-target.x).toBeGreaterThanOrEqual(135);
+      }
+    }
+    for(const kind of Object.keys(airTiming)) expect(kinds.has(kind)).toBe(true);
   });
 });

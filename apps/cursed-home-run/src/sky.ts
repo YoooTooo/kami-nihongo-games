@@ -3,20 +3,37 @@ import { HOME_RUN_CONFIG as C } from './config.js';
 import type { FlightState } from './engine.js';
 
 export const skyEffects = {
+  plane:'speed', balloon:'lift', cloud:'lift', drone:'slow', ufo:'lift',
   lantern:'lift', blossom:'lift', bird:'speed', kite:'lift', crow:'slow',
   ghost:'slow', fox:'speed', tengu:'lift', tanuki:'speed', dragon:'lift',
 } as const;
+// One entry per animation, in milliseconds per cel.
+export const airTiming = {
+  plane:400, balloon:600, cloud:500, drone:70, ufo:175,
+} as const;
+
+export function airPose(kind:SkyKind, seconds:number, frames:number, fps:number, reduced:boolean) {
+  if (reduced) return {index:0,dy:0};
+  const custom = Object.hasOwn(airTiming,kind);
+  const interval = custom ? airTiming[kind as keyof typeof airTiming] : fps>0 ? 1000/fps : Infinity;
+  const index = Math.floor(seconds*1000/interval)%frames;
+  // The drone's propellers spin much faster than the hull oscillates.
+  const cycle = kind==='drone' ? 1.7 : kind==='plane' ? 2.4 : 3.6;
+  const dy = custom ? Math.sin(seconds*2*Math.PI/cycle)*2.5 : 0;
+  return {index,dy};
+}
+
 export type SkyKind = keyof typeof skyEffects;
 type Stage = {at:number; name:string; objects:readonly SkyKind[]};
 
 // Preserve the runner's route, compressed to home-run distances.
 export const stages:readonly Stage[] = [
-  {at:0,   name:'神社', objects:['lantern']},
-  {at:60,  name:'桜並木', objects:['blossom']},
+  {at:0,   name:'神社', objects:['lantern','plane']},
+  {at:60,  name:'桜並木', objects:['balloon','blossom']},
   {at:130, name:'北斎の波', objects:['bird','kite','crow']},
-  {at:210, name:'富士山', objects:['kite']},
-  {at:310, name:'田舎のホラー', objects:['crow']},
-  {at:420, name:'京都', objects:['lantern','kite','blossom']},
+  {at:210, name:'富士山', objects:['cloud','kite']},
+  {at:310, name:'田舎のホラー', objects:['ufo','crow']},
+  {at:420, name:'京都', objects:['drone','lantern','plane']},
   {at:545, name:'黄泉の国', objects:['ghost']},
   {at:685, name:'仙人の里', objects:['fox','tengu','tanuki','dragon']},
 ];
