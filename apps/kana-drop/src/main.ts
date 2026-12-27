@@ -730,13 +730,24 @@ function showResultScreen(): void {
         </div>
 
         <p class="result-subline">
-          Accuracy ${accuracy}% · Wrong ${result.wrongCount} · Escaped ${result.missedCorrectCount}
+          Catch accuracy ${totalCatches ? accuracy + '%' : '—'} (${result.correctCount}/${totalCatches})
+          · Missed ${result.missedCorrectCount} · Wrong ${result.wrongCount}
         </p>
 
         <div class="result-actions">
           <button id="retryBtn" class="btn-primary" type="button">RETRY</button>
           <button id="modeSelectBtn" class="btn-secondary" type="button">MODES</button>
         </div>
+
+        ${result.mistakes.length ? `
+          <table class="review">
+            <caption>Recent mistakes · newest first</caption>
+            <thead><tr><th>Prompt</th><th>Caught</th><th>Correct</th></tr></thead>
+            <tbody>${result.mistakes.slice(0, 3).map(mistake => `
+              <tr><td>${mistake.prompt}</td><td>${mistake.caught}</td><td>${mistake.answer}</td></tr>
+            `).join('')}</tbody>
+          </table>
+        ` : ''}
 
         <div class="share-panel">
           <button id="shareBtn" class="btn-gold" type="button">↗ SHARE RESULT</button>

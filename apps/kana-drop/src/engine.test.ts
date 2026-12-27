@@ -110,7 +110,7 @@ describe('KanaDropEngine core gameplay', () => {
     }
 
     // Catch 3 wrong tiles across waves (respecting invulnerability timer)
-    let caughtWrongs = 0;
+    const mistakes = [];
     for (let guard = 0; guard < 1500 && engine.getSnapshot().phase === 'PLAYING'; guard++) {
       const snap = engine.getSnapshot();
       const wrong = snap.objects.find((o) => !o.isCorrect);
@@ -120,7 +120,11 @@ describe('KanaDropEngine core gameplay', () => {
           Math.abs(dx) < 6 ? IDLE : dx > 0 ? { left: false, right: true } : { left: true, right: false };
         const evs = engine.step(0.02, input);
         if (evs.some((e) => e.type === 'catch_wrong')) {
-          caughtWrongs += 1;
+          mistakes.unshift({
+            prompt: snap.currentQuestion!.prompt,
+            caught: evs.find(event => event.type === 'catch_wrong')!.text,
+            answer: snap.currentQuestion!.answer,
+          });
           expect(engine.getSnapshot().combo).toBe(0);
         }
       } else {
@@ -128,7 +132,8 @@ describe('KanaDropEngine core gameplay', () => {
       }
     }
 
-    expect(caughtWrongs).toBe(3);
+    expect(mistakes).toHaveLength(3);
+    expect(engine.getRunResult()?.mistakes).toEqual(mistakes);
     const finalSnap = engine.getSnapshot();
     expect(finalSnap.lives).toBe(0);
     expect(finalSnap.phase).toBe('FINISHED');
@@ -228,10 +233,14 @@ describe('KanaDropEngine core gameplay', () => {
     const engine = new KanaDropEngine('hiragana', 888);
     advancePastCountdown(engine);
 
+    let sawLateAnswer = false;
     // Continuously catch the correct tile for the full 60-second round
     for (let i = 0; i < 2000 && engine.getSnapshot().phase === 'PLAYING'; i++) {
       const snap = engine.getSnapshot();
       const target = snap.objects.find((o) => o.isCorrect);
+      if (target && snap.difficultyLevel >= 4 && snap.objects.filter(obj => obj.y > target.y).length >= 2) {
+        sawLateAnswer = true;
+      }
       const dx = target ? target.x - snap.playerX : 0;
       const input =
         !target || Math.abs(dx) < 6
@@ -244,6 +253,7 @@ describe('KanaDropEngine core gameplay', () => {
 
     const snap = engine.getSnapshot();
     expect(snap.phase).toBe('FINISHED');
+    expect(sawLateAnswer).toBe(true);
     expect(snap.timeLeftSec).toBe(0);
     expect(snap.endReason).toBe('time_up');
     expect(snap.correctCount).toBeGreaterThan(0);
@@ -390,10 +400,12 @@ describe('KanaDropEngine core gameplay', () => {
         expect(correct).toBeDefined();
         expect(correct!.text).toBe(snap.currentQuestion!.answer);
 
-        // Correct tile must spawn right near the top alongside the front of the wave
+        // Early levels keep the answer near the front.
         const leadingY = Math.max(...snap.objects.map((o) => o.y));
-        expect(leadingY - correct!.y).toBeLessThanOrEqual(25);
-        expect(correct!.y).toBeGreaterThanOrEqual(-70);
+        if (snap.difficultyLevel < 4) {
+          expect(leadingY - correct!.y).toBeLessThanOrEqual(25);
+          expect(correct!.y).toBeGreaterThanOrEqual(-70);
+        }
 
         // Verify horizontal distance is strictly reachable before it reaches catch Y
         const timeToReachCatchY = (C.playerY - correct!.y) / correct!.vy;
@@ -443,6 +455,7 @@ describe('Mode datasets & localStorage persistence', () => {
         mode: 'hiragana',
         score: 1200,
         correctCount: 10,
+        mistakes: [],
         wrongCount: 1,
         missedCorrectCount: 0,
         maxCombo: 7,
@@ -468,6 +481,7 @@ describe('Mode datasets & localStorage persistence', () => {
         mode: 'hiragana',
         score: 800,
         correctCount: 8,
+        mistakes: [],
         wrongCount: 3,
         missedCorrectCount: 1,
         maxCombo: 4,
@@ -498,6 +512,7 @@ describe('Mode datasets & localStorage persistence', () => {
           mode: m,
           score: 500,
           correctCount: 5,
+          mistakes: [],
           wrongCount: 0,
           missedCorrectCount: 0,
           maxCombo: 5,

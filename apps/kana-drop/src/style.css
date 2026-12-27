@@ -672,6 +672,29 @@ a:focus-visible {
   font-weight: 700;
 }
 
+.review {
+  width: 100%;
+  table-layout: fixed;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font: bold 16px system-ui, sans-serif;
+}
+
+.review caption, .review th {
+  color: #d5cae8;
+  font-size: 12px;
+  padding-bottom: 4px;
+}
+
+.review td {
+  background: #302943;
+  padding: 4px;
+}
+
+.review td:last-child {
+  color: #91f5bf;
+}
+
 .result-actions {
   display: grid;
   grid-template-columns: 1.5fr 1fr;

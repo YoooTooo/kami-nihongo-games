@@ -7,7 +7,7 @@ import {
   type ComboMilestone,
 } from './config.js';
 import { DropQuestionDeck, MODES, type DropQuestion, type GameModeId } from './data/index.js';
-import type { GameRunResult } from './storage.js';
+import type { GameRunResult, WrongCatch } from './storage.js';
 
 export type EnginePhase = 'COUNTDOWN' | 'PLAYING' | 'PAUSED' | 'FINISHED';
 export type PlayerPose = 'idle' | 'walk' | 'joy' | 'power' | 'damage' | 'defeated';
@@ -107,7 +107,7 @@ export class KanaDropEngine {
   private combo = 0;
   private maxCombo = 0;
   private correctCount = 0;
-  private wrongCount = 0;
+  private mistakes: WrongCatch[] = [];
   private missedCorrectCount = 0;
   private difficultyLevel = 1;
   private endReason: 'time_up' | 'game_over' | null = null;
@@ -149,7 +149,7 @@ export class KanaDropEngine {
       maxCombo: this.maxCombo,
       multiplier: getComboMultiplier(this.combo),
       correctCount: this.correctCount,
-      wrongCount: this.wrongCount,
+      wrongCount: this.mistakes.length,
       missedCorrectCount: this.missedCorrectCount,
       difficultyLevel: this.difficultyLevel,
       currentQuestion: this.currentQuestion,
@@ -342,7 +342,8 @@ export class KanaDropEngine {
           this.intersectsPlayer(obj, C.wrongCatchRadiusX, C.wrongCatchRadiusY)
         ) {
           tookDamageThisTick = true;
-          this.wrongCount += 1;
+          const question = this.currentQuestion!;
+          this.mistakes.unshift({ prompt: question.prompt, caught: obj.text, answer: question.answer });
           this.lives = Math.max(0, this.lives - 1);
           this.combo = 0;
           this.damageInvulnTimer = C.damageInvulnSec;
@@ -471,11 +472,9 @@ export class KanaDropEngine {
       laneXs[correctLaneIndex] = clamp(laneXs[correctLaneIndex]!, reachable.minX, reachable.maxX);
     }
 
-    // Build a compact stagger so the entire wave enters together cleanly,
-    // and ALWAYS place the correct tile in the front (slot 0 or 1) so it is
-    // immediately visible alongside the first tiles rather than hidden off-screen.
+    // Give beginners an early look at the answer. Later slots add travel time.
     const order = this.random.shuffle(Array.from({ length: totalCount }, (_, i) => i));
-    if (order[correctLaneIndex]! > 1) {
+    if (stage.level < 4 && order[correctLaneIndex]! > 1) {
       const frontSlot = this.random.int(0, Math.min(1, totalCount - 1));
       const swapIdx = order.indexOf(frontSlot);
       if (swapIdx >= 0) {
@@ -572,7 +571,8 @@ export class KanaDropEngine {
       mode: this.mode,
       score: this.score,
       correctCount: this.correctCount,
-      wrongCount: this.wrongCount,
+      wrongCount: this.mistakes.length,
+      mistakes: this.mistakes,
       missedCorrectCount: this.missedCorrectCount,
       maxCombo: this.maxCombo,
       durationSec: Number(this.elapsedSec.toFixed(2)),

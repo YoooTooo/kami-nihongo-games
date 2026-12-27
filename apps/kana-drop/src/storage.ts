@@ -24,7 +24,14 @@ export interface SaveData {
  * Designed so future shared currency, pet growth, gacha, or account sync
  * features can consume it without coupling to the game engine.
  */
+export interface WrongCatch {
+  readonly prompt: string;
+  readonly caught: string;
+  readonly answer: string;
+}
+
 export interface GameRunResult {
+  readonly mistakes: readonly WrongCatch[];
   readonly schemaVersion: 1;
   readonly gameId: 'kana-drop';
   readonly mode: GameModeId;
