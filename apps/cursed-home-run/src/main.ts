@@ -313,7 +313,7 @@ function nextCharge() {
 
 function renderCharge() {
   if (!current) return;
-  renderWorld(`<section class="question-card"><div class="study-level">${selectedLevel}</div><h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
+  renderWorld(`<section class="question-card">${quizTimerStrip(chargeRemainingMs(), chargeDurationMs(), 10)}<div class="study-level">${selectedLevel}</div><h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
   root.querySelectorAll<HTMLButtonElement>('[data-id]').forEach(button => {
     button.onclick = () => chargeAnswer(button.dataset.id!);
   });
@@ -381,42 +381,19 @@ function powerFillPercent(count: number) {
   return Math.max(6, Math.min(100, ((speed - 12) / (C.maxSpeed - 12)) * 100));
 }
 
+function quizTimerStrip(remMs: number, totalMs: number, urgentSec: number) {
+  const sec = Math.max(0, Math.ceil(remMs / 1000));
+  const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+  return `<div class="quiz-timer-strip ${sec <= urgentSec ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="quiz-timer-strip" aria-live="off"><div class="quiz-timer-track"><i id="quiz-time-bar" style="width:${pct.toFixed(1)}%"></i></div><strong id="quiz-time">${sec}s</strong></div>`;
+}
+
 function stageOverlayHud() {
-  if (phase === 'CHARGING') {
-    const remMs = chargeRemainingMs();
-    const totalMs = chargeDurationMs();
-    const sec = Math.max(0, Math.ceil(remMs / 1000));
-    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-    const speed = Math.round(HomeRunEngine.launchSpeed(correct));
-    return `<div class="stage-overlay-hud" aria-live="off">
-      <div class="stage-timer-box ${sec <= 10 ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="stage-timer-box">
-        <div class="stage-timer-row"><small>${tr('TIME','のこり','TIEMPO','时间','시간')}</small><strong id="stage-time">${sec}s</strong></div>
-        <div class="stage-timer-bar"><i id="stage-time-bar" style="width:${pct.toFixed(1)}%"></i></div>
-      </div>
-      <div class="stage-power-box ${correct >= 14 ? 'maxed' : ''}">
-        <div class="stage-power-head"><small>${tr('POWER','パワー','FUERZA','力量','파워')}</small><strong>${correct} · ${powerTier(correct)}</strong><em>${speed}m/s</em></div>
-        <div class="stage-power-bar"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div>
-      </div>
-    </div>`;
-  }
-  if (phase === 'AIMING') {
+  if (phase === 'CHARGING' || phase === 'AIMING') {
     const speed = Math.round(HomeRunEngine.launchSpeed(correct));
     return `<div class="stage-overlay-hud" aria-live="off">
       <div class="stage-power-box ${correct >= 14 ? 'maxed' : ''}">
         <div class="stage-power-head"><small>${tr('POWER','パワー','FUERZA','力量','파워')}</small><strong>${correct} · ${powerTier(correct)}</strong><em>${speed}m/s</em></div>
         <div class="stage-power-bar"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div>
-      </div>
-    </div>`;
-  }
-  if (phase === 'BONUS' || phase === 'ZORA_BONUS') {
-    const remMs = Math.max(0, bonusEnd - performance.now());
-    const totalMs = bonusDurationMs();
-    const sec = Math.max(0, Math.ceil(remMs / 1000));
-    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-    return `<div class="stage-overlay-hud" aria-live="off">
-      <div class="stage-timer-box ${sec <= 3 ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="stage-timer-box">
-        <div class="stage-timer-row"><small>${tr('BONUS','のこり','EXTRA','限时','시간')}</small><strong id="stage-time">${sec}s</strong></div>
-        <div class="stage-timer-bar"><i id="stage-time-bar" style="width:${pct.toFixed(1)}%"></i></div>
       </div>
     </div>`;
   }
@@ -426,14 +403,14 @@ function stageOverlayHud() {
 function updateStageClock(remMs: number, totalMs: number, urgentSec: number) {
   const sec = Math.max(0, Math.ceil(remMs / 1000));
   const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-  const timeEl = root.querySelector<HTMLElement>('#stage-time');
+  const timeEl = root.querySelector<HTMLElement>('#quiz-time');
   if (timeEl) timeEl.textContent = `${sec}s`;
-  const barEl = root.querySelector<HTMLElement>('#stage-time-bar');
+  const barEl = root.querySelector<HTMLElement>('#quiz-time-bar');
   if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
-  const boxEl = root.querySelector<HTMLElement>('#stage-timer-box');
-  if (boxEl) {
-    boxEl.classList.toggle('urgent', sec <= urgentSec);
-    boxEl.classList.toggle('paused', answered);
+  const stripEl = root.querySelector<HTMLElement>('#quiz-timer-strip');
+  if (stripEl) {
+    stripEl.classList.toggle('urgent', sec <= urgentSec);
+    stripEl.classList.toggle('paused', answered);
   }
 }
 
@@ -1299,10 +1276,13 @@ function renderQuestionOverlay(title: string, answer: (id: string) => void, tick
 }
 
 function bonusQuestionMarkup(title: string, status: string, disabled: boolean, className = 'overlay', statusBeforeChoices = false) {
+  const timerMarkup = (phase === 'BONUS' || phase === 'ZORA_BONUS') && !answered
+    ? quizTimerStrip(Math.max(0, bonusEnd - performance.now()), bonusDurationMs(), 3)
+    : '';
   const statusMarkup = `<p class="feedback">${feedback || status}</p>`;
   const choicesMarkup = `<div class="choices">${current!.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${disabled ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>`;
   const explanation = answered && current!.explanation ? `<p class="answer-explanation" lang="ja">${current!.explanation}</p>` : '';
-  return `<section class="${className}"><h2>${title}</h2><p class="question-prompt" lang="ja">${current!.prompt}</p>${statusBeforeChoices ? statusMarkup : ''}${choicesMarkup}${statusBeforeChoices ? '' : statusMarkup}${explanation}</section>`;
+  return `<section class="${className}">${timerMarkup}<h2>${title}</h2><p class="question-prompt" lang="ja">${current!.prompt}</p>${statusBeforeChoices ? statusMarkup : ''}${choicesMarkup}${statusBeforeChoices ? '' : statusMarkup}${explanation}</section>`;
 }
 
 function answerChoiceClass(choiceId: string) {
