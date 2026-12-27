@@ -28,7 +28,8 @@ export class HomeRunEngine{
      : start%3===1 ? {x:36,y:16,kind:'plane'}
      : skyTarget(95,this.skyRandom);
    const random=new SeededRandom(seed);let x:number=C.firstCannon;while(this.targets.length<C.maxEncounters){this.targets.push(x);x+=random.int(130,190)}}
- launch(correct:number,angleDeg:number=C.angleDeg){const speed=correct<=0 ? 12 : Math.min(95,C.baseSpeed+C.speedPerAnswer*correct),angle=clamp(angleDeg,C.minAngleDeg,C.maxAngleDeg)*Math.PI/180;Object.assign(this.state,{vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),grounded:false})}
+ static launchSpeed(correct:number){if(correct<=0)return 12;if(correct<=14)return Math.min(95,C.baseSpeed+C.speedPerAnswer*correct);return Math.min(C.maxSpeed,95+(correct-14)*1.5)}
+ launch(correct:number,angleDeg:number=C.angleDeg){const speed=HomeRunEngine.launchSpeed(correct),angle=clamp(angleDeg,C.minAngleDeg,C.maxAngleDeg)*Math.PI/180;Object.assign(this.state,{vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),grounded:false})}
  nextTarget() {
    return this.state.fullyPurified || this.state.finished ? Infinity : this.targets[this.targetIndex] ?? Infinity;
  }

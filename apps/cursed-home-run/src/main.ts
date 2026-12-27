@@ -68,6 +68,7 @@ let bonusTotal = 0;
 let lastBonusCorrect = false;
 let lastAirHitTime = -1;
 let lastBounceAt = 0;
+let lastPowerUpAt = 0;
 let encounterWorldX: number | null = null;
 let last = 0;
 let accumulator = 0;
@@ -151,6 +152,8 @@ const groundRatio = 0.9;
 const groundBottomPct = Math.round((1 - groundRatio) * 100);
 const stageBackgroundLoops = 3;
 const groundBgAspect = 1200 / 628;
+const skyFadeStartY = 18;
+const skyFadeRangeY = 16;
 
 function cameraForFlight(x: number) {
   return x;
@@ -259,6 +262,7 @@ function startCharge() {
   lastBonusCorrect = false;
   lastAirHitTime = -1;
   lastBounceAt = 0;
+  lastPowerUpAt = 0;
   encounterWorldX = null;
   cannonApproachLoading = false;
   cannonApproachFailed = false;
@@ -277,7 +281,7 @@ function startCharge() {
 }
 
 function chargeDurationMs() {
-  return C.chargeMs + (selectedLevel === 'N4' ? 4000 : selectedLevel === 'N3' ? 8000 : 0);
+  return C.chargeMs;
 }
 
 function bonusDurationMs() {
@@ -328,6 +332,7 @@ function chargeAnswer(id: string) {
     correct++;
     combo++;
     maxCombo = Math.max(maxCombo, combo);
+    lastPowerUpAt = performance.now();
     feedback = `${labels.correct()} · ${answerText()} · +1`;
     reviewMs = 800;
   } else {
@@ -361,16 +366,89 @@ function enterAiming() {
   renderLaunchAim();
 }
 
+function powerTier(count: number) {
+  if (count <= 0) return tr('Standby', '待機', 'Listo', '待机', '대기');
+  if (count < 5) return tr('Lv.1', '弱', 'Nv.1', '弱', '약');
+  if (count < 10) return tr('Lv.2', '強', 'Nv.2', '强', '강');
+  if (count < 14) return tr('Lv.3', '超', 'Nv.3', '超', '초');
+  if (count < 22) return tr('MAX', 'MAX', 'MAX', '满格', 'MAX');
+  return tr('MAX+', '限界突破!', '¡MÁX+!', '突破极限!', '초월!');
+}
+
+function powerFillPercent(count: number) {
+  if (count <= 0) return 0;
+  const speed = HomeRunEngine.launchSpeed(count);
+  return Math.max(6, Math.min(100, ((speed - 12) / (C.maxSpeed - 12)) * 100));
+}
+
+function stageOverlayHud() {
+  if (phase === 'CHARGING') {
+    const remMs = chargeRemainingMs();
+    const totalMs = chargeDurationMs();
+    const sec = Math.max(0, Math.ceil(remMs / 1000));
+    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+    const speed = Math.round(HomeRunEngine.launchSpeed(correct));
+    return `<div class="stage-overlay-hud" aria-live="off">
+      <div class="stage-timer-box ${sec <= 10 ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="stage-timer-box">
+        <div class="stage-timer-row"><small>${tr('TIME','のこり','TIEMPO','时间','시간')}</small><strong id="stage-time">${sec}s</strong></div>
+        <div class="stage-timer-bar"><i id="stage-time-bar" style="width:${pct.toFixed(1)}%"></i></div>
+      </div>
+      <div class="stage-power-box ${correct >= 14 ? 'maxed' : ''}">
+        <div class="stage-power-head"><small>${tr('POWER','パワー','FUERZA','力量','파워')}</small><strong>${correct} · ${powerTier(correct)}</strong><em>${speed}m/s</em></div>
+        <div class="stage-power-bar"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div>
+      </div>
+    </div>`;
+  }
+  if (phase === 'AIMING') {
+    const speed = Math.round(HomeRunEngine.launchSpeed(correct));
+    return `<div class="stage-overlay-hud" aria-live="off">
+      <div class="stage-power-box ${correct >= 14 ? 'maxed' : ''}">
+        <div class="stage-power-head"><small>${tr('POWER','パワー','FUERZA','力量','파워')}</small><strong>${correct} · ${powerTier(correct)}</strong><em>${speed}m/s</em></div>
+        <div class="stage-power-bar"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div>
+      </div>
+    </div>`;
+  }
+  if (phase === 'BONUS' || phase === 'ZORA_BONUS') {
+    const remMs = Math.max(0, bonusEnd - performance.now());
+    const totalMs = bonusDurationMs();
+    const sec = Math.max(0, Math.ceil(remMs / 1000));
+    const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+    return `<div class="stage-overlay-hud" aria-live="off">
+      <div class="stage-timer-box ${sec <= 3 ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="stage-timer-box">
+        <div class="stage-timer-row"><small>${tr('BONUS','のこり','EXTRA','限时','시간')}</small><strong id="stage-time">${sec}s</strong></div>
+        <div class="stage-timer-bar"><i id="stage-time-bar" style="width:${pct.toFixed(1)}%"></i></div>
+      </div>
+    </div>`;
+  }
+  return '';
+}
+
+function updateStageClock(remMs: number, totalMs: number, urgentSec: number) {
+  const sec = Math.max(0, Math.ceil(remMs / 1000));
+  const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
+  const timeEl = root.querySelector<HTMLElement>('#stage-time');
+  if (timeEl) timeEl.textContent = `${sec}s`;
+  const barEl = root.querySelector<HTMLElement>('#stage-time-bar');
+  if (barEl) barEl.style.width = `${pct.toFixed(1)}%`;
+  const boxEl = root.querySelector<HTMLElement>('#stage-timer-box');
+  if (boxEl) {
+    boxEl.classList.toggle('urgent', sec <= urgentSec);
+    boxEl.classList.toggle('paused', answered);
+  }
+}
+
 function tickCharge() {
   if (phase !== 'CHARGING') return;
   if (!answered && performance.now() >= chargeEnd) {
     enterAiming();
     return;
   }
+  const remMs = chargeRemainingMs();
   const clock = root.querySelector<HTMLElement>('#charge-time');
-  if (clock) clock.textContent = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(chargeRemainingMs() / 1000))}s`;
+  if (clock) clock.textContent = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(remMs / 1000))}s`;
+  updateStageClock(remMs, chargeDurationMs(), 10);
   drawWorldSprites(0);
-  later(tickCharge, 250);
+  later(tickCharge, 100);
 }
 
 function renderLaunchAim() {
@@ -588,7 +666,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
     const headerBrand = phase === 'MENU'
       ? `<div class="runner-brand">${languagePicker()}</div>`
       : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit ${exitArmed ? 'armed' : ''}" id="hud-exit" aria-label="${labels.menu()}">${exitArmed ? labels.confirmExit() : '×'}</button></div>`;
-    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}"><div class="sky-backdrop" id="sky-backdrop" aria-hidden="true"></div>${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
+    root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}"><div class="sky-backdrop" id="sky-backdrop" aria-hidden="true"></div>${stageOverlayHud()}${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
     const exitBtn = root.querySelector<HTMLButtonElement>('#hud-exit');
     if (exitBtn) exitBtn.onclick = handleExitClick;
   }
@@ -677,7 +755,40 @@ const skySizes: Record<SkyKind, number> = {
 };
 
 function verticalPixelsPerMeter(height: number) {
-  return Math.min(11, Math.max(4.5, (height * 0.62) / 28));
+  return Math.min(7.5, Math.max(3.8, (height * 0.68) / 24));
+}
+
+function drawPowerAura(context: CanvasRenderingContext2D, px: number, baseline: number, unit: number, now: number) {
+  if (correct <= 0 || (phase !== 'CHARGING' && phase !== 'AIMING' && phase !== 'LAUNCH_ANIMATION')) return;
+  const level = Math.min(1, correct / 14);
+  const overdrive = correct >= 14;
+  const pulse = reduceMovement.matches ? 1 : 0.92 + 0.08 * Math.sin(now / (overdrive ? 95 : 160));
+  const cy = baseline - 95 * unit;
+  const rx = (58 + level * 52) * unit * pulse;
+  const ry = (85 + level * 62) * unit * pulse;
+  context.save();
+  const grad = context.createRadialGradient(px, cy, rx * 0.15, px, cy, Math.max(rx, ry));
+  grad.addColorStop(0, overdrive ? 'rgba(255, 245, 160, 0.72)' : `rgba(255, 224, 110, ${(0.28 + level * 0.34).toFixed(2)})`);
+  grad.addColorStop(0.55, overdrive ? 'rgba(255, 148, 45, 0.44)' : `rgba(255, 174, 58, ${(0.12 + level * 0.22).toFixed(2)})`);
+  grad.addColorStop(1, 'rgba(255, 120, 40, 0)');
+  context.fillStyle = grad;
+  context.beginPath();
+  context.ellipse(px, cy, rx, ry, 0, 0, Math.PI * 2);
+  context.fill();
+  if (!reduceMovement.matches && correct >= 3) {
+    const count = Math.min(12, 3 + Math.floor(correct / 2));
+    for (let i = 0; i < count; i++) {
+      const cycle = ((now * (0.0011 + level * 0.001) + i / count) % 1);
+      const angle = (i * 2.39996) + now * 0.0015;
+      const sx = px + Math.cos(angle) * rx * 0.65;
+      const sy = baseline - (15 + cycle * 195) * unit;
+      context.fillStyle = overdrive && i % 2 === 0 ? `rgba(255, 255, 220, ${(1 - cycle).toFixed(2)})` : `rgba(255, 210, 90, ${((1 - cycle) * 0.9).toFixed(2)})`;
+      context.beginPath();
+      context.arc(sx, sy, (2.2 + level * 2.2) * unit * 2, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.restore();
 }
 
 function drawWindStreaks(context: CanvasRenderingContext2D, width: number, height: number, opacity: number) {
@@ -701,7 +812,7 @@ function drawWindStreaks(context: CanvasRenderingContext2D, width: number, heigh
   context.restore();
 }
 
-function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,unit:number,skyOpacity:number) {
+function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,unit:number) {
   if(!engine)return;
   const target=engine.nextAirTarget();
   const image=airImages.get(target.kind);
@@ -709,12 +820,11 @@ function drawSky(context:CanvasRenderingContext2D,camera:number,baseline:number,
   const x=(launchPosition+target.x-camera)*worldPixelsPerMeter;
   const y=baseline-128*unit-target.y*verticalPixelsPerMeter(context.canvas.height);
   const {flightTime}=engine.state;
-  if(skyOpacity>0.12 && stageAt(target.x)===stageAt(engine.state.distance) && image?.naturalHeight && x-size/2<context.canvas.width && x+size/2>0 && y+size/2>0) {
+  if(stageAt(target.x)===stageAt(engine.state.distance) && image?.naturalHeight && x-size/2<context.canvas.width && x+size/2>0 && y+size/2>0 && y-size/2<baseline-24) {
     const cell=image.naturalHeight;
     const count=Math.round(image.naturalWidth/cell);
     const {index,dy} = airPose(target.kind,flightTime,count,airArt[target.kind].fps,reduceMovement.matches);
     context.save();
-    context.globalAlpha=Math.min(1,skyOpacity*1.25);
     context.shadowColor='#fff6cb';
     context.shadowBlur=5;
     context.drawImage(image,index*cell,0,cell,cell,x-size/2,y-size/2+dy,size,size);
@@ -828,7 +938,7 @@ function drawWorldSprites(camera: number) {
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
   const yAlt = phase === 'FLYING' ? (engine?.state.y ?? 0) : 0;
-  const skyOpacity = Math.max(0, Math.min(1, (yAlt - 4.5) / 5.5));
+  const skyOpacity = Math.max(0, Math.min(1, (yAlt - skyFadeStartY) / skyFadeRangeY));
   const highAltitude = skyOpacity >= 0.7;
   const stage=stageAt(engine?.state.distance ?? 0);
   if (world.dataset.stage!==String(stage)) {
@@ -849,7 +959,7 @@ function drawWorldSprites(camera: number) {
   const skyBackdrop = world.querySelector<HTMLElement>('#sky-backdrop');
   if (skyBackdrop) {
     skyBackdrop.style.opacity = skyOpacity.toFixed(3);
-    const panY = Math.max(0, Math.min(100, 100 - ((yAlt - 4.5) / 28) * 100));
+    const panY = Math.max(0, Math.min(100, 100 - ((yAlt - skyFadeStartY) / 65) * 100));
     skyBackdrop.style.backgroundPositionY = `${panY.toFixed(1)}%`;
   }
   const context = canvas.getContext('2d');
@@ -858,7 +968,7 @@ function drawWorldSprites(camera: number) {
   const baseline = height * groundRatio;
   const unit = worldSpriteScale(world);
   if (skyOpacity > 0.1) drawWindStreaks(context, width, height, skyOpacity);
-  if (skyOpacity > 0.12 || engine?.lastAirHit) drawSky(context, camera, baseline, unit, skyOpacity);
+  if (phase === 'FLYING') drawSky(context, camera, baseline, unit);
   if (stage === 2) drawWaveStageBridge(context, baseline, width, height, camera * worldPixelsPerMeter, 1 - skyOpacity);
   else if (stage === 7) drawSageCloudPath(context, baseline, width, camera * worldPixelsPerMeter, 1 - skyOpacity);
   const line = world.querySelector<HTMLElement>('.aim-trajectory');
@@ -967,6 +1077,9 @@ function drawWorldSprites(camera: number) {
       const maxH = curseTier === 'large' ? (index === 2 ? 231 : 223) : curseTier === 'medium' ? 214 : 218;
       srcH = Math.min(frame.h, maxH);
     }
+    if (character.character === 'amaterasu') {
+      drawPowerAura(context, px, baseline, baseScale, now);
+    }
     if (character === groundCharacter && skyOpacity > 0.15) {
       context.globalAlpha = Math.max(0, 1 - skyOpacity * 1.4);
     }
@@ -982,9 +1095,17 @@ function drawWorldSprites(camera: number) {
       context.lineWidth = 4;
       context.strokeStyle = '#21162d';
       context.fillStyle = '#fff4cd';
-      const top = Math.max(16,baseline-248*baseScale-7);
+      const top = Math.max(66, baseline - 248 * baseScale - 7);
       context.strokeText(name,px,top);
       context.fillText(name,px,top);
+      if (ready && now - lastPowerUpAt < 750) {
+        const pop = (now - lastPowerUpAt) / 750;
+        context.globalAlpha = Math.max(0, 1 - pop);
+        context.font = '900 15px system-ui';
+        context.fillStyle = '#ffe15c';
+        context.strokeText(`+1 ${tr('POWER!','パワー!','¡FUERZA!','力量!','파워!')}`, px, Math.max(58, top - 16 - pop * 22));
+        context.fillText(`+1 ${tr('POWER!','パワー!','¡FUERZA!','力量!','파워!')}`, px, Math.max(58, top - 16 - pop * 22));
+      }
       context.restore();
     }
   });
@@ -1263,9 +1384,11 @@ async function playCannonResult(id: 'cannon-teacher-launch' | 'cannon-teacher-mi
 }
 
 function refreshBonusScene() {
+  const remMs = Math.max(0, bonusEnd - performance.now());
   const clock = root.querySelector<HTMLElement>('.feedback');
-  const nextText = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
+  const nextText = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(remMs / 1000))}`;
   if (clock && clock.textContent !== nextText) clock.textContent = nextText;
+  updateStageClock(remMs, bonusDurationMs(), 3);
   if (engine) drawWorldSprites(cameraForFlight(engine.state.x));
 }
 
