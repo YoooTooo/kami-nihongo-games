@@ -27,6 +27,7 @@ body{background:#171526}
 .miss-text{color:#a12834}
 .correct-text{color:#146437}
 .correct-explanation{padding-left:8px;border-left:3px solid #2b945c;color:#2b3d33}
+.missed-empty{margin:8px 0;padding:8px 12px;border:2px dashed #8a7c9b;background:#261f38;color:#d6cce4;text-align:left;font-size:13px}
 .study-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0}
 #app .study-options .solved{background:#c4f5ce;border-color:#20844d}
 #app .study-options .missed-option{background:#ffd6cb;border-color:#ae3531}

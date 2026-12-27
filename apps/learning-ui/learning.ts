@@ -123,7 +123,7 @@ export class StudyLog {
             <div class="study-options">${question.choices.map(c=>`<button lang="ja" data-review="${i}" data-answer="${c.id}">${c.text}</button>`).join('')}</div>
             <div class="study-key" hidden aria-live="polite"><p>${labels.correct()} · <b lang="ja">${answer.text}</b></p>
             <p lang="ja">${question.explanation ?? ''}</p></div></article>`;
-        }).join('')}</details>` : this.attempts.length ? `<p class="all-clear">★ ${tr('All correct!','全問正解！','¡Todo correcto!','全部答对！','모두 정답!')}</p>` : ''}
+        }).join('')}</details>` : this.attempts.length ? `<p class="all-clear">★ ${tr('All correct!','全問正解！','¡Todo correcto!','全部答对！','모두 정답!')}</p><div class="missed-empty">× ${reviewMissed} · 0</div>` : ''}
       ${solved.length ? `<details class="correct-review"><summary>✓ ${reviewSolved} · ${solved.length}</summary>
         ${solved.map(({question})=>{
           const answer = question.choices.find(c=>c.id === question.correctChoiceId)!;

@@ -313,7 +313,7 @@ function nextCharge() {
 
 function renderCharge() {
   if (!current) return;
-  renderWorld(`<section class="question-card"><div class="quiz-meters">${quizTimerStrip(chargeRemainingMs(), chargeDurationMs(), 10)}${quizPowerStrip()}</div><h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
+  renderWorld(`<section class="question-card">${quizTimerStrip(chargeRemainingMs(), chargeDurationMs(), 10)}<h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
   root.querySelectorAll<HTMLButtonElement>('[data-id]').forEach(button => {
     button.onclick = () => chargeAnswer(button.dataset.id!);
   });
@@ -387,11 +387,6 @@ function quizTimerStrip(remMs: number, totalMs: number, urgentSec: number) {
   return `<div class="quiz-timer-strip ${sec <= urgentSec ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="quiz-timer-strip" aria-live="off"><span class="quiz-meter-tag">${tr('TIME','時間','TIEMPO','时间','시간')}</span><div class="quiz-timer-track"><i id="quiz-time-bar" style="width:${pct.toFixed(1)}%"></i></div><strong id="quiz-time">${sec}s</strong></div>`;
 }
 
-function quizPowerStrip() {
-  const speed = Math.round(HomeRunEngine.launchSpeed(correct));
-  return `<div class="quiz-power-strip ${correct >= 14 ? 'maxed' : ''}" aria-live="off"><span class="quiz-meter-tag">${tr('PWR','パワー','FUERZA','力量','파워')}</span><div class="quiz-power-track"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div><strong>${correct} · ${powerTier(correct)} (${speed})</strong></div>`;
-}
-
 function stageOverlayHud() {
   if (phase === 'CHARGING') {
     const sec = Math.max(0, Math.ceil(chargeRemainingMs() / 1000));
@@ -451,7 +446,7 @@ function tickCharge() {
 
 function renderLaunchAim() {
   if (phase !== 'AIMING') return;
-  renderWorld(`<section class="aim-controls"><div class="quiz-meters">${quizPowerStrip()}</div><h2>${tr("Set your angle","角度を決めよう","Elige el ángulo","选择角度","각도를 정하세요")}</h2><p><span id="aim-preview"></span></p><label class="angle-control" for="launch-angle"><b>${tr("Launch angle","発射角度","Ángulo de tiro","发射角度","발사 각도")}</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">${tr("Launch!","打ち上げる！","¡Lanzar!","发射！","발사!")}</button></section>`, true);
+  renderWorld(`<section class="aim-controls"><h2>${tr("Set your angle","角度を決めよう","Elige el ángulo","选择角度","각도를 정하세요")}</h2><p>${tr("Power","パワー","Fuerza","力量","파워")} ${correct} · ${powerTier(correct)} · <span id="aim-preview"></span></p><label class="angle-control" for="launch-angle"><b>${tr("Launch angle","発射角度","Ángulo de tiro","发射角度","발사 각도")}</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">${tr("Launch!","打ち上げる！","¡Lanzar!","发射！","발사!")}</button></section>`, true);
   const slider = document.querySelector<HTMLInputElement>('#launch-angle')!;
   const update = () => {
     launchAngle = Number(slider.value);
@@ -754,6 +749,64 @@ const skySizes: Record<SkyKind, number> = {
 
 function verticalPixelsPerMeter(height: number) {
   return Math.min(7.5, Math.max(3.8, (height * 0.68) / 24));
+}
+
+function drawAmaterasuPowerGauge(context: CanvasRenderingContext2D, px: number, nameTop: number, width: number, baseScale: number, now: number) {
+  const barW = Math.min(138, Math.max(94, Math.round(255 * baseScale)));
+  const barH = 10;
+  const x = Math.max(8, Math.min(width - barW - 8, Math.round(px - barW / 2)));
+  const barY = Math.max(22, nameTop - 25);
+  const fillRatio = powerFillPercent(correct) / 100;
+  const maxed = correct >= 14;
+  context.save();
+  // Label above bar
+  const label = `${tr('POWER','パワー','FUERZA','力量','파워')} ${correct} · ${powerTier(correct)}`;
+  context.font = '900 11px system-ui';
+  context.textAlign = 'center';
+  context.lineWidth = 3.5;
+  context.strokeStyle = '#171526';
+  context.fillStyle = maxed ? '#ffe46b' : '#fff4cd';
+  context.strokeText(label, x + barW / 2, barY - 5);
+  context.fillText(label, x + barW / 2, barY - 5);
+  // Gauge track
+  if (maxed) {
+    context.shadowColor = '#ffbe3d';
+    context.shadowBlur = 10;
+  }
+  context.fillStyle = '#171526';
+  context.fillRect(x - 2, barY - 2, barW + 4, barH + 4);
+  context.shadowBlur = 0;
+  context.fillStyle = '#2d2240';
+  context.fillRect(x, barY, barW, barH);
+  // Gauge fill
+  const fillW = Math.round(barW * fillRatio);
+  if (fillW > 0) {
+    const grad = context.createLinearGradient(x, 0, x + barW, 0);
+    grad.addColorStop(0, '#52d7f0');
+    grad.addColorStop(0.55, '#ffc94a');
+    grad.addColorStop(1, '#ff5638');
+    context.fillStyle = grad;
+    context.fillRect(x, barY, fillW, barH);
+    context.fillStyle = 'rgba(255,255,255,0.32)';
+    context.fillRect(x, barY, fillW, 3);
+  }
+  // Crisp outer pixel border
+  context.strokeStyle = maxed ? '#ffd659' : '#fff4cd';
+  context.lineWidth = 1.5;
+  context.strokeRect(x - 1, barY - 1, barW + 2, barH + 2);
+  // +1 POWER pop animation
+  if (now - lastPowerUpAt < 750) {
+    const pop = (now - lastPowerUpAt) / 750;
+    context.globalAlpha = Math.max(0, 1 - pop);
+    context.font = '900 14px system-ui';
+    context.lineWidth = 4;
+    context.strokeStyle = '#171526';
+    context.fillStyle = '#ffe15c';
+    const popY = Math.max(14, barY - 18 - pop * 18);
+    context.strokeText(`+1 ${tr('POWER!','パワー!','¡FUERZA!','力量!','파워!')}`, x + barW / 2, popY);
+    context.fillText(`+1 ${tr('POWER!','パワー!','¡FUERZA!','力量!','파워!')}`, x + barW / 2, popY);
+  }
+  context.restore();
 }
 
 function drawPowerAura(context: CanvasRenderingContext2D, px: number, baseline: number, unit: number, now: number) {
@@ -1093,18 +1146,13 @@ function drawWorldSprites(camera: number) {
       context.lineWidth = 4;
       context.strokeStyle = '#21162d';
       context.fillStyle = '#fff4cd';
-      const top = Math.max(20, baseline - 248 * baseScale - 7);
+      const top = Math.max(48, baseline - 248 * baseScale - 7);
       context.strokeText(name,px,top);
       context.fillText(name,px,top);
-      if (ready && now - lastPowerUpAt < 750) {
-        const pop = (now - lastPowerUpAt) / 750;
-        context.globalAlpha = Math.max(0, 1 - pop);
-        context.font = '900 15px system-ui';
-        context.fillStyle = '#ffe15c';
-        context.strokeText(`+1 ${tr('POWER!','パワー!','¡FUERZA!','力量!','파워!')}`, px, Math.max(58, top - 16 - pop * 22));
-        context.fillText(`+1 ${tr('POWER!','パワー!','¡FUERZA!','力量!','파워!')}`, px, Math.max(58, top - 16 - pop * 22));
-      }
       context.restore();
+      if (ready) {
+        drawAmaterasuPowerGauge(context, px, top, width, baseScale, now);
+      }
     }
   });
 }

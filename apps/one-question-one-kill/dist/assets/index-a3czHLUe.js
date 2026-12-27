@@ -7,7 +7,7 @@
             <p>${y.picked()} · <b class="miss-text">${l?.text??y.skipped()}</b></p>
             <div class="study-options">${o.choices.map(m=>`<button lang="ja" data-review="${w}" data-answer="${m.id}">${m.text}</button>`).join("")}</div>
             <div class="study-key" hidden aria-live="polite"><p>${y.correct()} · <b lang="ja">${s.text}</b></p>
-            <p lang="ja">${o.explanation??""}</p></div></article>`}).join("")}</details>`:this.attempts.length?`<p class="all-clear">★ ${t("All correct!","全問正解！","¡Todo correcto!","全部答对！","모두 정답!")}</p>`:""}
+            <p lang="ja">${o.explanation??""}</p></div></article>`}).join("")}</details>`:this.attempts.length?`<p class="all-clear">★ ${t("All correct!","全問正解！","¡Todo correcto!","全部答对！","모두 정답!")}</p><div class="missed-empty">× ${n} · 0</div>`:""}
       ${e.length?`<details class="correct-review"><summary>✓ ${a} · ${e.length}</summary>
         ${e.map(({question:o})=>{const h=o.choices.find(w=>w.id===o.correctChoiceId);return`<article><h3 lang="ja">${o.prompt}</h3>
             <p class="correct-answer-line">✓ ${y.correct()} · <b class="correct-text" lang="ja">${h.text}</b></p>
