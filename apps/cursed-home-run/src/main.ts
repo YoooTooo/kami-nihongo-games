@@ -1,3 +1,4 @@
+import motionData from '../../../asset/charactor/motions.json';
 import { skyEffects, skyHeight, stageAt, stages, type SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
 import { StudyLog, bindLanguage, labels, languagePicker, tr } from '../../learning-ui/learning.js';
@@ -15,7 +16,8 @@ type TargetKind = 'cannon' | 'zora' | 'jelrinne';
 type QuestionLevel = 'N5' | 'N4' | 'N3';
 type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; loop?: boolean; landing?: { clip: MotionClip; image: HTMLImageElement }; landingStartedAt?: number; wasGrounded?: boolean; curseFlights?: { large: { clip: MotionClip; image: HTMLImageElement }; medium: { clip: MotionClip; image: HTMLImageElement }; small: { clip: MotionClip; image: HTMLImageElement } } };
 
-const motionCatalogUrl = new URL('../../../asset/charactor/motions.json', import.meta.url).href;
+// Keep the frame definitions in the JS bundle. Only images are fetched at play time.
+const motionClips = motionData.characters as Record<string,Record<string,MotionClip>>;
 const cannonImageUrls: Record<string, string> = {
   'cannon-standby': new URL('../../../asset/charactor/yuri-momoka/motions/cannon-standby.webp', import.meta.url).href,
   'cannon-loaded': new URL('../../../asset/charactor/yuri-momoka/motions/cannon-loaded.webp', import.meta.url).href,
@@ -72,8 +74,6 @@ let cannonApproachLoading = false;
 let cannonApproachFailed = false;
 let cannonApproachTarget = Infinity;
 let worldPixelsPerMeter = 25;
-let motionCatalog: { characters: Record<string, Record<string, MotionClip>> } | null = null;
-let motionCatalogLoad: Promise<{ characters: Record<string, Record<string, MotionClip>> }> | null = null;
 const motionImages = new Map<string, HTMLImageElement>();
 let worldCharacters: WorldCharacter[] = [];
 let teacherFlight: WorldCharacter | null = null;
@@ -110,6 +110,11 @@ function menu() {
   cannonTeacher = null;
   renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr('Pick the reading. Each hit adds distance!','読みを選ぼう。正解するほど遠くへ！','Elige la lectura. ¡Cada acierto suma distancia!','选出读音。答对越多，飞得越远！','읽는 법을 고르세요. 맞힐수록 멀리 날아요!')}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${tr('Kanji reading','漢字の読み','Lectura de kanji','汉字读音','한자 읽기')} · ${chargeDurationMs()/1000}s</p><a href="../../index.html">${labels.runner()}</a></div>`);
   bindTitleControls();
+  const loading = document.createElement('span');
+  loading.className = 'stage-loading';
+  loading.setAttribute('role','status');
+  loading.textContent = tr('Loading characters…','キャラを読み込み中…','Cargando personajes…','角色加载中…','캐릭터 불러오는 중…');
+  root.querySelector('.world')?.append(loading);
   void loadMenuArt();
 }
 
@@ -129,10 +134,19 @@ async function loadMenuArt() {
     const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'battle-ready'), loadWorldMotion('toyo-sensei', 'standby')]);
     if (phase !== 'MENU') return;
     worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
-    renderWorld(document.querySelector<HTMLElement>('.title-controls')?.outerHTML ?? '');
-    bindTitleControls();
+    root.querySelector('.stage-loading')?.remove();
     animateStandby();
-  } catch { /* Title art is optional if assets are unavailable. */ }
+  } catch (error) {
+    console.error(error);
+    if (phase==='MENU') {
+      root.querySelector('.stage-loading')?.remove();
+      const retry=document.createElement('button');
+      retry.className='btn';
+      retry.textContent=tr('Reload characters','キャラを再読み込み','Recargar personajes','重新加载角色','캐릭터 다시 불러오기');
+      retry.onclick=()=>menu();
+      root.querySelector('.title-controls')?.append(retry);
+    }
+  }
 }
 
 // Standby is a one-way sequence (curse, pain, recovery, rest).
@@ -166,6 +180,8 @@ function countdown() {
 function startCharge() {
   study.reset();
   phase = 'CHARGING';
+  void loadWorldMotion('toyo-sensei', 'flight').catch(()=>{ /* Retried at launch. */ });
+  void loadCannonClips().catch(()=>{ cannonLoad = null; });
   launchAngle = C.angleDeg;
   engine = new HomeRunEngine(Date.now());
   deck = new QuestionDeck(readingQuestions(selectedLevel), new SeededRandom(Date.now()));
@@ -207,7 +223,7 @@ async function loadChargeArt() {
     worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
     cancelAnimationFrame(raf);
     animateStandby();
-  } catch { /* Keep the quiz playable when decorative stage art fails to load. */ }
+  } catch (error) { console.error(error); }
 }
 
 function nextCharge() {
@@ -255,6 +271,16 @@ function tickCharge() {
   if (phase !== 'CHARGING') return;
   if (performance.now() >= chargeEnd) {
     phase = 'AIMING';
+    // Offer an angle that actually reaches the pair when possible. The
+    // slider can still be used to skip the cannon and go for distance.
+    if (correct > 0 && HomeRunEngine.previewFirstTarget(correct,launchAngle) !== 'hit') {
+      for (let angle:number = C.angleDeg - 1; angle >= C.minAngleDeg; angle--) {
+        if (HomeRunEngine.previewFirstTarget(correct,angle) === 'hit') {
+          launchAngle = angle;
+          break;
+        }
+      }
+    }
     renderLaunchAim();
     return;
   }
@@ -288,27 +314,42 @@ async function launch(angleDeg = launchAngle) {
   launchAngle = angleDeg;
   engine = new HomeRunEngine(Date.now());
   try {
-    const [amaterasu, standby, flight, large, medium, small, landing] = await Promise.all([
+    // A missing effect must never turn the launched teacher invisible.
+    const [amaterasu, standby, flight] = await Promise.all([
       loadWorldMotion('amaterasu', 'uppercut'),
       loadWorldMotion('toyo-sensei', 'standby'),
       loadWorldMotion('toyo-sensei', 'flight'),
-      loadWorldMotion('toyo-sensei', 'cursed-flight-large'),
-      loadWorldMotion('toyo-sensei', 'cursed-flight-medium'),
-      loadWorldMotion('toyo-sensei', 'cursed-flight-small'),
-      loadWorldMotion('toyo-sensei', 'roll-and-land'),
     ]);
     if (phase !== 'LAUNCH_ANIMATION') return;
     const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, launcherFrameMs, false);
     const teacher = makeWorldCharacter('toyo-sensei', 'standby', standby, launchPosition, 0, 90);
     teacherFlight = makeWorldCharacter('toyo-sensei', 'flight', flight, 0, 0, 105);
-    teacherFlight.landing = landing;
-    teacherFlight.curseFlights = { large, medium, small };
+    void attachFlightEffects(teacherFlight);
     worldCharacters = [launcher, teacher];
     renderWorld();
     playLaunchFrames(launcher, 0);
-  } catch {
-    startFlight();
+  } catch (error) {
+    if (phase !== 'LAUNCH_ANIMATION') return;
+    console.error(error);
+    phase = 'AIMING';
+    renderLaunchAim();
+    document.querySelector<HTMLElement>('#aim-preview')!.textContent = tr(
+      'Sprite unavailable. Tap launch to retry.','画像を読み込めません。もう一度打ち上げてください。',
+      'Error de imagen. Vuelve a lanzar.','图片加载失败，请重新发射。','이미지 오류. 다시 발사하세요.');
   }
+}
+
+async function attachFlightEffects(flight:WorldCharacter) {
+  const [large, medium, small, landing] = await Promise.all([
+    loadWorldMotion('toyo-sensei', 'cursed-flight-large').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'cursed-flight-medium').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'cursed-flight-small').catch(()=>null),
+    loadWorldMotion('toyo-sensei', 'roll-and-land').catch(()=>null),
+  ]);
+  if (teacherFlight !== flight) return;
+  if (landing) flight.landing = landing;
+  const normal = {image:flight.image,clip:flight.clip};
+  flight.curseFlights = {large:large ?? normal,medium:medium ?? normal,small:small ?? normal};
 }
 
 // The fist reaches the target on the eighth cel of the uppercut.
@@ -348,33 +389,27 @@ function makeWorldCharacter(character: string, motion: string, asset: { clip: Mo
   return { character, motion, clip: asset.clip, image: asset.image, worldX, worldY, startedAt: performance.now(), frameMs, loop };
 }
 
-async function loadWorldMotionCatalog() {
-  if (motionCatalog) return motionCatalog;
-  if (!motionCatalogLoad) {
-    motionCatalogLoad = fetch(motionCatalogUrl).then(async response => {
-      if (!response.ok) throw new Error(`Motion catalog request failed (${response.status})`);
-      return await response.json() as { characters: Record<string, Record<string, MotionClip>> };
-    });
-  }
-  motionCatalog = await motionCatalogLoad;
-  return motionCatalog;
-}
+const pendingArt = new Map<string,Promise<HTMLImageElement>>();
 
 async function loadWorldMotion(character: string, motion: string) {
-  const catalog = await loadWorldMotionCatalog();
-  const clip = catalog.characters[character]?.[motion];
+  const clip = motionClips[character]?.[motion];
   const key = `${character}/${motion}`;
   const url = gameMotionImageUrls[key];
   if (!clip || !url) throw new Error(`Motion is unavailable: ${key}`);
   let image = motionImages.get(clip.image);
   if (!image) {
-    image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const loaded = new Image();
-      loaded.onload = () => resolve(loaded);
-      loaded.onerror = () => reject(new Error(`Could not load motion image: ${key}`));
-      loaded.src = url;
-    });
-    motionImages.set(clip.image, image);
+    let request = pendingArt.get(key);
+    if (!request) {
+      request = new Promise<HTMLImageElement>((resolve,reject)=>{
+        const loaded = new Image();
+        loaded.onload = () => resolve(loaded);
+        loaded.onerror = () => reject(new Error('Could not load: '+key));
+        loaded.src = url;
+      }).finally(()=>pendingArt.delete(key));
+      pendingArt.set(key,request);
+    }
+    image = await request;
+    motionImages.set(clip.image,image);
   }
   return { clip, image };
 }
@@ -709,12 +744,7 @@ async function loadCannonClips() {
   if (cannonClips) return cannonClips;
   if (!cannonLoad) {
     cannonLoad = (async () => {
-      const response = await fetch(motionCatalogUrl);
-      if (!response.ok) throw new Error(`Motion catalog request failed (${response.status})`);
-      const catalog = await response.json() as {
-        characters?: { 'yuri-momoka'?: Record<string, MotionClip> };
-      };
-      const catalogClips = catalog.characters?.['yuri-momoka'];
+      const catalogClips = motionClips['yuri-momoka'];
       const ids = ['cannon-standby', 'cannon-loaded', 'cannon-teacher-launch', 'cannon-teacher-misfire'];
       if (!catalogClips || ids.some(id => !catalogClips[id])) {
         throw new Error('Yuri and Momoka cannon motions are missing from the catalog');

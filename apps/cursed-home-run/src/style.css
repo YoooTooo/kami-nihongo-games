@@ -131,3 +131,4 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
 #app .game-shell .play-controls .question-card h2[lang=ja]{font-size:clamp(30px,8vw,40px);line-height:1.15;margin:4px 0 10px}
 #app .game-shell .play-controls .question-card .choices button.choice{font-size:clamp(17px,4.6vw,21px)}
 #app .game-shell .play-controls .question-card .answer-explanation{font-size:17px}
+.world .stage-loading{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;padding:8px 12px;background:#171526e8;color:#fff4cd;border:2px solid #fff4cd;font-weight:800}
