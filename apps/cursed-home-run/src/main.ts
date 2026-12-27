@@ -313,7 +313,7 @@ function nextCharge() {
 
 function renderCharge() {
   if (!current) return;
-  renderWorld(`<section class="question-card">${quizTimerStrip(chargeRemainingMs(), chargeDurationMs(), 10)}<div class="study-level">${selectedLevel}</div><h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
+  renderWorld(`<section class="question-card"><div class="quiz-meters">${quizTimerStrip(chargeRemainingMs(), chargeDurationMs(), 10)}${quizPowerStrip()}</div><h2 lang="ja">${current.prompt}</h2><div class="choices">${current.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${answered ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>${answered && current.explanation ? `<p class="answer-explanation" lang="ja">${current.explanation}</p>` : ''}<p class="feedback">${feedback}</p></section>`);
   root.querySelectorAll<HTMLButtonElement>('[data-id]').forEach(button => {
     button.onclick = () => chargeAnswer(button.dataset.id!);
   });
@@ -384,20 +384,19 @@ function powerFillPercent(count: number) {
 function quizTimerStrip(remMs: number, totalMs: number, urgentSec: number) {
   const sec = Math.max(0, Math.ceil(remMs / 1000));
   const pct = Math.max(0, Math.min(100, (remMs / totalMs) * 100));
-  return `<div class="quiz-timer-strip ${sec <= urgentSec ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="quiz-timer-strip" aria-live="off"><div class="quiz-timer-track"><i id="quiz-time-bar" style="width:${pct.toFixed(1)}%"></i></div><strong id="quiz-time">${sec}s</strong></div>`;
+  return `<div class="quiz-timer-strip ${sec <= urgentSec ? 'urgent' : ''} ${answered ? 'paused' : ''}" id="quiz-timer-strip" aria-live="off"><span class="quiz-meter-tag">${tr('TIME','時間','TIEMPO','时间','시간')}</span><div class="quiz-timer-track"><i id="quiz-time-bar" style="width:${pct.toFixed(1)}%"></i></div><strong id="quiz-time">${sec}s</strong></div>`;
+}
+
+function quizPowerStrip() {
+  const speed = Math.round(HomeRunEngine.launchSpeed(correct));
+  return `<div class="quiz-power-strip ${correct >= 14 ? 'maxed' : ''}" aria-live="off"><span class="quiz-meter-tag">${tr('PWR','パワー','FUERZA','力量','파워')}</span><div class="quiz-power-track"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div><strong>${correct} · ${powerTier(correct)} (${speed})</strong></div>`;
 }
 
 function stageOverlayHud() {
-  if (phase === 'CHARGING' || phase === 'AIMING') {
-    const speed = Math.round(HomeRunEngine.launchSpeed(correct));
-    const sec = phase === 'CHARGING' ? Math.max(0, Math.ceil(chargeRemainingMs() / 1000)) : 0;
-    const showFinal = phase === 'CHARGING' && sec >= 1 && sec <= 5;
-    return `<div class="stage-overlay-hud" aria-live="off">
-      <div class="stage-power-box ${correct >= 14 ? 'maxed' : ''}">
-        <div class="stage-power-head"><small>${tr('POWER','パワー','FUERZA','力量','파워')}</small><strong>${correct} · ${powerTier(correct)}</strong><em>${speed}m/s</em></div>
-        <div class="stage-power-bar"><i style="width:${powerFillPercent(correct).toFixed(1)}%"></i></div>
-      </div>
-    </div>${phase === 'CHARGING' ? `<div class="stage-final-count ${showFinal ? 'pop' : ''}" id="stage-final-count" data-sec="${showFinal ? sec : ''}" ${showFinal ? '' : 'hidden'} aria-live="polite">${showFinal ? sec : ''}</div>` : ''}`;
+  if (phase === 'CHARGING') {
+    const sec = Math.max(0, Math.ceil(chargeRemainingMs() / 1000));
+    const showFinal = sec >= 1 && sec <= 5;
+    return `<div class="stage-final-count ${showFinal ? 'pop' : ''}" id="stage-final-count" data-sec="${showFinal ? sec : ''}" ${showFinal ? '' : 'hidden'} aria-live="polite">${showFinal ? sec : ''}</div>`;
   }
   return '';
 }
@@ -452,7 +451,7 @@ function tickCharge() {
 
 function renderLaunchAim() {
   if (phase !== 'AIMING') return;
-  renderWorld(`<section class="aim-controls"><h2>${tr("Set your angle","角度を決めよう","Elige el ángulo","选择角度","각도를 정하세요")}</h2><p>${tr("Power","パワー","Fuerza","力量","파워")} ${correct} · <span id="aim-preview"></span></p><label class="angle-control" for="launch-angle"><b>${tr("Launch angle","発射角度","Ángulo de tiro","发射角度","발사 각도")}</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">${tr("Launch!","打ち上げる！","¡Lanzar!","发射！","발사!")}</button></section>`, true);
+  renderWorld(`<section class="aim-controls"><div class="quiz-meters">${quizPowerStrip()}</div><h2>${tr("Set your angle","角度を決めよう","Elige el ángulo","选择角度","각도를 정하세요")}</h2><p><span id="aim-preview"></span></p><label class="angle-control" for="launch-angle"><b>${tr("Launch angle","発射角度","Ángulo de tiro","发射角度","발사 각도")}</b><output id="angle-output">${launchAngle}°</output><input id="launch-angle" type="range" min="${C.minAngleDeg}" max="${C.maxAngleDeg}" value="${launchAngle}"></label><button class="btn" id="launch">${tr("Launch!","打ち上げる！","¡Lanzar!","发射！","발사!")}</button></section>`, true);
   const slider = document.querySelector<HTMLInputElement>('#launch-angle')!;
   const update = () => {
     launchAngle = Number(slider.value);
@@ -1094,7 +1093,7 @@ function drawWorldSprites(camera: number) {
       context.lineWidth = 4;
       context.strokeStyle = '#21162d';
       context.fillStyle = '#fff4cd';
-      const top = Math.max(66, baseline - 248 * baseScale - 7);
+      const top = Math.max(20, baseline - 248 * baseScale - 7);
       context.strokeText(name,px,top);
       context.fillText(name,px,top);
       if (ready && now - lastPowerUpAt < 750) {

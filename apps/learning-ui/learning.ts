@@ -97,6 +97,9 @@ export class StudyLog {
   private missed() {
     return this.attempts.filter(item => item.choiceId !== item.question.correctChoiceId);
   }
+  private solved() {
+    return this.attempts.filter(item => item.choiceId === item.question.correctChoiceId);
+  }
   add(question:Question,choiceId?:string|null) {
     this.attempts.push({question,choiceId:choiceId || null});
   }
@@ -104,12 +107,14 @@ export class StudyLog {
   // Only scores go into the share sheet. Answers stay on this device.
   resultTools() {
     const missed = this.missed();
-    const review = tr('Review mistakes','まちがえた問題を復習','Repasar errores','复习错题','오답 복습');
+    const solved = this.solved();
+    const reviewMissed = tr('Review mistakes','まちがえた問題を復習','Repasar errores','复习错题','오답 복습');
+    const reviewSolved = tr('Review correct answers','正解の問題を復習','Repasar aciertos','复习答对的题','맞힌 문제 복습');
     return `<section class="study-tools">
       <button class="share-achievement" id="share" type="button">↗ ${labels.share()}</button>
       <div class="share-links"><button id="copy-score">${labels.copy()}</button><a id="share-x" target="_blank" rel="noopener noreferrer">X</a><a id="share-line" target="_blank" rel="noopener noreferrer">LINE</a></div>
       <div id="share-status" role="status"></div>
-      ${missed.length ? `<details class="missed"><summary>${review} · ${missed.length}</summary>
+      ${missed.length ? `<details class="missed"><summary>× ${reviewMissed} · ${missed.length}</summary>
         ${missed.map(({question,choiceId},i)=>{
           const answer = question.choices.find(c=>c.id === question.correctChoiceId)!;
           const picked = question.choices.find(c=>c.id === choiceId);
@@ -119,6 +124,13 @@ export class StudyLog {
             <div class="study-key" hidden aria-live="polite"><p>${labels.correct()} · <b lang="ja">${answer.text}</b></p>
             <p lang="ja">${question.explanation ?? ''}</p></div></article>`;
         }).join('')}</details>` : this.attempts.length ? `<p class="all-clear">★ ${tr('All correct!','全問正解！','¡Todo correcto!','全部答对！','모두 정답!')}</p>` : ''}
+      ${solved.length ? `<details class="correct-review"><summary>✓ ${reviewSolved} · ${solved.length}</summary>
+        ${solved.map(({question})=>{
+          const answer = question.choices.find(c=>c.id === question.correctChoiceId)!;
+          return `<article><h3 lang="ja">${question.prompt}</h3>
+            <p class="correct-answer-line">✓ ${labels.correct()} · <b class="correct-text" lang="ja">${answer.text}</b></p>
+            ${question.explanation ? `<p class="correct-explanation" lang="ja">${question.explanation}</p>` : ''}</article>`;
+        }).join('')}</details>` : ''}
     </section>`;
   }
 
@@ -166,8 +178,9 @@ export class StudyLog {
       try { await navigator.share({title:document.title,text:score,...(url ? {url} : {})}); }
       catch(e) { if (!(e instanceof DOMException && e.name==='AbortError')) await copy(); }
     };
-    const details = tools.querySelector('details');
-    if(details) details.ontoggle=()=>{if(details.open)details.scrollIntoView({block:'start'});};
+    tools.querySelectorAll('details').forEach(details => {
+      details.ontoggle = () => { if (details.open) details.scrollIntoView({block:'start'}); };
+    });
   }
 }
 
