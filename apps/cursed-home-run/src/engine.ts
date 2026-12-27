@@ -1,7 +1,7 @@
 import { passSkyTarget, skyTarget, type SkyTarget } from './sky.js';
 import {clamp,SeededRandom} from '@kami-nihongo/game-core';import {HOME_RUN_CONFIG as C} from './config.js';
 const targetOrder = ['cannon', 'zora', 'jelrinne'] as const;
-export type FinishReason='stopped'|'no-energy'|'flight-limit'|'active-limit';
+export type FinishReason='stopped'|'flight-limit'|'active-limit';
 export type FlightState={x:number;y:number;vx:number;vy:number;grounded:boolean;distance:number;curse:number;boosts:number;flightTime:number;activeTime:number;encounters:number;finished:boolean;fullyPurified:boolean;finishReason:FinishReason|null};
 export class HomeRunEngine{
  readonly state:FlightState={x:0,y:0,vx:0,vy:0,grounded:true,distance:0,curse:C.curseStart,boosts:0,flightTime:0,activeTime:0,encounters:0,finished:false,fullyPurified:false,finishReason:null};private stopTime=0;private targets:number[]=[];private targetIndex=0;
@@ -21,7 +21,7 @@ export class HomeRunEngine{
  }
 
  constructor(seed=1){this.skyRandom=new SeededRandom(seed+31);const random=new SeededRandom(seed);let x:number=C.firstCannon;while(this.targets.length<C.maxEncounters){this.targets.push(x);x+=random.int(130,190)}}
- launch(correct:number,angleDeg:number=C.angleDeg){if(correct<=0){this.end('no-energy');return}const speed=Math.min(95,C.baseSpeed+C.speedPerAnswer*correct),angle=clamp(angleDeg,C.minAngleDeg,C.maxAngleDeg)*Math.PI/180;Object.assign(this.state,{vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),grounded:false})}
+ launch(correct:number,angleDeg:number=C.angleDeg){const speed=correct<=0 ? 12 : Math.min(95,C.baseSpeed+C.speedPerAnswer*correct),angle=clamp(angleDeg,C.minAngleDeg,C.maxAngleDeg)*Math.PI/180;Object.assign(this.state,{vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),grounded:false})}
  nextTarget() {
    return this.state.fullyPurified || this.state.finished ? Infinity : this.targets[this.targetIndex] ?? Infinity;
  }

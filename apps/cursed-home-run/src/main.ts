@@ -298,7 +298,7 @@ function renderLaunchAim() {
     launchAngle = Number(slider.value);
     document.querySelector<HTMLOutputElement>('#angle-output')!.value = `${launchAngle}°`;
     const preview = HomeRunEngine.previewFirstTarget(correct, launchAngle);
-    document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? tr("No launch power","パワー不足","Sin fuerza","力量不足","파워 부족") : preview === 'hit' ? tr(`${C.firstCannon}m: In range`,`${C.firstCannon}mの大砲に届く！`,`${C.firstCannon} m: al alcance`,`${C.firstCannon}米：可命中`,`${C.firstCannon}m 명중 가능`) : preview === 'over' ? tr("Flies over","大砲を飛び越える","Pasa por encima","飞过大炮","대포를 넘어갑니다") : tr("Falls short","大砲まで届かない","No llega","距离不足","거리가 부족해요");
+    document.querySelector<HTMLElement>('#aim-preview')!.textContent = correct <= 0 ? tr("Short hop","パワー0でも少し飛びます","Vuelo corto","轻轻飞起","짧은 비행") : preview === 'hit' ? tr(`${C.firstCannon}m: In range`,`${C.firstCannon}mの大砲に届く！`,`${C.firstCannon} m: al alcance`,`${C.firstCannon}米：可命中`,`${C.firstCannon}m 명중 가능`) : preview === 'over' ? tr("Flies over","大砲を飛び越える","Pasa por encima","飞过大炮","대포를 넘어갑니다") : tr("Falls short","大砲まで届かない","No llega","距离不足","거리가 부족해요");
     const line = document.querySelector<HTMLElement>('.aim-trajectory');
     if (line) line.style.transform = `rotate(${-launchAngle}deg)`;
   };
@@ -365,7 +365,7 @@ function playLaunchFrames(launcher: WorldCharacter, frameIndex: number) {
   setTimeout(() => playLaunchFrames(launcher, frameIndex + 1), launcher.frameMs);
 }
 
-function startFlight(launcher?: WorldCharacter) {
+function startFlight(launcher: WorldCharacter) {
   if (!engine || phase !== 'LAUNCH_ANIMATION') return;
   engine.launch(correct, launchAngle);
   if (engine.state.finished) {
@@ -378,7 +378,7 @@ function startFlight(launcher?: WorldCharacter) {
     teacherFlight.wasGrounded = false;
     delete teacherFlight.landingStartedAt;
   }
-  worldCharacters = launcher ? [launcher] : [];
+  worldCharacters = [launcher];
   last = performance.now();
   accumulator = 0;
   renderWorld();
@@ -689,6 +689,21 @@ function drawWorldSprites(camera: number) {
       : rawPy;
     context.drawImage(image, frame.x, frame.y, frame.w, frame.h, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * verticalScale, frame.w * scale, frame.h * verticalScale);
     context.globalAlpha = 1;
+    if (phase === 'CHARGING' || phase === 'AIMING') {
+      const name = ready
+        ? tr('Amaterasu','アマテラス','Amaterasu','天照','아마테라스')
+        : tr('Toyo Sensei','トヨ先生','Profe Toyo','老师','토요 선생님');
+      context.save();
+      context.font = 'bold 12px system-ui';
+      context.textAlign = 'center';
+      context.lineWidth = 4;
+      context.strokeStyle = '#21162d';
+      context.fillStyle = '#fff4cd';
+      const top = Math.max(16,baseline-248*baseScale-7);
+      context.strokeText(name,px,top);
+      context.fillText(name,px,top);
+      context.restore();
+    }
   });
 }
 
