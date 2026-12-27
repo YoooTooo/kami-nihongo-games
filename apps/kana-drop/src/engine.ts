@@ -255,8 +255,18 @@ export class KanaDropEngine {
           this.currentQuestion = this.deck.next();
         }
         this.respawnSameQuestion = false;
+        if (this.objects.length > 0) {
+          events.push({
+            type: 'wave_cleared',
+            objects: this.objects.map((o) => ({ x: o.x, y: o.y })),
+          });
+          this.objects = [];
+        }
         this.spawnWaveForCurrentQuestion();
       }
+    } else if (!this.objects.some((o) => o.isCorrect)) {
+      // Defensive invariant: never leave an active round without the correct tile
+      this.spawnWaveForCurrentQuestion();
     }
 
     // Move falling objects
@@ -461,8 +471,18 @@ export class KanaDropEngine {
       laneXs[correctLaneIndex] = clamp(laneXs[correctLaneIndex]!, reachable.minX, reachable.maxX);
     }
 
-    // Build staggered release order so objects don't form an impassable wall
+    // Build a compact stagger so the entire wave enters together cleanly,
+    // and ALWAYS place the correct tile in the front (slot 0 or 1) so it is
+    // immediately visible alongside the first tiles rather than hidden off-screen.
     const order = this.random.shuffle(Array.from({ length: totalCount }, (_, i) => i));
+    if (order[correctLaneIndex]! > 1) {
+      const frontSlot = this.random.int(0, Math.min(1, totalCount - 1));
+      const swapIdx = order.indexOf(frontSlot);
+      if (swapIdx >= 0) {
+        order[swapIdx] = order[correctLaneIndex]!;
+        order[correctLaneIndex] = frontSlot;
+      }
+    }
     const distractorQueue = [...distractors];
 
     const spawned: FallingObject[] = [];
@@ -496,7 +516,7 @@ export class KanaDropEngine {
 
       const speedVariance = isCorrect
         ? 1
-        : 0.94 + this.random.next() * (C.maxFallSpeedFactor - 0.94);
+        : 0.96 + this.random.next() * (C.maxFallSpeedFactor - 0.96);
 
       spawned.push({
         id: this.nextObjectId++,
@@ -529,9 +549,7 @@ export class KanaDropEngine {
       }
     }
 
-    // Keep any still-falling wrong tiles (from a missed-correct respawn) clear of new correct tile
-    const activeWrong = this.objects.filter((o) => !o.isCorrect);
-    this.objects = [...activeWrong, ...spawned];
+    this.objects = spawned;
   }
 
   private intersectsPlayer(obj: FallingObject, radiusX: number, radiusY: number): boolean {

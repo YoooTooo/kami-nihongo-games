@@ -54,7 +54,7 @@ export const GAME_CONFIG = {
   // Reachability safety margin so the correct object is ALWAYS catchable
   reachReactionMarginSec: 0.32,
   reachSafetyFactor: 0.72,
-  maxFallSpeedFactor: 1.08, // small variance for wrong items only
+  maxFallSpeedFactor: 1.02, // gentle variance so wrong tiles never far outrace the answer
 
   // Core game parameters
   roundDurationSec: 60,
@@ -62,8 +62,8 @@ export const GAME_CONFIG = {
   basePoints: 100,
   countdownStepSec: 0.72,
   countdownGoSec: 0.5,
-  nextWaveDelaySec: 0.28,
-  respawnAfterMissDelaySec: 0.22,
+  nextWaveDelaySec: 0.25,
+  respawnAfterMissDelaySec: 0.18,
   maxDeltaSec: 0.05,
 
   // Combo & score multiplier curve
@@ -83,7 +83,7 @@ export const GAME_CONFIG = {
       fallSpeed: 155,
       objectCount: 3,
       similarChance: 0.25,
-      staggerSec: 0.22,
+      staggerSec: 0.07,
     },
     {
       level: 2,
@@ -92,7 +92,7 @@ export const GAME_CONFIG = {
       fallSpeed: 185,
       objectCount: 3,
       similarChance: 0.45,
-      staggerSec: 0.2,
+      staggerSec: 0.065,
     },
     {
       level: 3,
@@ -101,7 +101,7 @@ export const GAME_CONFIG = {
       fallSpeed: 215,
       objectCount: 4,
       similarChance: 0.65,
-      staggerSec: 0.18,
+      staggerSec: 0.06,
     },
     {
       level: 4,
@@ -110,7 +110,7 @@ export const GAME_CONFIG = {
       fallSpeed: 245,
       objectCount: 4,
       similarChance: 0.82,
-      staggerSec: 0.16,
+      staggerSec: 0.055,
     },
     {
       level: 5,
@@ -119,7 +119,7 @@ export const GAME_CONFIG = {
       fallSpeed: 272,
       objectCount: 5,
       similarChance: 0.95,
-      staggerSec: 0.14,
+      staggerSec: 0.05,
     },
   ] as readonly DifficultyStage[],
 

@@ -388,6 +388,12 @@ describe('KanaDropEngine core gameplay', () => {
         const snap = engine.getSnapshot();
         const correct = snap.objects.find((o) => o.isCorrect);
         expect(correct).toBeDefined();
+        expect(correct!.text).toBe(snap.currentQuestion!.answer);
+
+        // Correct tile must spawn right near the top alongside the front of the wave
+        const leadingY = Math.max(...snap.objects.map((o) => o.y));
+        expect(leadingY - correct!.y).toBeLessThanOrEqual(25);
+        expect(correct!.y).toBeGreaterThanOrEqual(-70);
 
         // Verify horizontal distance is strictly reachable before it reaches catch Y
         const timeToReachCatchY = (C.playerY - correct!.y) / correct!.vy;

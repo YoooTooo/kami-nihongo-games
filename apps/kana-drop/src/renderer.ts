@@ -415,12 +415,13 @@ export class GameRenderer {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Map logical world (480 x 640) cleanly to canvas with letterbox-free cover fit
+    // Map logical world (480 x 640) cleanly to canvas, anchoring ground to bottom
     const scaleX = cssW / C.worldWidth;
     const scaleY = cssH / C.worldHeight;
     const worldScale = Math.min(scaleX, scaleY);
     const offsetX = (cssW - C.worldWidth * worldScale) / 2;
-    const offsetY = (cssH - C.worldHeight * worldScale) / 2;
+    const offsetY = cssH - C.worldHeight * worldScale;
+    const topLogicalY = -offsetY / worldScale;
 
     // Fill outer backdrop with mode background so there are never black bars
     this.drawBackdrop(ctx, cssW, cssH, snapshot.mode, snapshot.combo);
@@ -439,7 +440,7 @@ export class GameRenderer {
 
     this.drawGroundStrip(ctx, snapshot.combo);
     this.drawFeverAura(ctx, snapshot);
-    this.drawFallingObjects(ctx, snapshot.objects);
+    this.drawFallingObjects(ctx, snapshot.objects, topLogicalY);
     this.drawPlayer(ctx, snapshot);
     this.drawRings(ctx);
     this.drawCatchZooms(ctx);
@@ -553,9 +554,13 @@ export class GameRenderer {
     ctx.fill();
   }
 
-  private drawFallingObjects(ctx: CanvasRenderingContext2D, objects: readonly FallingObject[]): void {
+  private drawFallingObjects(
+    ctx: CanvasRenderingContext2D,
+    objects: readonly FallingObject[],
+    topLogicalY: number,
+  ): void {
     for (const obj of objects) {
-      if (obj.y < -obj.height - 20) continue;
+      if (obj.y < topLogicalY - obj.height - 20) continue;
       const palette = TILE_PALETTES[obj.styleVariant % TILE_PALETTES.length]!;
       const swayX = this.reducedMotion
         ? 0
