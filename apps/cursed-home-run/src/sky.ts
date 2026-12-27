@@ -26,16 +26,16 @@ export function airPose(kind:SkyKind, seconds:number, frames:number, fps:number,
 export type SkyKind = keyof typeof skyEffects;
 type Stage = {at:number; name:string; objects:readonly SkyKind[]};
 
-// Preserve the runner's route, compressed to home-run distances.
+// Preserve the runner's route, spaced so each stage completes 3 full background loops.
 export const stages:readonly Stage[] = [
-  {at:0,   name:'神社', objects:['lantern','plane']},
-  {at:60,  name:'桜並木', objects:['balloon','blossom']},
-  {at:130, name:'北斎の波', objects:['bird','kite','crow']},
-  {at:210, name:'富士山', objects:['cloud','kite']},
-  {at:310, name:'田舎のホラー', objects:['ufo','crow']},
-  {at:420, name:'京都', objects:['drone','lantern','plane']},
-  {at:545, name:'黄泉の国', objects:['ghost']},
-  {at:685, name:'仙人の里', objects:['fox','tengu','tanuki','dragon']},
+  {at:0,    name:'神社', objects:['lantern','plane']},
+  {at:150,  name:'桜並木', objects:['balloon','blossom']},
+  {at:300,  name:'北斎の波', objects:['bird','kite','crow']},
+  {at:450,  name:'富士山', objects:['cloud','kite']},
+  {at:600,  name:'田舎のホラー', objects:['ufo','crow']},
+  {at:750,  name:'京都', objects:['drone','lantern','plane']},
+  {at:900,  name:'黄泉の国', objects:['ghost']},
+  {at:1050, name:'仙人の里', objects:['fox','tengu','tanuki','dragon']},
 ];
 
 export const skyHeight = 7;

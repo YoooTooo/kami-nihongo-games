@@ -147,6 +147,10 @@ function handleExitClick() {
 
 const launchPosition = 12;
 const launcherFrameMs = 90;
+const groundRatio = 0.9;
+const groundBottomPct = Math.round((1 - groundRatio) * 100);
+const stageBackgroundLoops = 3;
+const groundBgAspect = 1200 / 628;
 
 function cameraForFlight(x: number) {
   return x;
@@ -748,6 +752,70 @@ function stageName(index:number) {
   return 'STAGE '+(index+1)+' · '+names[index]+' · '+stage.at+'m';
 }
 
+function drawWaveStageBridge(context: CanvasRenderingContext2D, ground: number, width: number, height: number, scrollPx: number, alpha: number) {
+  if (alpha <= 0.02) return;
+  const plankW = 46;
+  const offset = ((scrollPx % plankW) + plankW) % plankW;
+  const deckDepth = Math.max(16, height - ground);
+  const beamY = Math.min(height - 7, ground + Math.max(14, Math.round(deckDepth * 0.68)));
+  const rivetY = ground + Math.min(18, Math.max(9, Math.round(deckDepth * 0.42)));
+  context.save();
+  context.globalAlpha = alpha;
+  // Ported from Amaterasu Learning Runner's Hokusai wave stage wooden bridge.
+  context.fillStyle = '#241711';
+  context.fillRect(0, ground - 5, width, height - ground + 5);
+  context.fillStyle = '#ad7746';
+  context.fillRect(0, ground - 4, width, 6);
+  for (let x = -offset - plankW; x < width + plankW; x += plankW) {
+    const alternate = Math.floor((x + offset) / plankW) % 2 === 0;
+    context.fillStyle = alternate ? '#704525' : '#80512c';
+    context.fillRect(x, ground + 2, plankW - 2, height - ground - 2);
+    context.strokeStyle = 'rgba(36,19,12,.48)';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(x + plankW - 2, ground + 2);
+    context.lineTo(x + plankW - 2, height);
+    context.stroke();
+    context.fillStyle = 'rgba(230,181,105,.22)';
+    context.fillRect(x + 5, ground + 8, plankW - 13, 2);
+  }
+  context.fillStyle = '#3b2418';
+  context.fillRect(0, beamY, width, 7);
+  context.fillStyle = '#bb8150';
+  context.fillRect(0, beamY, width, 2);
+  const rivetOffset = ((scrollPx % 92) + 92) % 92;
+  for (let x = -rivetOffset; x < width + 92; x += 92) {
+    context.fillStyle = '#d2a16b';
+    context.beginPath();
+    context.arc(x + 23, rivetY, 2.2, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
+}
+
+function drawSageCloudPath(context: CanvasRenderingContext2D, ground: number, width: number, scrollPx: number, alpha: number) {
+  if (alpha <= 0.02) return;
+  const spacing = 36;
+  const offset = (((scrollPx * 0.35) % spacing) + spacing) % spacing;
+  context.save();
+  context.globalAlpha = alpha;
+  context.shadowColor = 'rgba(205,239,255,.7)';
+  context.shadowBlur = 12;
+  context.fillStyle = 'rgba(246,252,255,.88)';
+  context.fillRect(0, ground - 3, width, 18);
+  for (let x = -offset - spacing; x < width + spacing; x += spacing) {
+    context.beginPath();
+    context.arc(x, ground + 3, 14, 0, Math.PI * 2);
+    context.arc(x + 14, ground - 1, 11, 0, Math.PI * 2);
+    context.arc(x + 27, ground + 5, 13, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.shadowBlur = 0;
+  context.fillStyle = 'rgba(157,217,239,.72)';
+  context.fillRect(0, ground + 14, width, 3);
+  context.restore();
+}
+
 function drawWorldSprites(camera: number) {
   const canvas = document.querySelector<HTMLCanvasElement>('#world-sprites');
   const world = canvas?.parentElement;
@@ -772,7 +840,12 @@ function drawWorldSprites(camera: number) {
   }
   world.classList.toggle('high-altitude', highAltitude);
   world.classList.toggle('cannon-behind', Boolean(cannonVisual && (phase === 'CANNON_SETUP' || phase === 'BONUS' || (phase === 'CANNON_RESULT' && cannonVisual.compositeTeacher))));
-  world.style.backgroundPositionX = `calc(50% - ${width * 0.28 + camera * worldPixelsPerMeter * 0.45}px)`;
+  // Scroll each stage's ground backdrop through exactly 3 full tile loops across its distance span.
+  const tileWidth = height * 1.05 * groundBgAspect;
+  const stageStart = stages[stage]!.at;
+  const stageSpan = stage + 1 < stages.length ? stages[stage + 1]!.at - stageStart : 150;
+  const stageScrollPx = Math.max(0, (camera - stageStart) / stageSpan) * stageBackgroundLoops * tileWidth;
+  world.style.backgroundPositionX = `calc(50% - ${width * 0.28 + stageScrollPx}px)`;
   const skyBackdrop = world.querySelector<HTMLElement>('#sky-backdrop');
   if (skyBackdrop) {
     skyBackdrop.style.opacity = skyOpacity.toFixed(3);
@@ -782,10 +855,12 @@ function drawWorldSprites(camera: number) {
   const context = canvas.getContext('2d');
   if (!context) return;
   context.clearRect(0, 0, width, height);
-  const baseline = height * 0.82;
+  const baseline = height * groundRatio;
   const unit = worldSpriteScale(world);
   if (skyOpacity > 0.1) drawWindStreaks(context, width, height, skyOpacity);
   if (skyOpacity > 0.12 || engine?.lastAirHit) drawSky(context, camera, baseline, unit, skyOpacity);
+  if (stage === 2) drawWaveStageBridge(context, baseline, width, height, camera * worldPixelsPerMeter, 1 - skyOpacity);
+  else if (stage === 7) drawSageCloudPath(context, baseline, width, camera * worldPixelsPerMeter, 1 - skyOpacity);
   const line = world.querySelector<HTMLElement>('.aim-trajectory');
   if (line) {
     const originX = launchPosition * worldPixelsPerMeter;
@@ -877,9 +952,10 @@ function drawWorldSprites(camera: number) {
       && !reduceMovement.matches;
     const verticalScale = breathing ? scale * (1 + .009 * Math.sin(now * Math.PI / 1900)) : scale;
     const rawPy = baseline - character.worldY * verticalPixelsPerMeter(height);
-    // Correct known transparent foot padding on Zora clips so feet/wheels touch the road.
-    const footPadPx = character.character === 'zora' && character.motion === 'scooter-attack' ? 14
-      : character.character === 'zora' && character.motion === 'battle-ready' ? 8 : 0;
+    // Correct known transparent foot padding so feet/wheels sit firmly on the road.
+    const footPadPx = character.character === 'zora' && character.motion === 'scooter-attack' ? 18
+      : character.character === 'zora' && character.motion === 'battle-ready' ? 10
+      : character.character === 'amaterasu' && character.motion === 'uppercut' ? 3 : 0;
     // Project altitude from the feet. Flight origins are at the centre of
     // the artwork, while the roll and the idle pose are anchored at the feet.
     const py = isTeacherFlight && !isGroundPose
@@ -1012,7 +1088,7 @@ function drawCannonFrame(visual: CannonVisual) {
   const anchorWorldX = visual.worldX ?? (launchPosition + (engine?.state.x ?? 0));
   const anchorX = (anchorWorldX - camera) * worldPixelsPerMeter;
   canvas.style.left = `${anchorX - frame.originX * scale}px`;
-  canvas.style.bottom = `calc(18% - ${(frame.h - frame.originY + footShiftPx) * scale}px)`;
+  canvas.style.bottom = `calc(${groundBottomPct}% - ${(frame.h - frame.originY + footShiftPx) * scale}px)`;
   const context = canvas.getContext('2d');
   if (!context) return;
   const image = cannonImages.get(visual.clip.image);
