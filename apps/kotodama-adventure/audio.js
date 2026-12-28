@@ -1,11 +1,12 @@
 const SE_ROOT = '../../asset/audio/SE/'
 const FILES = {
-  click: ['click.mp3', 0.45],
-  jump: ['jump.mp3', 0.42],
-  land: ['landing.mp3', 0.25],
-  correct: ['correct_answer.mp3', 0.55],
-  wrong: ['kurai.mp3', 0.38],
-  fall: ['kurai.mp3', 0.32]
+  click: ['click.mp3', 0.42],
+  jump: ['jump.mp3', 0.38],
+  land: ['landing.mp3', 0.22],
+  correct: ['correct_answer.mp3', 0.52],
+  wrong: ['kurai.mp3', 0.34],
+  hurt: ['kurai.mp3', 0.42],
+  fall: ['kurai.mp3', 0.30],
 }
 
 const cache = new Map()
@@ -72,10 +73,21 @@ export const sfx = {
   land: () => playFile('land'),
   correct: () => playFile('correct'),
   wrong: () => playFile('wrong'),
+  hurt: () => playFile('hurt'),
   fall: () => playFile('fall'),
-  bump: () => tone([[330, 0.07, 0.1, 'square'], [523, 0.09, 0.09, 'triangle']]),
-  checkpoint: () => tone([[523, 0.09, 0.08], [659, 0.09, 0.08], [784, 0.18, 0.09]]),
-  clear: () => tone([[523, 0.1, 0.09], [659, 0.1, 0.09], [784, 0.1, 0.09], [1046, 0.28, 0.1]]),
+  bump: () => tone([[330, 0.06, 0.09, 'square'], [523, 0.08, 0.09, 'triangle']]),
+  attack: () => tone([[480, 0.05, 0.07, 'sawtooth'], [320, 0.06, 0.05, 'triangle']]),
+  special: () => tone([[523, 0.07, 0.09, 'triangle'], [784, 0.09, 0.09, 'sine'], [1046, 0.14, 0.08, 'triangle']]),
+  stomp: () => tone([[280, 0.05, 0.09, 'square'], [560, 0.09, 0.08, 'triangle']]),
+  purify: () => tone([[587, 0.07, 0.08], [880, 0.11, 0.09], [1175, 0.14, 0.08]]),
+  breakObj: () => tone([[180, 0.07, 0.12, 'sawtooth'], [120, 0.09, 0.1, 'square']]),
+  lock: () => tone([[240, 0.08, 0.08, 'square'], [190, 0.12, 0.08, 'square']]),
+  collect: () => tone([[659, 0.08, 0.09], [880, 0.09, 0.09], [1318, 0.18, 0.1]]),
+  heal: () => tone([[523, 0.08, 0.08], [659, 0.08, 0.08], [1046, 0.16, 0.09]]),
+  awaken: () => tone([[392, 0.09, 0.09], [523, 0.09, 0.09], [659, 0.1, 0.09], [784, 0.12, 0.1], [1046, 0.3, 0.11]]),
+  checkpoint: () => tone([[523, 0.08, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.09]]),
+  riddle: () => tone([[440, 0.09, 0.08], [554, 0.09, 0.08], [659, 0.09, 0.08], [880, 0.24, 0.1]]),
+  clear: () => tone([[523, 0.1, 0.09], [659, 0.1, 0.09], [784, 0.1, 0.09], [1046, 0.28, 0.11]]),
   speak(text){
     if(muted || !text || !('speechSynthesis' in window)) return
     try{
@@ -85,5 +97,5 @@ export const sfx = {
       u.rate = 0.92
       window.speechSynthesis.speak(u)
     }catch{}
-  }
+  },
 }

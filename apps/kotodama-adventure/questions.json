@@ -1,137 +1,180 @@
 [
   {
-    "id": "n5-001",
-    "prompt": "What is the reading of 山?",
+    "id": "n5-choice-01",
+    "type": "choice",
+    "level": "N5",
+    "category": "kanji",
+    "prompt": "「山」(mountain) の読みは？",
+    "subtitle": "What is the reading of 山?",
     "choices": [
-      {
-        "id": "a",
-        "text": "かわ"
-      },
-      {
-        "id": "b",
-        "text": "やま"
-      },
-      {
-        "id": "c",
-        "text": "うみ"
-      },
-      {
-        "id": "d",
-        "text": "そら"
-      }
+      { "id": "a", "text": "かわ" },
+      { "id": "b", "text": "やま" },
+      { "id": "c", "text": "うみ" },
+      { "id": "d", "text": "そら" }
     ],
     "correctChoiceId": "b",
     "explanation": "山 is read as やま (mountain).",
-    "speech": "やま",
-    "category": "kanji",
-    "level": "N5"
+    "speech": "やま"
   },
   {
-    "id": "n5-002",
-    "prompt": "What does 猫 mean?",
-    "choices": [
-      {
-        "id": "a",
-        "text": "dog"
-      },
-      {
-        "id": "b",
-        "text": "bird"
-      },
-      {
-        "id": "c",
-        "text": "cat"
-      },
-      {
-        "id": "d",
-        "text": "fish"
-      }
-    ],
-    "correctChoiceId": "c",
-    "explanation": "猫 means cat.",
-    "speech": "ねこ",
+    "id": "n5-amida-01",
+    "type": "amidakuji",
+    "level": "N5",
     "category": "vocabulary",
-    "level": "N5"
+    "prompt": "「猫（cat）」の読みから出発して、たどり着く出口を選んでください。",
+    "subtitle": "Start from the reading of 猫 (cat) and trace the lines to its exit.",
+    "starts": [
+      { "id": 0, "label": "いぬ" },
+      { "id": 1, "label": "ねこ" },
+      { "id": 2, "label": "とり" },
+      { "id": 3, "label": "さかな" }
+    ],
+    "correctStartIndex": 1,
+    "exits": ["A", "B", "C", "D"],
+    "rungs": [
+      { "row": 0, "col": 0 },
+      { "row": 1, "col": 1 },
+      { "row": 2, "col": 2 },
+      { "row": 3, "col": 1 },
+      { "row": 4, "col": 0 }
+    ],
+    "explanation": "猫 is ねこ (lane 2) → left at top rung → right at bottom rung → exit B!",
+    "speech": "ねこ"
   },
   {
-    "id": "n5-003",
-    "prompt": "What is the reading of 水?",
-    "choices": [
-      {
-        "id": "a",
-        "text": "みず"
-      },
-      {
-        "id": "b",
-        "text": "ひ"
-      },
-      {
-        "id": "c",
-        "text": "つち"
-      },
-      {
-        "id": "d",
-        "text": "き"
-      }
-    ],
-    "correctChoiceId": "a",
-    "explanation": "水 is read as みず (water).",
-    "speech": "みず",
-    "category": "kanji",
-    "level": "N5"
-  },
-  {
-    "id": "n5-004",
-    "prompt": "Complete: パン＿食べます。",
-    "choices": [
-      {
-        "id": "a",
-        "text": "に"
-      },
-      {
-        "id": "b",
-        "text": "で"
-      },
-      {
-        "id": "c",
-        "text": "を"
-      },
-      {
-        "id": "d",
-        "text": "の"
-      }
-    ],
-    "correctChoiceId": "c",
-    "explanation": "Use を to mark the object of 食べます.",
-    "speech": "パンを食べます",
+    "id": "n5-order-01",
+    "type": "sentence",
+    "level": "N5",
     "category": "grammar",
-    "level": "N5"
+    "prompt": "自然な日本語になるように並べ替えてください。（I eat a rice ball.）",
+    "subtitle": "Arrange the tiles into a natural Japanese sentence.",
+    "tokens": [
+      { "id": "t1", "text": "食べます" },
+      { "id": "t2", "text": "おにぎり" },
+      { "id": "t3", "text": "を" }
+    ],
+    "acceptedOrders": [
+      ["t2", "t3", "t1"]
+    ],
+    "explanation": "おにぎり を 食べます (Object + を + Verb).",
+    "speech": "おにぎりを食べます"
   },
   {
-    "id": "n5-005",
-    "prompt": "What does 大きい mean?",
+    "id": "n5-items-01",
+    "type": "item-order",
+    "level": "N5",
+    "category": "reading",
+    "prompt": "「おにぎり」の次に、「だるま」を選んでください。",
+    "subtitle": "Select Onigiri first, then Daruma.",
+    "candidates": ["omamori", "onigiri", "daruma", "kitsune-mask"],
+    "expectedIds": ["onigiri", "daruma"],
+    "explanation": "「Aの次にB」 means choose A first, then B (おにぎり → だるま).",
+    "speech": "おにぎりの次にだるま"
+  },
+  {
+    "id": "n5-choice-02",
+    "type": "choice",
+    "level": "N5",
+    "category": "vocabulary",
+    "prompt": "「猫」の意味は？",
+    "subtitle": "What does 猫 mean?",
     "choices": [
-      {
-        "id": "a",
-        "text": "small"
-      },
-      {
-        "id": "b",
-        "text": "new"
-      },
-      {
-        "id": "c",
-        "text": "big"
-      },
-      {
-        "id": "d",
-        "text": "old"
-      }
+      { "id": "a", "text": "dog" },
+      { "id": "b", "text": "bird" },
+      { "id": "c", "text": "cat" },
+      { "id": "d", "text": "fish" }
     ],
     "correctChoiceId": "c",
-    "explanation": "大きい means big or large.",
-    "speech": "おおきい",
+    "explanation": "猫 (ねこ) means cat.",
+    "speech": "ねこ"
+  },
+  {
+    "id": "n5-choice-03",
+    "type": "choice",
+    "level": "N5",
+    "category": "grammar",
+    "prompt": "パン ＿ 食べます。",
+    "subtitle": "Choose the right particle.",
+    "choices": [
+      { "id": "a", "text": "に" },
+      { "id": "b", "text": "で" },
+      { "id": "c", "text": "を" },
+      { "id": "d", "text": "の" }
+    ],
+    "correctChoiceId": "c",
+    "explanation": "Use を to mark the direct object of 食べます.",
+    "speech": "パンを食べます"
+  },
+  {
+    "id": "n5-amida-02",
+    "type": "amidakuji",
+    "level": "N5",
+    "category": "kanji",
+    "prompt": "「水（water）」の読みから出発して、出口を選んでください。",
+    "subtitle": "Start from the reading of 水 (water) and trace to the exit.",
+    "starts": [
+      { "id": 0, "label": "ひ" },
+      { "id": 1, "label": "き" },
+      { "id": 2, "label": "みず" },
+      { "id": 3, "label": "つち" }
+    ],
+    "correctStartIndex": 2,
+    "exits": ["A", "B", "C", "D"],
+    "rungs": [
+      { "row": 0, "col": 2 },
+      { "row": 1, "col": 1 },
+      { "row": 2, "col": 2 },
+      { "row": 3, "col": 0 },
+      { "row": 4, "col": 1 }
+    ],
+    "explanation": "水 is みず (lane 3) → right → left → left → exit B!",
+    "speech": "みず"
+  },
+  {
+    "id": "n5-order-02",
+    "type": "sentence",
+    "level": "N5",
+    "category": "grammar",
+    "prompt": "自然な日本語に並べ替えてください。（I go to the shrine.）",
+    "subtitle": "Build the sentence meaning 'I go to the shrine.'",
+    "tokens": [
+      { "id": "s1", "text": "行きます" },
+      { "id": "s2", "text": "神社" },
+      { "id": "s3", "text": "へ" }
+    ],
+    "acceptedOrders": [
+      ["s2", "s3", "s1"]
+    ],
+    "explanation": "神社 へ 行きます (Destination + へ + Verb).",
+    "speech": "神社へ行きます"
+  },
+  {
+    "id": "n5-items-02",
+    "type": "item-order",
+    "level": "N5",
+    "category": "reading",
+    "prompt": "「お守り」を選んでから、「招き猫」を選んでください。",
+    "subtitle": "Pick Omamori first, then Maneki-Neko.",
+    "candidates": ["maneki-neko", "omamori", "sensu", "wadaiko"],
+    "expectedIds": ["omamori", "maneki-neko"],
+    "explanation": "「Aを選んでからB」 means select A first, then B (お守り → 招き猫).",
+    "speech": "お守りを選んでから招き猫"
+  },
+  {
+    "id": "n5-choice-04",
+    "type": "choice",
+    "level": "N5",
     "category": "vocabulary",
-    "level": "N5"
+    "prompt": "「大きい」の意味は？",
+    "subtitle": "What does 大きい mean?",
+    "choices": [
+      { "id": "a", "text": "small" },
+      { "id": "b", "text": "new" },
+      { "id": "c", "text": "big" },
+      { "id": "d", "text": "old" }
+    ],
+    "correctChoiceId": "c",
+    "explanation": "大きい (おおきい) means big or large.",
+    "speech": "おおきい"
   }
 ]

@@ -6,59 +6,143 @@
 <title>Kotodama Adventure</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#17131e;color:#fff8df;font:bold 18px system-ui;display:grid;place-content:center;height:100dvh;touch-action:none;user-select:none}
+body{margin:0;background:#17131e;color:#fff8df;font:bold 16px system-ui;display:grid;place-content:center;height:100dvh;touch-action:none;user-select:none}
 main{position:relative;width:min(100vw,177.77dvh);container-type:inline-size;overflow:hidden}
 canvas{display:block;width:100%;image-rendering:pixelated;aspect-ratio:16/9}
-section{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#09293f66;font-size:2cqw;z-index:2}
-article{background:#171526ed;border:3px solid #fff4cd;border-radius:6px;padding:3cqw;box-shadow:5px 6px #080711;min-width:46cqw;max-width:92cqw}
-h1{font:bold 5cqw Georgia;margin:0;color:#ffe0a2}
-h2{font-size:3cqw;margin:0 0 2cqw}
-button{font:inherit;background:#ffc94a;color:#241a35;border:2px solid #fff4cd;border-radius:5px;padding:1.1cqw 3cqw;margin:.5cqw;cursor:pointer;box-shadow:3px 4px #080711;transition:background .12s,color .12s,border-color .12s}
-button:active{transform:translateY(.3cqw)}
-button:disabled{cursor:default;opacity:.85}
-#mute{position:absolute;top:12px;right:12px;z-index:3;width:44px;height:44px;min-height:44px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:#123446ee;color:#fff8df;border:2px solid #fff4cd;box-shadow:0 3px #080711;font-size:20px}
-#choices{display:grid;grid-template-columns:1fr 1fr}
-#choices button{background:#fff7df;font-size:2.6cqw}
-#choices button.correct{background:#2ea06b;color:#fff;border-color:#c9ffe1;opacity:1}
-#choices button.wrong{background:#b83b3b;color:#fff;border-color:#ffd0d0;opacity:.75}
-#feedback{min-height:1.4em;margin:1.4cqw 0 .6cqw}
+section{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#09182988;font-size:1.8cqw;z-index:3;padding:2cqw}
+article{background:#171526f2;border:3px solid #fff4cd;border-radius:8px;padding:2.6cqw 3cqw 3.4cqw;box-shadow:5px 6px #080711;min-width:48cqw;max-width:92cqw;max-height:92%;overflow:auto}
+h1{font:bold 4.4cqw Georgia;margin:0 0 .8cqw;color:#ffe0a2}
+h2{font-size:2.4cqw;margin:0 0 .8cqw;color:#ffe49e}
+p{margin:.6cqw 0;line-height:1.45}
+.sub{font-size:.82em;color:#cfc5e3;font-weight:600}
+.stage-meta{background:#231f3a;border:2px solid #584c7a;border-radius:6px;padding:1cqw 1.6cqw;margin:1.2cqw 0;font-size:.85em;color:#e7dff8}
+.badge{display:inline-block;padding:.15em .55em;border-radius:99px;font-size:.8em;background:#443d63;color:#fff;margin-left:.4em}
+.badge.cleared{background:#2ea06b}
+.badge.perfect{background:#ffc94a;color:#241a35}
+button{font:inherit;background:#ffc94a;color:#241a35;border:2px solid #fff4cd;border-radius:6px;padding:.9cqw 2.4cqw;margin:.45cqw;cursor:pointer;box-shadow:3px 4px #080711;transition:background .12s,color .12s}
+button:active{transform:translateY(.25cqw)}
+button:disabled{cursor:default;opacity:.55}
+button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
+#mute{position:absolute;top:12px;right:12px;z-index:4;width:44px;height:44px;min-height:44px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:#123446ee;color:#fff8df;border:2px solid #fff4cd;box-shadow:0 3px #080711;font-size:20px}
+.puz-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8cqw;margin:1cqw 0}
+.puz-grid-4{grid-template-columns:repeat(4,1fr)}
+.puz-btn{background:#fff7df;color:#241a35;font-size:2.1cqw;padding:1cqw}
+.puz-btn.correct{background:#2ea06b;color:#fff;border-color:#c9ffe1;opacity:1}
+.puz-btn.wrong{background:#b83b3b;color:#fff;border-color:#ffd0d0;opacity:.75}
+.puz-btn.picked{background:#43867e;color:#fff}
+.puz-submit{background:#54d18b;color:#14281f}
+.puz-reset{background:#3a3258;color:#fff4cd;font-size:.85em}
+.amida-wrap{display:grid;gap:.8cqw;justify-items:center}
+.amida-svg{width:min(360px,78cqw);height:auto;background:#100f1d;border:2px solid #5a4e7d;border-radius:6px;padding:4px}
+.sentence-slots{display:flex;flex-wrap:wrap;justify-content:center;gap:.6cqw;min-height:3.2em;align-items:center;background:#100f1d;border:2px dashed #6b5e8e;border-radius:6px;padding:.8cqw;margin:.8cqw 0}
+.slot-placeholder{color:#8e83ab;font-size:.85em}
+.sentence-bank{display:flex;flex-wrap:wrap;justify-content:center;gap:.6cqw;margin:.8cqw 0}
+.word-pill{background:#fff7df;color:#241a35;padding:.7cqw 1.6cqw;font-size:2cqw}
+.word-pill.selected{background:#ffe08a}
+.order-slot{padding:.4cqw 1cqw;border-radius:5px;border:2px solid #5c4f7e;background:#231f3a;color:#b8aed0;font-size:.9em}
+.order-slot.filled{border-color:#ffe08a;color:#ffe08a}
+.item-choice-btn{display:flex;align-items:center;justify-content:center;gap:.8cqw;text-align:left}
+.item-choice-btn small{display:block;font-size:.72em;opacity:.78}
+.item-swatch{width:1.4em;height:1.4em;border-radius:50%;border:2px solid #171526;flex:none}
+#feedback{min-height:1.4em;margin:1cqw 0 .5cqw;font-size:.92em}
 #feedback.ok{color:#8ef5bd}
 #feedback.ng{color:#ff9e9e}
-#pad{position:absolute;bottom:2%;width:100%;display:none;pointer-events:none;z-index:1;padding:0 max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-#pad button{pointer-events:auto;width:clamp(58px,17cqw,88px);height:clamp(58px,17cqw,88px);padding:0;display:inline-grid;place-items:center;background:#231e38e6;color:white;border:3px solid #fff4cd;border-radius:50px;box-shadow:0 4px #090816;font-size:21px;touch-action:none}
-#pad button:last-child{float:right;background:#ffc94a;color:#241a35;font-size:16px}
-#pad button.pressed{transform:translateY(4px);box-shadow:none;background:#ba473f;color:white}
-@media(any-pointer:coarse){#pad{display:block}}
+.clear-icons{display:flex;flex-wrap:wrap;justify-content:center;gap:1cqw;margin:1.2cqw 0}
+.clear-slot{width:76px;padding:6px;border-radius:8px;border:2px solid #4c4268;background:#201c35;display:grid;justify-items:center;gap:3px;font-size:11px;color:#9b90b8}
+.clear-slot.got{border-color:#ffe08a;color:#ffe49e;background:#2b2447}
+.clear-slot img{width:40px;height:40px;image-rendering:pixelated}
+.col-article{width:min(860px,92cqw)}
+.col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:12px 0 16px;max-height:46vh;overflow:auto;text-align:left}
+.col-card{background:#211d36;border:2px solid #433a61;border-radius:8px;padding:8px;display:grid;justify-items:center;text-align:center;gap:4px;font-size:12px}
+.col-card.found{border-color:#ffe08a;background:#2a2444}
+.col-card img{width:42px;height:42px;image-rendering:pixelated}
+.col-card small{font-weight:500;color:#bdb3d4;font-size:10px;line-height:1.3}
+#pad{position:absolute;bottom:2%;left:0;right:0;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:2;padding:0 max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.pad-group{display:flex;gap:8px;align-items:center}
+#pad button{pointer-events:auto;width:clamp(54px,14cqw,78px);height:clamp(54px,14cqw,78px);padding:0;margin:0;display:inline-grid;place-items:center;background:#231e38e6;color:white;border:3px solid #fff4cd;border-radius:50%;box-shadow:0 4px #090816;font-size:19px;touch-action:none}
+#pad button[data-action="jump"]{background:#ffc94a;color:#241a35;font-size:14px}
+#pad button[data-action="attack"]{background:#e45749;color:#fff8df;font-size:14px}
+#pad button[data-action="act"]{background:#43a879;color:#fff;font-size:13px}
+#pad button.pressed{transform:translateY(4px);box-shadow:none;filter:brightness(1.15)}
+@media(any-pointer:coarse){#pad{display:flex}}
 [hidden]{display:none!important}
 @media(orientation:portrait){
  main{width:min(100vw,520px);height:100dvh;display:flex;flex-direction:column;background:#171526}
  canvas{aspect-ratio:auto;height:100%;min-height:0;flex:1}
- #pad{position:relative;bottom:auto;padding-top:14px;padding-bottom:max(18px,env(safe-area-inset-bottom));background:#171526}
- section{font-size:clamp(14px,4cqw,19px);padding:4cqw}
- article{width:90cqw;padding:6cqw 4cqw}
- h1{font-size:9cqw}h2{font-size:5.5cqw;margin-bottom:4cqw}
- button,#choices button{font-size:4.6cqw;min-height:48px;padding:2cqw;margin:1cqw}
- #pad button{padding:0}
- #play,#retry,#back,#next{width:90%}
+ #pad{position:relative;bottom:auto;padding-top:12px;padding-bottom:max(16px,env(safe-area-inset-bottom));background:#171526}
+ section{font-size:clamp(13px,3.6cqw,17px);padding:3cqw}
+ article{width:94cqw;padding:5cqw 4cqw 6.5cqw}
+ h1{font-size:8cqw}h2{font-size:4.8cqw}
+ button,.puz-btn,.word-pill{font-size:4cqw;min-height:44px;padding:1.8cqw 2.4cqw}
+ #pad button{padding:0;width:clamp(54px,16cqw,68px);height:clamp(54px,16cqw,68px);font-size:14px}
 }
 @media(orientation:landscape) and (max-height:500px){
- section{font-size:2.4cqw}
- #choices button{min-height:42px}
- article{padding:2cqw}
- #pad button{width:clamp(50px,11cqw,64px);height:clamp(50px,11cqw,64px);opacity:.82;font-size:17px}
- #pad button:last-child{font-size:13px}
+ section{font-size:2.2cqw}
+ article{padding:1.8cqw}
+ #pad button{width:clamp(48px,10cqw,60px);height:clamp(48px,10cqw,60px);opacity:.82;font-size:13px}
 }
 </style>
 <main>
 <canvas width="960" height="540"></canvas>
 <button id="mute" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
-<div id="pad"><button data-action="left">◀</button><button data-action="right">▶</button><button data-action="jump">JUMP</button></div>
-<section id="title"><article><h1>Kotodama Adventure</h1>
-<p>Hit ? blocks from below. Bring 3 Kotodama to the shrine.</p>
-<p id="help">Move ← → / A D　 ·　 Jump Space / W / ↑　 ·　 Answer 1–4</p>
-<button id="play" disabled>Play</button></article></section>
-<section id="quiz" hidden><article><h2 id="prompt"></h2><div id="choices"></div><p id="feedback"></p><button id="next" hidden>Continue</button></article></section>
-<section id="clear" hidden><article><h1>Clear!</h1><p id="score"></p><button id="retry">Retry</button><button id="back">Back to title</button></article></section>
+<div id="pad">
+  <div class="pad-group">
+    <button type="button" data-action="left">◀</button>
+    <button type="button" data-action="right">▶</button>
+  </div>
+  <div class="pad-group">
+    <button id="actBtn" type="button" data-action="act" hidden>ACT</button>
+    <button type="button" data-action="attack">ATK</button>
+    <button type="button" data-action="jump">JUMP</button>
+  </div>
+</div>
+
+<section id="title"><article>
+  <h1>Kotodama Adventure</h1>
+  <p>Explore the shrine, solve Japanese puzzles to awaken your powers, and collect hidden Japanese treasures!</p>
+  <div id="stageMeta" class="stage-meta"></div>
+  <p id="help" class="sub">Move ← → / A D · Jump Space / W (Hold in air to Fly) · Attack J (Hold or K for Power) · E / ↑ Interact</p>
+  <div>
+    <button id="play" disabled>Play Stage 1</button>
+    <button id="openCol" class="secondary">Collection</button>
+  </div>
+</article></section>
+
+<section id="quiz" hidden><article>
+  <h2 id="prompt"></h2>
+  <p id="promptSub" class="sub"></p>
+  <div id="puzzleBody"></div>
+  <p id="feedback"></p>
+  <div>
+    <button id="next" hidden>Continue</button>
+    <button id="quizClose" class="secondary">Back to Explore</button>
+  </div>
+</article></section>
+
+<section id="hint" hidden><article>
+  <h2 id="hintTitle"></h2>
+  <p id="hintJa" style="font-size:1.35em;color:#ffe49e"></p>
+  <p id="hintEn" class="sub"></p>
+  <button id="hintClose">Close (Enter)</button>
+</article></section>
+
+<section id="clear" hidden><article>
+  <h1 id="clearHeading">STAGE CLEAR!</h1>
+  <p id="score"></p>
+  <div id="clearIcons" class="clear-icons"></div>
+  <div>
+    <button id="retry">Retry</button>
+    <button id="clearCol" class="secondary">Collection</button>
+    <button id="back" class="secondary">Stage Select</button>
+  </div>
+</article></section>
+
+<section id="collection" hidden><article class="col-article">
+  <h2>Japanese Treasure Collection (図鑑)</h2>
+  <p id="colSummary" class="sub"></p>
+  <div id="colGrid" class="col-grid"></div>
+  <button id="colClose">Back</button>
+</article></section>
 </main>
 
 <script type="module" src="game.js"></script>
