@@ -32,7 +32,7 @@
       imageSaved: 'PNG画像を保存しました！',
       saveFailed: '画像を作成できませんでした。リンク共有は利用できます。',
       fallback: 'この端末では直接共有に対応していません。本文とURLをコピーしました。画像を保存して投稿できます。',
-      xHint: 'Xを開きました！Web投稿では画像が自動添付されないため、必要なら「画像を保存」して添付してください。',
+      xHint: '投稿前にダウンロードしたリザルト画像をXに添付してください。',
       igSaved: '画像を保存し、投稿文をコピーしました！Instagramを開いて保存した画像を選んで投稿してください。',
       igSaveOnly: '画像を保存しました！Instagramで画像を選んで投稿してください。投稿文：',
       copyFailed: '手動でコピーしてください：',
@@ -285,6 +285,24 @@
     return { ok: false, method: 'error' };
   }
 
+  async function shareX(data, getAsset, hooks = {}) {
+    const url = buildShareUrl(data.gameUrl, 'x', data.gameId);
+    const text = buildShareText(data, 'x');
+    const asset = await getAsset().catch(() => null);
+    const payload = { files: [asset?.file], text: `${text}\n\n${url}` };
+    if (asset?.file && navigator.share && navigator.canShare?.(payload)) {
+      try {
+        await navigator.share(payload);
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+    if (await saveImage(data, getAsset, { ...hooks, channel: 'x' })) {
+      openChannel('x', data, hooks);
+    }
+  }
+
   function openChannel(channel, data, hooks = {}) {
     const copy = uiCopy(data.language);
     const url = buildShareUrl(data.gameUrl, channel, data.gameId);
@@ -331,6 +349,7 @@
     saveImage,
     shareNative,
     shareInstagram,
+    shareX,
     openChannel,
     copyShareLink,
   };

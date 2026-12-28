@@ -157,7 +157,9 @@
       container.querySelectorAll('[data-channel]').forEach(btn => {
         btn.addEventListener('click', () => {
           const ch = btn.dataset.channel;
-          if (ch === 'instagram') {
+          if (ch === 'x') {
+            void window.KamiSocialShareService.shareX(currentData, getAsset, hooks);
+          } else if (ch === 'instagram') {
             void window.KamiSocialShareService.shareInstagram(currentData, getAsset, hooks);
           } else {
             window.KamiSocialShareService.openChannel(ch, currentData, hooks);
