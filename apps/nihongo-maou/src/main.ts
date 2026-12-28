@@ -186,14 +186,14 @@ class NihongoMaouApp {
       this.lastWaveAnnounced = snapshot.waveIndex;
       if (snapshot.waveIndex === 0) {
         this.storyBannerText =
-          'ジェリンネ「私以外の魔王なんて認めないわ！みんな、さっさと片づけるわよ！」';
+          'ジェリンネ「私以外の魔王なんて認めません！みなさん、さっさと片づけますよ！」';
         this.storyBannerUntilMs = now + 4500;
       } else if (snapshot.waveIndex === 1) {
         this.storyBannerText = '大鬼が立ちはだかる！ ゾラ「全体攻撃に気をつけて！」';
         this.storyBannerUntilMs = now + 4200;
       } else if (snapshot.waveIndex === 2) {
         this.storyBannerText =
-          '六臂言魔「言葉を知らぬ者よ、我が曼荼羅を砕けるか！」 ジェリンネ「いくわよ！」';
+          '六臂言魔「言葉を知らぬ者よ、我が曼荼羅を砕けるか！」 ジェリンネ「いきますよ！」';
         this.storyBannerUntilMs = now + 5000;
       }
     }
@@ -995,7 +995,7 @@ class NihongoMaouApp {
 
     const banter =
       res.outcome === 'victory'
-        ? 'ジェリンネ「ふふっ、やっぱり魔王はこの私だけで十分ね！（みんなありがとう！）」'
+        ? 'ジェリンネ「ふふっ、やはり魔王はこの私だけで十分です！（みなさん、ありがとうございます！）」'
         : res.outcome === 'defeat'
           ? 'ゾラ「大丈夫！復習してからもう一回挑戦しよう！」'
           : '回答済みの読解問題は下の「復習へ」から振り返れます。';
