@@ -15,6 +15,7 @@ import {
   drawAmaterasuFrame,
   ensureAmaterasuSprite,
   ensureModeBackground,
+  ensureTextbookFontsLoaded,
 } from './renderer.js';
 import {
   commitRunResult,
@@ -104,6 +105,7 @@ function cleanupScreen(): void {
     screenAbort = null;
   }
   playHud = null;
+  audio.stopCountdownSound();
   resetInputState();
   document.body.classList.remove('playing-lock');
 }
@@ -162,6 +164,7 @@ function showTitleScreen(): void {
   saveData = loadSaveData();
   ensureAmaterasuSprite('normal');
   ensureModeBackground(selectedMode);
+  ensureTextbookFontsLoaded();
   audio.playTitleBgm();
 
   const abort = new AbortController();
@@ -303,10 +306,11 @@ function startPlayScreen(mode: GameModeId): void {
 
   ensureAmaterasuSprite('normal');
   ensureModeBackground(mode);
+  ensureTextbookFontsLoaded();
   renderer.resetEffects();
   engine = new KanaDropEngine(mode, Date.now());
   audio.playModeBgm(mode);
-  audio.playSe('countdown');
+  audio.playCountdownSound();
 
   lastHudScore = -1;
   lastHudLives = -1;
@@ -544,6 +548,7 @@ function bindHoldButton(
 function pausePlay(): void {
   if (!engine || currentScreen !== 'PLAY') return;
   if (engine.pause()) {
+    audio.stopCountdownSound();
     resetInputState();
     if (playHud) playHud.pauseOverlay.hidden = false;
   }
@@ -612,8 +617,8 @@ function gameLoop(now: number): void {
 function handleEngineAudio(events: readonly EngineEvent[]): void {
   for (const ev of events) {
     switch (ev.type) {
-      case 'countdown_step':
-        audio.playSe('countdown');
+      case 'game_start':
+        audio.stopCountdownSound();
         break;
       case 'catch_correct':
         audio.playSe('correct');

@@ -11,7 +11,7 @@ export const HIRAGANA_QUESTIONS: readonly DropQuestion[] = [
   { id: 'h-e', prompt: 'E', answer: 'え', confusables: ['ん', 'そ', 'う', 'ら'] },
   { id: 'h-o', prompt: 'O', answer: 'お', confusables: ['あ', 'す', 'む', 'な'] },
 
-  { id: 'h-ka', prompt: 'KA', answer: 'か', confusables: ['や', 'が', 'り', 'せ'] },
+  { id: 'h-ka', prompt: 'KA', answer: 'か', confusables: ['や', 'わ', 'り', 'せ'] },
   { id: 'h-ki', prompt: 'KI', answer: 'き', confusables: ['さ', 'ち', 'も', 'ま'] },
   { id: 'h-ku', prompt: 'KU', answer: 'く', confusables: ['へ', 'し', 'て', 'つ'] },
   { id: 'h-ke', prompt: 'KE', answer: 'け', confusables: ['は', 'に', 'い', 'ほ'] },
@@ -36,8 +36,8 @@ export const HIRAGANA_QUESTIONS: readonly DropQuestion[] = [
   { id: 'h-no', prompt: 'NO', answer: 'の', confusables: ['め', 'ぬ', 'あ', 'つ'] },
 
   { id: 'h-ha', prompt: 'HA', answer: 'は', confusables: ['ほ', 'ま', 'け', 'な'] },
-  { id: 'h-hi', prompt: 'HI', answer: 'ひ', confusables: ['し', 'て', 'く', 'ぴ'] },
-  { id: 'h-fu', prompt: 'FU', answer: 'ふ', confusables: ['う', 'ら', 'ぶ', 'お'] },
+  { id: 'h-hi', prompt: 'HI', answer: 'ひ', confusables: ['し', 'て', 'く', 'つ'] },
+  { id: 'h-fu', prompt: 'FU', answer: 'ふ', confusables: ['う', 'ら', 'あ', 'お'] },
   { id: 'h-he', prompt: 'HE', answer: 'へ', confusables: ['く', 'て', 'つ', 'し'] },
   { id: 'h-ho', prompt: 'HO', answer: 'ほ', confusables: ['は', 'ま', 'な', 'け'] },
 

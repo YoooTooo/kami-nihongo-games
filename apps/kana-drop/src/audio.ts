@@ -3,7 +3,6 @@ import type { AudioSettings } from './storage.js';
 
 type SoundEffectId =
   | 'click'
-  | 'countdown'
   | 'correct'
   | 'wrong'
   | 'miss'
@@ -16,7 +15,6 @@ type BgmTrackId = 'title' | 'play1' | 'play2';
 
 const SE_URLS: Record<SoundEffectId, string> = {
   click: new URL('../../../asset/audio/SE/click.mp3', import.meta.url).href,
-  countdown: new URL('../../../asset/audio/SE/timer.mp3', import.meta.url).href,
   correct: new URL('../../../asset/audio/SE/correct_answer.mp3', import.meta.url).href,
   wrong: new URL('../../../asset/audio/SE/kurai.mp3', import.meta.url).href,
   miss: new URL('../../../asset/audio/SE/landing.mp3', import.meta.url).href,
@@ -25,6 +23,8 @@ const SE_URLS: Record<SoundEffectId, string> = {
   combo10: new URL('../../../asset/correct/levelUpLv3.mp3', import.meta.url).href,
   combo20: new URL('../../../asset/correct/levelUpLv4.mp3', import.meta.url).href,
 };
+
+const COUNTDOWN_URL = new URL('../../../asset/audio/SE/timer.mp3', import.meta.url).href;
 
 const BGM_URLS: Record<BgmTrackId, string> = {
   title: new URL('../../../asset/audio/BGM/title.mp3', import.meta.url).href,
@@ -35,11 +35,13 @@ const BGM_URLS: Record<BgmTrackId, string> = {
 /**
  * Lazy-loading audio controller.
  * Keeps BGM mute independent from SE mute (matching Kami x Nihongo audio rules).
+ * Countdown uses a single non-cloned HTMLAudioElement so timer.mp3 never overlaps itself.
  */
 export class AudioManager {
   private settings: AudioSettings;
   private readonly bgmCache = new Map<BgmTrackId, HTMLAudioElement>();
   private readonly seCache = new Map<SoundEffectId, HTMLAudioElement>();
+  private countdownAudio: HTMLAudioElement | null = null;
   private activeBgmId: BgmTrackId | null = null;
   private activeBgm: HTMLAudioElement | null = null;
   private unlocked = false;
@@ -55,6 +57,9 @@ export class AudioManager {
 
   updateSettings(next: Partial<AudioSettings>): void {
     this.settings = { ...this.settings, ...next };
+    if (this.settings.seMuted) {
+      this.stopCountdownSound();
+    }
     if (this.activeBgm) {
       this.activeBgm.volume = this.settings.bgmVolume;
       if (this.settings.bgmMuted) {
@@ -92,6 +97,7 @@ export class AudioManager {
 
   pauseBgmForBackground(): void {
     this.suspendedByVisibility = true;
+    this.stopCountdownSound();
     if (this.activeBgm && !this.activeBgm.paused) {
       this.activeBgm.pause();
     }
@@ -102,6 +108,24 @@ export class AudioManager {
     if (this.activeBgm && this.unlocked && !this.settings.bgmMuted) {
       void this.activeBgm.play().catch(() => {});
     }
+  }
+
+  playCountdownSound(): void {
+    if (this.settings.seMuted || this.settings.seVolume <= 0) return;
+    if (!this.countdownAudio) {
+      this.countdownAudio = new Audio(COUNTDOWN_URL);
+      this.countdownAudio.preload = 'none';
+    }
+    this.countdownAudio.pause();
+    this.countdownAudio.currentTime = 0;
+    this.countdownAudio.volume = Math.min(0.32, Math.max(0, this.settings.seVolume * 0.55));
+    void this.countdownAudio.play().catch(() => {});
+  }
+
+  stopCountdownSound(): void {
+    if (!this.countdownAudio) return;
+    this.countdownAudio.pause();
+    this.countdownAudio.currentTime = 0;
   }
 
   playSe(id: SoundEffectId): void {

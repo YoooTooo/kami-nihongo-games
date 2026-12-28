@@ -65,6 +65,19 @@ const BACKGROUND_URLS: Record<GameModeId, string> = {
   kanji: new URL('../../../asset/background/8.webp', import.meta.url).href,
 };
 
+const JP_TEXTBOOK_FONT =
+  '"BR Wakaisho", "BR Wakaisho Kanji", "Klee One", "YuKyokasho", "YuKyokasho Yoko", "UD Digi Kyokasho N-R", "UD Digi Kyokasho NK-R", "Hiragino Mincho ProN", "Yu Mincho", serif';
+
+let fontsPreloadRequested = false;
+
+export function ensureTextbookFontsLoaded(): void {
+  if (fontsPreloadRequested || typeof document === 'undefined' || !document.fonts?.load) return;
+  fontsPreloadRequested = true;
+  void document.fonts.load('500 40px "BR Wakaisho"').catch(() => {});
+  void document.fonts.load('500 40px "BR Wakaisho Kanji"').catch(() => {});
+  void document.fonts.load('600 40px "Klee One"').catch(() => {});
+}
+
 // Amaterasu 14-frame strip indices (0-based)
 const FRAMES = {
   stand: 0,
@@ -597,11 +610,11 @@ export class GameRenderer {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-hw + 4, -hh + 11, obj.width - 8, 3);
 
-      // Large, super-legible Japanese character(s)
+      // Large, super-legible Japanese character(s) in textbook (Kyokasho / BR Wakaisho) font
       const len = [...obj.text].length;
-      const fontSize = len <= 1 ? 38 : len === 2 ? 28 : len === 3 ? 22 : 19;
+      const fontSize = len <= 1 ? 42 : len === 2 ? 30 : len === 3 ? 23 : 20;
       ctx.fillStyle = '#1b1429';
-      ctx.font = `900 ${fontSize}px "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif`;
+      ctx.font = `500 ${fontSize}px ${JP_TEXTBOOK_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(obj.text, 0, 3);
@@ -689,7 +702,7 @@ export class GameRenderer {
       ctx.translate(z.x, z.y);
       ctx.scale(scale, scale);
       ctx.globalAlpha = alpha;
-      ctx.font = `900 38px "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", system-ui, sans-serif`;
+      ctx.font = `500 42px ${JP_TEXTBOOK_FONT}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 6;
