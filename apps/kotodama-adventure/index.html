@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kotodama Adventure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102e37;color:#fff8df;font:bold 18px system-ui;display:grid;place-content:center;height:100dvh;touch-action:none;user-select:none}
+main{position:relative;width:min(100vw,177.77dvh);container-type:inline-size}
+canvas{display:block;width:100%}
+section{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#09293f66;font-size:2cqw}
+article{background:#112f40f5;border:2px solid #ffdf99;border-radius:2cqw;padding:3cqw;box-shadow:0 1cqw 3cqw #09293755;min-width:46cqw}
+h1{font: bold 5cqw Georgia;margin:0;color:#ffe0a2}
+h2{font-size:3cqw;margin:0 0 2cqw}
+button{font:inherit;background:#ffd178;color:#322630;border:0;border-radius:1cqw;padding:1.1cqw 3cqw;margin:.5cqw;cursor:pointer;box-shadow:0 .4cqw #b46d47}
+button:active{transform:translateY(.3cqw)}
+#choices{display:grid;grid-template-columns:1fr 1fr}
+#choices button{background:#fff7df;font-size:2.6cqw}
+#pad{position:absolute;bottom:2%;width:100%;display:none;pointer-events:none}
+#pad button{pointer-events:auto;background:#132f47cc;color:white;border:2px solid white;border-radius:50px;min-height:48px;min-width:54px;font-size:max(16px,2cqw);box-shadow:none}
+#pad button:last-child{float:right}
+@media(any-pointer:coarse){#pad{display:block}}
+[hidden]{display:none!important}
+aside{display:none}
+@media(orientation:portrait){aside{display:block;text-align:center;padding:12px;font-size:14px}section{font-size:2.7cqw}button{padding:2cqw 4cqw}}
+</style>
+<main>
+<canvas width="960" height="540"></canvas>
+<div id="pad" hidden><button data-action="left">◀</button><button data-action="right">▶</button><button data-action="jump">JUMP</button></div>
+<section id="title"><article><h1>Kotodama Adventure</h1>
+<p>Hit ? blocks from below. Bring 3 Kotodama to the shrine.</p>
+<p id="help">Move ← → / A D　 ·　 Jump Space / W / ↑　 ·　 Answer 1–4</p>
+<button id="play" disabled>Play</button></article></section>
+<section id="quiz" hidden><article><h2 id="prompt"></h2><div id="choices"></div><p id="feedback"></p><button id="next" hidden>Continue</button></article></section>
+<section id="clear" hidden><article><h1>Clear!</h1><p id="score"></p><button id="retry">Retry</button><button id="back">Back to title</button></article></section>
+</main>
+<aside>Rotate your phone for landscape play.</aside>
+<script type="module" src="game.js"></script>
+</html>

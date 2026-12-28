@@ -1,0 +1,132 @@
+[
+  {
+    "id": "n5-001",
+    "prompt": "What is the reading of 山?",
+    "choices": [
+      {
+        "id": "a",
+        "text": "かわ"
+      },
+      {
+        "id": "b",
+        "text": "やま"
+      },
+      {
+        "id": "c",
+        "text": "うみ"
+      },
+      {
+        "id": "d",
+        "text": "そら"
+      }
+    ],
+    "correctChoiceId": "b",
+    "explanation": "山 is read as やま (mountain).",
+    "category": "kanji",
+    "level": "N5"
+  },
+  {
+    "id": "n5-002",
+    "prompt": "What does 猫 mean?",
+    "choices": [
+      {
+        "id": "a",
+        "text": "dog"
+      },
+      {
+        "id": "b",
+        "text": "bird"
+      },
+      {
+        "id": "c",
+        "text": "cat"
+      },
+      {
+        "id": "d",
+        "text": "fish"
+      }
+    ],
+    "correctChoiceId": "c",
+    "explanation": "猫 means cat.",
+    "category": "vocabulary",
+    "level": "N5"
+  },
+  {
+    "id": "n5-003",
+    "prompt": "What is the reading of 水?",
+    "choices": [
+      {
+        "id": "a",
+        "text": "みず"
+      },
+      {
+        "id": "b",
+        "text": "ひ"
+      },
+      {
+        "id": "c",
+        "text": "つち"
+      },
+      {
+        "id": "d",
+        "text": "き"
+      }
+    ],
+    "correctChoiceId": "a",
+    "explanation": "水 is read as みず (water).",
+    "category": "kanji",
+    "level": "N5"
+  },
+  {
+    "id": "n5-004",
+    "prompt": "Complete: パン＿食べます。",
+    "choices": [
+      {
+        "id": "a",
+        "text": "に"
+      },
+      {
+        "id": "b",
+        "text": "で"
+      },
+      {
+        "id": "c",
+        "text": "を"
+      },
+      {
+        "id": "d",
+        "text": "の"
+      }
+    ],
+    "correctChoiceId": "c",
+    "explanation": "Use を to mark the object of 食べます.",
+    "category": "grammar",
+    "level": "N5"
+  },
+  {
+    "id": "n5-005",
+    "prompt": "What does 大きい mean?",
+    "choices": [
+      {
+        "id": "a",
+        "text": "small"
+      },
+      {
+        "id": "b",
+        "text": "new"
+      },
+      {
+        "id": "c",
+        "text": "big"
+      },
+      {
+        "id": "d",
+        "text": "old"
+      }
+    ],
+    "correctChoiceId": "c",
+    "explanation": "大きい means big or large.",
+    "category": "vocabulary",
+    "level": "N5"
+  }
+]
