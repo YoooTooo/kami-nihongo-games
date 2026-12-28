@@ -3,6 +3,14 @@ import {draw} from './render.js'
 
 const el = id => document.getElementById(id)
 const held = new Map()
+const canvas = document.querySelector('canvas')
+function resize(){
+  canvas.width=Math.round(c.height*canvas.clientWidth/canvas.clientHeight)
+  canvas.height=c.height
+  held.clear()
+}
+new ResizeObserver(resize).observe(canvas)
+resize()
 const questions = new Map()
 const ground = stage.terrain.map(([x,y,w,h])=>({x,y,w,h}))
 let mode, player, blocks, solids, camera, active, coins, count, checkpoint
@@ -11,7 +19,8 @@ function screen(state){
   mode=state
   held.clear()
   for(const id of ['title','quiz','clear']) el(id).hidden=id!==state
-  el('pad').hidden=state!=='playing'
+  el('pad').hidden=state==='title'||state==='clear'
+  el('pad').style.visibility=state==='quiz'?'hidden':'visible'
 }
 function reset(state){
   player={x:stage.start,y:444-c.bodyHeight,w:c.bodyWidth,h:c.bodyHeight,vy:0,right:true,standing:true}
@@ -120,7 +129,7 @@ function step(dt){
     for(const x of stage.checkpoints) if(Math.abs(p.x-x)<4&&p.y+p.h===444) checkpoint=x
   }
   if(p.y>c.height) Object.assign(p,{x:checkpoint,y:404,vy:0,standing:true})
-  camera=Math.max(0,Math.min(stage.length-c.width,p.x-390))
+  camera=Math.max(0,Math.min(stage.length-canvas.width,p.x-canvas.width*.41))
   if(p.x+p.w>=stage.goal&&count>=stage.required){
     const result={gameId:'kotodama-adventure',stageId:stage.id,cleared:true,
       correctCount:count,totalQuestionBlocks:blocks.length,earnedCoins:coins}
@@ -136,6 +145,8 @@ function loop(now){
     if(mode==='playing') step(c.step)
     remaining-=c.step
   }
+  const actions=[...held.values()]
+  for(const button of el('pad').children) button.classList.toggle('pressed',actions.includes(button.dataset.action))
   draw(player,blocks,camera,count,coins,now)
   requestAnimationFrame(loop)
 }

@@ -19,7 +19,7 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 - On touch devices, hold the on-screen direction buttons and tap or hold jump. Direction and jump can be used together.
 - Choose a quiz answer with **1–4** or by selecting an answer button.
 
-The game recommends landscape orientation on phones. Changing tabs or rotating the screen releases held controls.
+Portrait mode places the controls below the stage. Landscape mode overlays them at the sides. Changing tabs or rotating the screen releases held controls.
 
 ## Editing content
 
