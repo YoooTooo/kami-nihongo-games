@@ -341,7 +341,7 @@
   async function createHostedShareUrl(channel, data, getAsset) {
     const endpoint = data.shareCardEndpoint || DEFAULT_SHARE_CARD_ENDPOINT;
     if (!endpoint) return null;
-    const rendered = await getAsset().catch(() => null);
+    const rendered = await Promise.resolve().then(getAsset).catch(() => null);
     if (!rendered) return null;
 
     let channelMap = hostedCardCache.get(rendered);
@@ -437,6 +437,25 @@
       share_format: 'card_url',
     });
     hooks.onStatus?.(copy.sharing, false);
+
+    if (channel === 'x' && navigator.share && navigator.canShare) {
+      const rendered = await Promise.resolve().then(getAsset).catch(() => null);
+      const file = rendered?.file;
+      if (file && navigator.canShare({ files: [file] })) {
+        const payload = { files: [file], text: `${text}\n\n${fallbackUrl}` };
+        try {
+          await navigator.share(navigator.canShare(payload) ? payload : { files: [file] });
+          hooks.onStatus?.('', false);
+          return true;
+        } catch (error) {
+          if (error.name === 'AbortError') {
+            hooks.onStatus?.('', false);
+            return false;
+          }
+          return saveImage(data, getAsset, { ...hooks, channel });
+        }
+      }
+    }
 
     // Open target tab synchronously during user gesture so popup blockers allow it.
     const popup = openLoadingPopup();
