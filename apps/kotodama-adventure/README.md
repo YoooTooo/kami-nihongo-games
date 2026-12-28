@@ -28,7 +28,7 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | Mute Sound & Speech | Top-right `🔊 / 🔇` button | Top-right `🔊 / 🔇` button |
 
 - Changing tabs, losing focus, rotating the screen, or opening a puzzle releases all held inputs cleanly.
-- Landscape is recommended on smartphones; portrait mode automatically widens the virtual camera (`minViewWidth: 480`) and keeps the touch bar below the stage without layout shifts.
+- **Landscape-first on smartphones:** Touch devices in landscape use full-bleed `100vw × 100dvh` framing with safe-area-aware staggered thumb controls (`◀ ▶` on the left, `ATK` + `JUMP` + perched contextual `ACT` on the right) and an optional fullscreen toggle (`⛶`, shown where supported). Opening in portrait on a touch device displays a dismissible rotate-to-landscape guide (auto-pausing physics until rotated or dismissed for the session).
 
 ## Architecture & Editing Data
 

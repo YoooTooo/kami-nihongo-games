@@ -901,8 +901,54 @@ for(const button of el('pad').querySelectorAll('button')){
   }
 }
 
+const PORTRAIT_DISMISS_KEY = 'kotodama-adventure:portrait-dismissed'
+const isCoarsePointer = matchMedia('(any-pointer:coarse)')
+const isPortrait = matchMedia('(orientation:portrait)')
+let portraitDismissed = false
+try{ portraitDismissed = sessionStorage.getItem(PORTRAIT_DISMISS_KEY) === '1' }catch{}
+let rotatePaused = false
+
+function syncRotateOverlay(){
+  const shouldShow = isCoarsePointer.matches && isPortrait.matches && !portraitDismissed
+  rotatePaused = shouldShow
+  el('rotateOverlay').hidden = !shouldShow
+  if(shouldShow) clearInputs()
+}
+
 for(const evt of ['blur', 'orientationchange', 'resize', 'pointercancel', 'visibilitychange']){
-  addEventListener(evt, clearInputs)
+  addEventListener(evt, () => { clearInputs(); syncRotateOverlay() })
+}
+isPortrait.addEventListener?.('change', syncRotateOverlay)
+syncRotateOverlay()
+
+el('portraitDismiss').onclick = () => {
+  sfx.click()
+  portraitDismissed = true
+  try{ sessionStorage.setItem(PORTRAIT_DISMISS_KEY, '1') }catch{}
+  syncRotateOverlay()
+}
+
+// Fullscreen toggle (shown only where supported; gracefully hidden on iOS Safari)
+const fsBtn = el('fullscreen')
+if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
+  fsBtn.hidden = false
+  const syncFsIcon = () => { fsBtn.textContent = document.fullscreenElement ? '✕' : '⛶' }
+  fsBtn.onclick = async () => {
+    sfx.click()
+    try{
+      if(document.fullscreenElement){
+        await document.exitFullscreen()
+      }else{
+        await document.documentElement.requestFullscreen()
+        if(isCoarsePointer.matches){
+          await screen.orientation?.lock?.('landscape').catch(()=>{})
+        }
+      }
+    }catch{}
+    fsBtn.blur()
+  }
+  document.addEventListener('fullscreenchange', () => { syncFsIcon(); resize(); syncRotateOverlay() })
+  syncFsIcon()
 }
 
 // Button wiring
@@ -945,7 +991,7 @@ function loop(now){
   remaining += Math.min(0.08, (now - previous) / 1000)
   previous = now
   while(remaining >= c.step){
-    if(mode === 'playing') step(c.step, now)
+    if(mode === 'playing' && !rotatePaused) step(c.step, now)
     remaining -= c.step
   }
   const actions = [...held.values()]
