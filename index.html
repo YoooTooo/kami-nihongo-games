@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#17131e">
   <title>HIRAGANA LEARNING RUNNER</title>
+  <meta name="description" content="Learn Japanese Hiragana and Katakana while running with Amaterasu and Zora on Kami × Nihongo!">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kami × Nihongo">
+  <meta property="og:title" content="Amaterasu Learning Runner — Kami × Nihongo">
+  <meta property="og:description" content="Learn Japanese Hiragana and Katakana while playing!">
+  <meta property="og:url" content="https://yoootooo.github.io/kami-nihongo-games/">
+  <meta property="og:image" content="https://yoootooo.github.io/kami-nihongo-games/asset/banner/sakuramiya-preview.webp">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Amaterasu Learning Runner — Kami × Nihongo">
+  <meta name="twitter:description" content="Learn Japanese Hiragana and Katakana while playing!">
+  <meta name="twitter:image" content="https://yoootooo.github.io/kami-nihongo-games/asset/banner/sakuramiya-preview.webp">
   <link rel="stylesheet" href="asset/js/shared-result/shared-result.css">
   <script src="asset/js/google-analytics.js"></script>
   <style>
@@ -1550,6 +1561,15 @@
     }finally{if(session===resultSession){button.disabled=false;$('resultShareLabel').textContent=runnerLinksUi[result.language][0]}}
   }
   function openChannelShare(channel){
+    const session=resultSession;
+    const sharedData=sharedResultView?.getData?.();
+    if(sharedData&&window.KamiSocialShareService?.shareHostedChannel){
+      void window.KamiSocialShareService.shareHostedChannel(channel,sharedData,()=>sharedResultView.getAsset(),{
+        onStatus:(text,manual)=>setShareStatus(text,manual,session),
+        onAnalytics:(eventName,params)=>trackGameEvent(eventName,params),
+      });
+      return;
+    }
     const url=shareUrl(channel),text=shareText(),destinations={x:`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,whatsapp:`https://api.whatsapp.com/send?text=${encodeURIComponent(`${text}\n\n${url}`)}`,facebook:`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,line:`https://line.me/R/share?text=${encodeURIComponent(`${text}\n\n${url}`)}`};
     trackGameEvent('game_share_click',{share_channel:channel,button_type:'sub',button_label:channel,share_format:channel==='facebook'?'url':'text'});const link=document.createElement('a');link.href=destinations[channel];link.target='_blank';link.rel='noopener noreferrer';document.body.appendChild(link);link.click();link.remove();
   }

@@ -12,7 +12,8 @@
       imageSaved: 'PNG image saved!',
       saveFailed: 'Could not create the image. You can still share the link.',
       fallback: 'Native share is not available here. Link & text copied — save the image to post on SNS.',
-      xHint: 'X opened! X web links cannot auto-attach images, so tap "Save Image" to attach your card.',
+      xReady: 'X opened! Post as-is to share your clickable result card — tapping it opens the game.',
+      xHint: 'X opened! If the card preview does not appear, tap "Save Image" to attach your card.',
       igSaved: 'Image saved & text copied! Open Instagram and select the saved image to post.',
       igSaveOnly: 'Image saved! Open Instagram to post it. Copy this text manually:',
       copyFailed: 'Copy this text manually:',
@@ -32,7 +33,8 @@
       imageSaved: 'PNG画像を保存しました！',
       saveFailed: '画像を作成できませんでした。リンク共有は利用できます。',
       fallback: 'この端末では直接共有に対応していません。本文とURLをコピーしました。画像を保存して投稿できます。',
-      xHint: '投稿前にダウンロードしたリザルト画像をXに添付してください。',
+      xReady: 'Xの投稿画面を開きました！そのまま投稿するとリザルトカードが表示され、タップでゲーム画面へ移動します。',
+      xHint: 'カード画像の準備に失敗したため通常リンクでXを開きました。必要なら「画像を保存」から添付してください。',
       igSaved: '画像を保存し、投稿文をコピーしました！Instagramを開いて保存した画像を選んで投稿してください。',
       igSaveOnly: '画像を保存しました！Instagramで画像を選んで投稿してください。投稿文：',
       copyFailed: '手動でコピーしてください：',
@@ -52,7 +54,8 @@
       imageSaved: '¡Imagen PNG guardada!',
       saveFailed: 'No se pudo crear la imagen. Aún puedes compartir el enlace.',
       fallback: 'Compartir nativo no disponible. Enlace copiado; guarda la imagen para publicarla.',
-      xHint: '¡X abierto! X web no adjunta imágenes automáticamente; pulsa "Guardar imagen" para adjuntarla.',
+      xReady: '¡X abierto! Publica tal cual para mostrar tu tarjeta clicable que abre el juego.',
+      xHint: '¡X abierto! Si no aparece la tarjeta, pulsa "Guardar imagen" para adjuntarla.',
       igSaved: '¡Imagen guardada y texto copiado! Abre Instagram y elige la imagen guardada.',
       igSaveOnly: '¡Imagen guardada! Ábrela en Instagram. Copia este texto:',
       copyFailed: 'Copia manualmente este texto:',
@@ -72,7 +75,8 @@
       imageSaved: 'PNG图片已保存！',
       saveFailed: '无法生成图片，仍可复制链接分享。',
       fallback: '当前设备不支持系统分享，已复制文本与链接；可保存图片后发布。',
-      xHint: '已打开 X！网页发帖无法自动附带本地图片，可点击“保存图片”手动添加。',
+      xReady: '已打开 X！直接发布即可展示可点击的成绩卡片，点击卡片即可进入游戏。',
+      xHint: '已打开 X！如未显示卡片预览，可点击“保存图片”手动添加。',
       igSaved: '已保存图片并复制文案！请打开 Instagram 选择已保存的图片发布。',
       igSaveOnly: '图片已保存！请打开 Instagram 发布，手动复制文案：',
       copyFailed: '请手动复制：',
@@ -92,7 +96,8 @@
       imageSaved: 'PNG 이미지를 저장했습니다!',
       saveFailed: '이미지를 만들 수 없습니다. 링크는 계속 공유할 수 있습니다.',
       fallback: '이 기기에서는 기본 공유가 지원되지 않아 텍스트와 링크를 복사했습니다. 이미지를 저장해 올려 보세요.',
-      xHint: 'X를 열었습니다! 웹에서는 이미지가 자동 첨부되지 않으니 필요하면 "이미지 저장" 후 첨부해 주세요.',
+      xReady: 'X를 열었습니다! 그대로 게시하면 클릭 가능한 결과 카드가 표시되며, 탭하면 게임으로 이동합니다.',
+      xHint: 'X를 열었습니다! 카드 미리보기가 보이지 않으면 "이미지 저장" 후 첨부해 주세요.',
       igSaved: '이미지를 저장하고 문구를 복사했습니다! Instagram을 열어 저장된 이미지를 선택해 올려 보세요.',
       igSaveOnly: '이미지를 저장했습니다! Instagram에서 올려 보세요. 문구:',
       copyFailed: '직접 복사해 주세요:',
@@ -285,37 +290,119 @@
     return { ok: false, method: 'error' };
   }
 
-  async function shareX(data, getAsset, hooks = {}) {
-    const url = buildShareUrl(data.gameUrl, 'x', data.gameId);
-    const text = buildShareText(data, 'x');
-    const asset = await getAsset().catch(() => null);
-    const payload = { files: [asset?.file], text: `${text}\n\n${url}` };
-    if (asset?.file && navigator.share && navigator.canShare?.(payload)) {
-      try {
-        await navigator.share(payload);
-        return;
-      } catch (error) {
-        if (error.name === 'AbortError') return;
+  const DEFAULT_SHARE_CARD_ENDPOINT = 'https://kami-nihongo-signaling.kamixnihongo.workers.dev/v1/share-cards';
+  const MAX_PNG_UPLOAD_BYTES = 900 * 1024;
+  const UPLOAD_TIMEOUT_MS = 6000;
+  const hostedCardCache = new WeakMap();
+
+  function buildCardMetadata(data) {
+    const gameName = data.gameName || 'Kami × Nihongo';
+    const praise = data.achievementMessage ? `${data.achievementMessage} — ${gameName}` : gameName;
+    const parts = [];
+    if (data.primaryMetric?.value !== undefined) {
+      parts.push(`${data.primaryMetric.value} ${data.primaryMetric.label || ''}`.trim());
+    }
+    for (const metric of (data.subMetrics || []).slice(0, 3)) {
+      if (metric?.value !== undefined) {
+        parts.push(metric.label ? `${metric.label}: ${metric.value}` : String(metric.value));
       }
     }
-    if (await saveImage(data, getAsset, { ...hooks, channel: 'x' })) {
-      openChannel('x', data, hooks);
+    const description = parts.length ? parts.join(' · ') : `Play ${gameName} on Kami × Nihongo!`;
+    return { title: praise.slice(0, 140), description: description.slice(0, 240) };
+  }
+
+  async function toUploadBlob(rendered) {
+    const raw = rendered?.blob || rendered?.file || null;
+    if (!raw) return null;
+    if (raw.size <= MAX_PNG_UPLOAD_BYTES && (raw.type === 'image/png' || raw.type === 'image/jpeg')) {
+      return raw;
+    }
+    if (!rendered?.dataUrl) return raw;
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = rendered.dataUrl;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || 1200;
+      canvas.height = img.naturalHeight || 675;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return raw;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      return jpeg || raw;
+    } catch (_) {
+      return raw;
     }
   }
 
-  function openChannel(channel, data, hooks = {}) {
-    const copy = uiCopy(data.language);
-    const url = buildShareUrl(data.gameUrl, channel, data.gameId);
-    const text = buildShareText(data, channel);
+  async function createHostedShareUrl(channel, data, getAsset) {
+    const endpoint = data.shareCardEndpoint || DEFAULT_SHARE_CARD_ENDPOINT;
+    if (!endpoint) return null;
+    const rendered = await getAsset().catch(() => null);
+    if (!rendered) return null;
+
+    let channelMap = hostedCardCache.get(rendered);
+    if (!channelMap) {
+      channelMap = new Map();
+      hostedCardCache.set(rendered, channelMap);
+    }
+    const targetUrl = buildShareUrl(data.gameUrl, channel, data.gameId);
+    const cacheKey = `${channel}|${targetUrl}|${data.language || ''}`;
+    if (channelMap.has(cacheKey)) return channelMap.get(cacheKey);
+
+    const uploadPromise = (async () => {
+      const blob = await toUploadBlob(rendered);
+      if (!blob) return null;
+      const { title, description } = buildCardMetadata(data);
+      const form = new FormData();
+      const ext = blob.type === 'image/jpeg' ? 'jpg' : 'png';
+      form.append('image', blob, `result-card.${ext}`);
+      form.append('title', title);
+      form.append('description', description);
+      form.append('targetUrl', targetUrl);
+
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS) : null;
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          body: form,
+          signal: controller?.signal,
+        });
+        if (!res.ok) return null;
+        const body = await res.json();
+        return typeof body?.shareUrl === 'string' ? body.shareUrl : null;
+      } catch (_) {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    })();
+
+    channelMap.set(cacheKey, uploadPromise);
+    const result = await uploadPromise;
+    if (!result) channelMap.delete(cacheKey);
+    return result;
+  }
+
+  function buildChannelHref(channel, text, url) {
     const destinations = {
       x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`,
       whatsapp: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${text}\n\n${url}`)}`,
       facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
       line: `https://line.me/R/share?text=${encodeURIComponent(`${text}\n\n${url}`)}`,
     };
-    const href = destinations[channel];
-    if (!href) return false;
-    hooks.onAnalytics?.('game_share_click', { share_channel: channel, button_type: 'sub', share_format: channel === 'facebook' ? 'url' : 'text' });
+    return destinations[channel] || '';
+  }
+
+  function openPreparedWindow(popup, href) {
+    if (popup && !popup.closed) {
+      popup.location.href = href;
+      return true;
+    }
     const link = document.createElement('a');
     link.href = href;
     link.target = '_blank';
@@ -323,6 +410,65 @@
     document.body.appendChild(link);
     link.click();
     link.remove();
+    return true;
+  }
+
+  function openLoadingPopup() {
+    try {
+      const popup = window.open('', '_blank');
+      if (popup && popup.document) {
+        popup.document.title = 'Preparing share card…';
+        popup.document.body.style.cssText = 'margin:0;min-height:100vh;display:grid;place-items:center;background:#17131e;color:#fff4cd;font:700 16px system-ui,sans-serif';
+        popup.document.body.textContent = 'Preparing your result card…';
+      }
+      return popup;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function shareHostedChannel(channel, data, getAsset, hooks = {}) {
+    const copy = uiCopy(data.language);
+    const fallbackUrl = buildShareUrl(data.gameUrl, channel, data.gameId);
+    const text = buildShareText(data, channel);
+    hooks.onAnalytics?.('game_share_click', {
+      share_channel: channel,
+      button_type: 'sub',
+      share_format: 'card_url',
+    });
+    hooks.onStatus?.(copy.sharing, false);
+
+    // Open target tab synchronously during user gesture so popup blockers allow it.
+    const popup = openLoadingPopup();
+    const hostedUrl = await createHostedShareUrl(channel, data, getAsset);
+    const shareUrl = hostedUrl || fallbackUrl;
+    const href = buildChannelHref(channel, text, shareUrl);
+    if (!href) {
+      if (popup && !popup.closed) popup.close();
+      return false;
+    }
+
+    openPreparedWindow(popup, href);
+    if (channel === 'x') {
+      hooks.onStatus?.(hostedUrl ? copy.xReady : copy.xHint, false);
+    } else {
+      hooks.onStatus?.('', false);
+    }
+    return true;
+  }
+
+  async function shareX(data, getAsset, hooks = {}) {
+    return shareHostedChannel('x', data, getAsset, hooks);
+  }
+
+  function openChannel(channel, data, hooks = {}) {
+    const copy = uiCopy(data.language);
+    const url = buildShareUrl(data.gameUrl, channel, data.gameId);
+    const text = buildShareText(data, channel);
+    const href = buildChannelHref(channel, text, url);
+    if (!href) return false;
+    hooks.onAnalytics?.('game_share_click', { share_channel: channel, button_type: 'sub', share_format: channel === 'facebook' ? 'url' : 'text' });
+    openPreparedWindow(null, href);
     if (channel === 'x') hooks.onStatus?.(copy.xHint, false);
     return true;
   }
@@ -346,10 +492,12 @@
     uiCopy,
     buildShareUrl,
     buildShareText,
+    createHostedShareUrl,
     saveImage,
     shareNative,
     shareInstagram,
     shareX,
+    shareHostedChannel,
     openChannel,
     copyShareLink,
   };

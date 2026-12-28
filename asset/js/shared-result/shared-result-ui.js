@@ -155,14 +155,22 @@
       });
 
       container.querySelectorAll('[data-channel]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
+          if (btn.disabled) return;
           const ch = btn.dataset.channel;
-          if (ch === 'x') {
-            void window.KamiSocialShareService.shareX(currentData, getAsset, hooks);
-          } else if (ch === 'instagram') {
-            void window.KamiSocialShareService.shareInstagram(currentData, getAsset, hooks);
-          } else {
-            window.KamiSocialShareService.openChannel(ch, currentData, hooks);
+          btn.disabled = true;
+          try {
+            if (ch === 'x') {
+              await window.KamiSocialShareService.shareX(currentData, getAsset, hooks);
+            } else if (ch === 'instagram') {
+              await window.KamiSocialShareService.shareInstagram(currentData, getAsset, hooks);
+            } else if (window.KamiSocialShareService.shareHostedChannel) {
+              await window.KamiSocialShareService.shareHostedChannel(ch, currentData, getAsset, hooks);
+            } else {
+              window.KamiSocialShareService.openChannel(ch, currentData, hooks);
+            }
+          } finally {
+            if (token === renderToken) btn.disabled = false;
           }
         });
       });

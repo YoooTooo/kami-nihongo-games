@@ -1,7 +1,9 @@
 import type { SignalingRoom } from "./room.js";
+import type { ShareCardStore } from "./share-card.js";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<SignalingRoom>;
+  SHARE_CARDS: DurableObjectNamespace<ShareCardStore>;
   ALLOWED_ORIGINS: string;
 }
 
