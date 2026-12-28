@@ -1,0 +1,342 @@
+import type { CharacterDefinition, FormDefinition, SkillDefinition } from '../types.js';
+
+export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
+  dark_hammer: {
+    skillId: 'dark_hammer',
+    name: 'ダークハンマー',
+    description: '敵単体に1.8倍の闇撃',
+    epCost: 4,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 1.8 }],
+    animationKey: 'jelrinne/dark-hammer',
+  },
+  dark_infusion: {
+    skillId: 'dark_infusion',
+    name: '暗黒付与',
+    description: '敵単体のDEFを低下（3行動）',
+    epCost: 5,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'status', status: 'def_down' }],
+    animationKey: 'jelrinne/dark-mist',
+  },
+  evil_laugh: {
+    skillId: 'evil_laugh',
+    name: '高笑い',
+    description: '選んだ敵の次の単体攻撃を引きつける',
+    epCost: 3,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'taunt' }],
+    animationKey: 'jelrinne/taunt',
+  },
+  power_blow: {
+    skillId: 'power_blow',
+    name: '豪腕打撃',
+    description: '敵単体に2.0倍の剛拳',
+    epCost: 4,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 2.0 }],
+    animationKey: 'rinne/straight-punch',
+  },
+  crushing_strike: {
+    skillId: 'crushing_strike',
+    name: '粉砕撃',
+    description: '敵単体に3.0倍の粉砕拳',
+    epCost: 8,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 3.0 }],
+    animationKey: 'rinne/rock-breaking-fist',
+  },
+  uppercut: {
+    skillId: 'uppercut',
+    name: 'アッパー',
+    description: '敵単体に1.8倍の昇打',
+    epCost: 4,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 1.8 }],
+    animationKey: 'amaterasu/uppercut',
+  },
+  god_beam: {
+    skillId: 'god_beam',
+    name: '神のビーム',
+    description: '敵単体に3.0倍の光線',
+    epCost: 7,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 3.0 }],
+    animationKey: 'amaterasu/beam-cast',
+  },
+  sun_awakening: {
+    skillId: 'sun_awakening',
+    name: '太陽神覚醒',
+    description: '自身を覚醒形態へ変身（ATK大幅上昇・神威解放習得）',
+    epCost: 10,
+    targetKind: 'self',
+    effects: [{ type: 'transform', targetFormId: 'amaterasu_awakened' }],
+    animationKey: 'amaterasu/holy-ray',
+  },
+  divine_release: {
+    skillId: 'divine_release',
+    name: '神威解放',
+    description: '敵全体に2.5倍の神光',
+    epCost: 15,
+    targetKind: 'enemy_all',
+    effects: [{ type: 'damage', multiplier: 2.5 }],
+    animationKey: 'amaterasu/purification',
+  },
+  water_gun: {
+    skillId: 'water_gun',
+    name: '水鉄砲',
+    description: '敵単体に1.6倍の水撃',
+    epCost: 3,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 1.6 }],
+    animationKey: 'zora/water-gun-medium',
+  },
+  sniper: {
+    skillId: 'sniper',
+    name: 'スナイパー',
+    description: '敵単体に2.4倍の狙撃',
+    epCost: 5,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 2.4 }],
+    animationKey: 'zora/water-gun-sniper',
+  },
+  heal: {
+    skillId: 'heal',
+    name: '回復',
+    description: '味方生存単体のHPを最大HPの35%回復',
+    epCost: 4,
+    targetKind: 'ally_single_alive',
+    effects: [{ type: 'heal', maxHpRatio: 0.35 }],
+    animationKey: 'zora/fighting-pose',
+  },
+  mega_splash: {
+    skillId: 'mega_splash',
+    name: '大スプラッシュ',
+    description: '敵全体に1.6倍の水波',
+    epCost: 7,
+    targetKind: 'enemy_all',
+    effects: [{ type: 'damage', multiplier: 1.6 }],
+    animationKey: 'zora/water-splash-large',
+  },
+  party_heal: {
+    skillId: 'party_heal',
+    name: '全体回復',
+    description: '生存味方全員のHPを最大HPの30%回復',
+    epCost: 10,
+    targetKind: 'ally_all_alive',
+    effects: [{ type: 'heal', maxHpRatio: 0.3 }],
+    animationKey: 'zora/fighting-pose',
+  },
+  revive: {
+    skillId: 'revive',
+    name: '蘇生',
+    description: '戦闘不能の味方1人をHP30%で復帰',
+    epCost: 8,
+    targetKind: 'ally_single_dead',
+    effects: [{ type: 'revive', maxHpRatio: 0.3 }],
+    animationKey: 'zora/fighting-pose',
+  },
+  god_mode: {
+    skillId: 'god_mode',
+    name: '神モード',
+    description: '神モード形態へ移行（ATK・DEF・SPD上昇）',
+    epCost: 8,
+    targetKind: 'self',
+    effects: [{ type: 'transform', targetFormId: 'kaisei_god' }],
+    animationKey: 'kaisei-god/hand-signs',
+  },
+  shadow_clone: {
+    skillId: 'shadow_clone',
+    name: '影分身',
+    description: '自身への次の被ダメージを半減（1回）',
+    epCost: 4,
+    targetKind: 'self',
+    effects: [{ type: 'shadow_clone' }],
+    animationKey: 'kaisei-god/hand-signs',
+  },
+  teleport_palm: {
+    skillId: 'teleport_palm',
+    name: '瞬間移動・掌底',
+    description: '敵単体に2.6倍の掌底',
+    epCost: 6,
+    targetKind: 'enemy_single',
+    effects: [{ type: 'damage', multiplier: 2.6 }],
+    animationKey: 'kaisei-god/shadow-palm',
+  },
+  ninja_awakening: {
+    skillId: 'ninja_awakening',
+    name: '忍者覚醒',
+    description: '忍者覚醒形態へ移行（ATK大幅上昇）',
+    epCost: 12,
+    targetKind: 'self',
+    effects: [{ type: 'transform', targetFormId: 'kaisei_ninja' }],
+    animationKey: 'kaisei-ninja/hand-signs',
+  },
+};
+
+export const CHARACTER_DEFINITIONS: readonly CharacterDefinition[] = [
+  {
+    characterId: 'jelrinne',
+    name: 'ジェリンネ',
+    initialFormId: 'jelrinne',
+    autoTransform: {
+      trigger: 'post_damage_low_hp',
+      hpRatioThreshold: 0.3,
+      fromFormId: 'jelrinne',
+      targetFormId: 'rinne',
+    },
+    forms: [
+      {
+        formId: 'jelrinne',
+        displayName: 'ジェリンネ',
+        shortName: 'ジェリンネ',
+        roleLabel: '妨害・逆境',
+        maxHp: 110,
+        atk: 17,
+        def: 12,
+        spd: 3,
+        skillIds: ['dark_hammer', 'dark_infusion', 'evil_laugh'],
+        assetKey: 'jelrinne',
+        accentColor: '#c06bff',
+      },
+      {
+        formId: 'rinne',
+        displayName: '凛音',
+        shortName: '凛音',
+        roleLabel: 'パワー型',
+        maxHp: 110,
+        atk: 34,
+        def: 23,
+        spd: 2,
+        skillIds: ['power_blow', 'crushing_strike'],
+        assetKey: 'rinne',
+        accentColor: '#ff7b9c',
+      },
+    ],
+  },
+  {
+    characterId: 'amaterasu',
+    name: 'アマテラス',
+    initialFormId: 'amaterasu',
+    forms: [
+      {
+        formId: 'amaterasu',
+        displayName: 'アマテラス',
+        shortName: 'アマテラス',
+        roleLabel: '主力火力',
+        maxHp: 120,
+        atk: 27,
+        def: 16,
+        spd: 3,
+        skillIds: ['uppercut', 'god_beam', 'sun_awakening'],
+        assetKey: 'amaterasu',
+        accentColor: '#ffae42',
+      },
+      {
+        formId: 'amaterasu_awakened',
+        displayName: 'アマテラス（覚醒）',
+        shortName: 'アマテラス★',
+        roleLabel: '高火力',
+        maxHp: 120,
+        atk: 40,
+        def: 16,
+        spd: 3,
+        skillIds: ['uppercut', 'god_beam', 'divine_release'],
+        assetKey: 'amaterasu_awakened',
+        accentColor: '#ffe066',
+      },
+    ],
+  },
+  {
+    characterId: 'zora',
+    name: 'ゾラ',
+    initialFormId: 'zora',
+    forms: [
+      {
+        formId: 'zora',
+        displayName: 'ゾラ',
+        shortName: 'ゾラ',
+        roleLabel: '支援・回復',
+        maxHp: 100,
+        atk: 18,
+        def: 13,
+        spd: 5,
+        skillIds: ['water_gun', 'sniper', 'heal', 'mega_splash', 'party_heal', 'revive'],
+        assetKey: 'zora',
+        accentColor: '#48c6ff',
+      },
+    ],
+  },
+  {
+    characterId: 'kaisei',
+    name: '海成',
+    initialFormId: 'kaisei_chunibyo',
+    forms: [
+      {
+        formId: 'kaisei_chunibyo',
+        displayName: '海成（厨二病）',
+        shortName: '海成',
+        roleLabel: '晩成',
+        maxHp: 85,
+        atk: 10,
+        def: 10,
+        spd: 3,
+        skillIds: ['god_mode'],
+        assetKey: 'kaisei',
+        accentColor: '#7b8cff',
+      },
+      {
+        formId: 'kaisei_god',
+        displayName: '海成（神モード）',
+        shortName: '海成・神',
+        roleLabel: '高速攻撃',
+        maxHp: 85,
+        atk: 26,
+        def: 13,
+        spd: 5,
+        skillIds: ['shadow_clone', 'teleport_palm', 'ninja_awakening'],
+        assetKey: 'kaisei_god',
+        accentColor: '#56e8c3',
+      },
+      {
+        formId: 'kaisei_ninja',
+        displayName: '海成（忍者覚醒）',
+        shortName: '海成・忍',
+        roleLabel: '高速高火力',
+        maxHp: 85,
+        atk: 34,
+        def: 13,
+        spd: 5,
+        skillIds: ['shadow_clone', 'teleport_palm'],
+        assetKey: 'kaisei_ninja',
+        accentColor: '#ff5e7d',
+      },
+    ],
+  },
+];
+
+export const CHARACTER_MAP: Record<string, CharacterDefinition> = Object.fromEntries(
+  CHARACTER_DEFINITIONS.map((c) => [c.characterId, c]),
+);
+
+export const FORM_MAP: Record<string, FormDefinition> = Object.fromEntries(
+  CHARACTER_DEFINITIONS.flatMap((c) => c.forms.map((f) => [f.formId, f])),
+);
+
+export function getCharacterDefinition(characterId: string): CharacterDefinition {
+  const def = CHARACTER_MAP[characterId];
+  if (!def) throw new Error(`Unknown characterId: ${characterId}`);
+  return def;
+}
+
+export function getFormDefinition(formId: string): FormDefinition {
+  const def = FORM_MAP[formId];
+  if (!def) throw new Error(`Unknown formId: ${formId}`);
+  return def;
+}
+
+export function getSkillDefinition(skillId: string): SkillDefinition {
+  const def = SKILL_DEFINITIONS[skillId];
+  if (!def) throw new Error(`Unknown skillId: ${skillId}`);
+  return def;
+}

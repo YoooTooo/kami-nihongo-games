@@ -1,0 +1,1324 @@
+import './style.css';
+import { BattleAudio } from './audio.js';
+import { BattleEngine } from './battleEngine.js';
+import { DEFAULT_BATTLE_CONFIG, MAX_DELTA_CLAMP_MS } from './data/battleConfig.js';
+import { CHARACTER_DEFINITIONS, getFormDefinition } from './data/characters.js';
+import { QUESTIONS_BY_LEVEL } from './data/questions.js';
+import {
+  commitBattleResult,
+  loadPersonalBest,
+  loadUserPreferences,
+  saveUserPreferences,
+  type PersonalBestCommitOutcome,
+  type UserPreferences,
+} from './persistence.js';
+import { calculateQuestionEp, validateQuestionPool } from './questionAdapter.js';
+import { BattlefieldRenderer } from './renderer.js';
+import type {
+  AllyUnitState,
+  AnswerLogEntry,
+  BattlePhase,
+  BattleSnapshot,
+  ReadingLevel,
+} from './types.js';
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDuration(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function formatSecOneDecimal(ms: number): string {
+  return `${(Math.max(0, ms) / 1000).toFixed(1)}秒`;
+}
+
+function runnerBackHref(): string {
+  if (typeof location !== 'undefined' && location.pathname.includes('/dist/')) {
+    return '../../../index.html';
+  }
+  return '../../index.html';
+}
+
+class NihongoMaouApp {
+  private readonly root: HTMLElement;
+  private readonly engine: BattleEngine;
+  private readonly audio: BattleAudio;
+  private prefs: UserPreferences;
+
+  private selectedLevel: ReadingLevel = 'N5';
+  private setupError: string | null = null;
+  private showTutorialModal = false;
+  private showRetireConfirm = false;
+  private portraitTipDismissed = false;
+  private reviewFilter: 'wrong_first' | 'all' = 'wrong_first';
+  private lastCommitOutcome: PersonalBestCommitOutcome | null = null;
+  private shareStatus = '';
+
+  private canvas: HTMLCanvasElement | null = null;
+  private renderer: BattlefieldRenderer | null = null;
+  private rafId: number | null = null;
+  private lastFrameMs = 0;
+
+  private lastRenderedSignature = '';
+  private lastPlayedBgmKey = '';
+  private lastSeenResolutionActionId = -1;
+  private lastSeenFeedbackId = '';
+  private storyBannerText = '';
+  private storyBannerUntilMs = 0;
+  private lastWaveAnnounced = -1;
+  private lastCommittedSessionId = -1;
+
+  constructor(root: HTMLElement) {
+    this.root = root;
+    this.prefs = loadUserPreferences();
+    this.audio = new BattleAudio({
+      bgmMuted: this.prefs.bgmMuted,
+      seMuted: this.prefs.seMuted,
+    });
+    this.engine = new BattleEngine({ level: this.selectedLevel });
+
+    if (!this.prefs.tutorialSeen) {
+      this.showTutorialModal = true;
+    }
+
+    this.bindGlobalListeners();
+    this.renderFull();
+    this.startLoop();
+  }
+
+  private bindGlobalListeners(): void {
+    document.addEventListener('visibilitychange', () => {
+      const hidden = document.hidden;
+      this.audio.setHidden(hidden);
+      if (hidden) {
+        const phase = this.engine.getPhase();
+        if (
+          phase !== 'SETUP' &&
+          phase !== 'RESULT' &&
+          phase !== 'REVIEW' &&
+          !this.engine.isPaused()
+        ) {
+          this.engine.pause();
+          this.renderBattleDom(this.engine.getSnapshot());
+        }
+      }
+      this.lastFrameMs = performance.now();
+    });
+
+    window.addEventListener('pagehide', () => {
+      this.stopLoop();
+      this.audio.stopBgm();
+    });
+
+    // Unlock Web Audio on first user interaction
+    const unlockOnce = () => {
+      this.audio.unlock();
+      window.removeEventListener('pointerdown', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce, { passive: true });
+  }
+
+  private startLoop(): void {
+    this.stopLoop();
+    this.lastFrameMs = performance.now();
+
+    const frame = (now: number) => {
+      const rawDelta = Math.max(0, now - this.lastFrameMs);
+      this.lastFrameMs = now;
+      const clampedDelta = Math.min(rawDelta, MAX_DELTA_CLAMP_MS);
+
+      const prevPhase = this.engine.getPhase();
+      const snapshot = this.engine.step(clampedDelta);
+      this.handleEngineSideEffects(prevPhase, snapshot, now);
+
+      if (snapshot.phase !== 'SETUP' && snapshot.phase !== 'RESULT' && snapshot.phase !== 'REVIEW') {
+        if (this.renderer) {
+          this.renderer.render(snapshot, this.prefs.enemyOnLeft, now);
+        }
+        this.updateLiveHudAndDom(snapshot, now);
+      }
+
+      this.rafId = requestAnimationFrame(frame);
+    };
+
+    this.rafId = requestAnimationFrame(frame);
+  }
+
+  private stopLoop(): void {
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+
+  private handleEngineSideEffects(
+    prevPhase: BattlePhase,
+    snapshot: BattleSnapshot,
+    now: number,
+  ): void {
+    // BGM management (lazy)
+    const desiredBgm =
+      snapshot.phase === 'SETUP' || snapshot.phase === 'RESULT' || snapshot.phase === 'REVIEW'
+        ? 'title'
+        : snapshot.bgmKey;
+    if (desiredBgm !== this.lastPlayedBgmKey) {
+      this.lastPlayedBgmKey = desiredBgm;
+      this.audio.playBgm(desiredBgm);
+    }
+
+    // Story banter toast on Wave 1 & Wave 3
+    if (
+      snapshot.phase === 'RUNNING' &&
+      snapshot.waveIndex !== this.lastWaveAnnounced
+    ) {
+      this.lastWaveAnnounced = snapshot.waveIndex;
+      if (snapshot.waveIndex === 0) {
+        this.storyBannerText =
+          'ジェリンネ「私以外の魔王なんて認めないわ！みんな、さっさと片づけるわよ！」';
+        this.storyBannerUntilMs = now + 4500;
+      } else if (snapshot.waveIndex === 1) {
+        this.storyBannerText = '大鬼が立ちはだかる！ ゾラ「全体攻撃に気をつけて！」';
+        this.storyBannerUntilMs = now + 4200;
+      } else if (snapshot.waveIndex === 2) {
+        this.storyBannerText =
+          '六臂言魔「言葉を知らぬ者よ、我が曼荼羅を砕けるか！」 ジェリンネ「いくわよ！」';
+        this.storyBannerUntilMs = now + 5000;
+      }
+    }
+
+    // Play SE on new resolution
+    if (
+      snapshot.activeResolution &&
+      snapshot.activeResolution.actionId !== this.lastSeenResolutionActionId
+    ) {
+      this.lastSeenResolutionActionId = snapshot.activeResolution.actionId;
+      const evs = snapshot.activeResolution.events;
+      if (evs.some((e) => e.kind === 'transform')) {
+        this.audio.playSe('transform');
+      } else if (evs.some((e) => e.kind === 'guard' || e.kind === 'shadow_clone')) {
+        this.audio.playSe('guard');
+      } else if (evs.some((e) => e.kind === 'damage')) {
+        this.audio.playSe('hit');
+      } else {
+        this.audio.playSe('skill');
+      }
+    }
+
+    // Play SE on question feedback
+    if (
+      snapshot.activeFeedback &&
+      snapshot.activeFeedback.encounterId !== this.lastSeenFeedbackId
+    ) {
+      this.lastSeenFeedbackId = snapshot.activeFeedback.encounterId;
+      this.audio.playSe(snapshot.activeFeedback.isCorrect ? 'correct' : 'hit');
+    }
+
+    // Transition to RESULT -> commit personal best once per sessionId & re-render full view
+    if (
+      snapshot.phase === 'RESULT' &&
+      snapshot.result &&
+      this.lastCommittedSessionId !== snapshot.sessionId
+    ) {
+      this.lastCommittedSessionId = snapshot.sessionId;
+      this.lastCommitOutcome = commitBattleResult(snapshot.result);
+      this.reviewFilter = snapshot.result.wrongCount > 0 ? 'wrong_first' : 'all';
+      this.shareStatus = '';
+      if (snapshot.result.outcome === 'victory') {
+        this.audio.playSe('victory');
+      }
+      this.renderFull();
+      return;
+    }
+
+    if (prevPhase !== snapshot.phase && (snapshot.phase === 'RESULT' || snapshot.phase === 'REVIEW' || snapshot.phase === 'SETUP')) {
+      this.renderFull();
+    }
+  }
+
+  private startNewBattle(level: ReadingLevel): void {
+    const validation = validateQuestionPool(QUESTIONS_BY_LEVEL[level], level);
+    if (!validation.valid) {
+      this.setupError = validation.errors.join(' / ');
+      this.renderFull();
+      return;
+    }
+
+    this.setupError = null;
+    this.showRetireConfirm = false;
+    this.showTutorialModal = false;
+    this.lastWaveAnnounced = -1;
+    this.lastSeenResolutionActionId = -1;
+    this.lastSeenFeedbackId = '';
+    this.lastCommitOutcome = null;
+    this.shareStatus = '';
+    this.audio.unlock();
+    this.audio.playSe('click');
+
+    this.engine.startBattle(level);
+    this.renderFull();
+  }
+
+  private renderFull(): void {
+    const snapshot = this.engine.getSnapshot();
+    this.canvas = null;
+    this.renderer = null;
+    this.lastRenderedSignature = '';
+
+    if (snapshot.phase === 'SETUP') {
+      this.renderSetupScreen();
+    } else if (snapshot.phase === 'RESULT') {
+      this.renderResult1Screen(snapshot);
+    } else if (snapshot.phase === 'REVIEW') {
+      this.renderResult2Screen(snapshot);
+    } else {
+      this.mountBattleShell(snapshot);
+    }
+  }
+
+  private renderSetupScreen(): void {
+    const cfg = this.engine.config;
+    const bestN5 = loadPersonalBest('N5', cfg.rulesVersion, cfg.questionSetVersion);
+    const bestN4 = loadPersonalBest('N4', cfg.rulesVersion, cfg.questionSetVersion);
+
+    const formatBest = (rec: ReturnType<typeof loadPersonalBest>) =>
+      rec
+        ? `自己ベスト：${rec.defeatTurns}ターン（正答${rec.correctCount}・生存${rec.survivorsCount}・${formatDuration(rec.battleElapsedMs)}）`
+        : '自己ベスト：未記録';
+
+    this.root.innerHTML = `
+      ${this.portraitTipHtml()}
+      <main class="setup-screen">
+        <section class="setup-card">
+          <div class="title-header">
+            <span class="title-kicker">Kami × Nihongo 和風ATBバトル</span>
+            <h1>日本語魔王</h1>
+            <p class="title-sub">遊び90%・読解10% — 3Waveを突破し、最少討伐ターンを目指せ！</p>
+          </div>
+
+          <div class="story-box">
+            <strong>【ものがたり】</strong><br>
+            ヘッポコ魔王<strong>ジェリンネ</strong>は自分以外の魔王を認められず、<strong>日本語魔王「六臂言魔」</strong>に挑むが自力では勝てない。<br>
+            アマテラス・ゾラ・海成を連れて、3つの波を突破する討伐バトルが始まる！
+          </div>
+
+          <div class="level-grid" role="radiogroup" aria-label="読解レベル選択">
+            <button type="button" class="level-btn ${this.selectedLevel === 'N5' ? 'selected' : ''}" data-select-level="N5">
+              <div class="level-btn-top">
+                <span>JLPT N5 モード</span>
+                <span class="level-tag">短文・日常会話</span>
+              </div>
+              <div class="level-desc">40〜100文字のやさしい読解（基準30秒で高EP）</div>
+              <div class="level-best">${escapeHtml(formatBest(bestN5))}</div>
+            </button>
+            <button type="button" class="level-btn ${this.selectedLevel === 'N4' ? 'selected' : ''}" data-select-level="N4">
+              <div class="level-btn-top">
+                <span>JLPT N4 モード</span>
+                <span class="level-tag">会話・案内文</span>
+              </div>
+              <div class="level-desc">80〜200文字のしっかり読解（基準45秒で高EP）</div>
+              <div class="level-best">${escapeHtml(formatBest(bestN4))}</div>
+            </button>
+          </div>
+
+          <div class="setup-options">
+            <div class="option-group">
+              <button type="button" class="chip-btn ${this.prefs.enemyOnLeft ? 'active' : ''}" data-layout="left">敵：左 / 味方：右</button>
+              <button type="button" class="chip-btn ${!this.prefs.enemyOnLeft ? 'active' : ''}" data-layout="right">味方：左 / 敵：右</button>
+            </div>
+            <div class="option-group">
+              <button type="button" class="chip-btn ${!this.prefs.bgmMuted ? 'active' : ''}" id="setup-bgm-btn">
+                ${this.prefs.bgmMuted ? '🔇 BGM OFF' : '🔊 BGM ON'}
+              </button>
+              <button type="button" class="chip-btn" id="setup-tutorial-btn">📖 遊び方</button>
+            </div>
+          </div>
+
+          <div class="setup-actions">
+            <button type="button" class="btn-primary" id="start-battle-btn">⚔ 討伐を開始する（${this.selectedLevel}）</button>
+            <a class="btn-link" href="${runnerBackHref()}">← ゲーム一覧へ</a>
+          </div>
+
+          ${this.setupError ? `<div class="error-banner">${escapeHtml(this.setupError)}</div>` : ''}
+
+          <div class="party-preview">
+            ${CHARACTER_DEFINITIONS.map((c) => {
+              const f = getFormDefinition(c.initialFormId);
+              return `
+                <div class="party-preview-card">
+                  <strong style="color:${f.accentColor}">${escapeHtml(f.displayName)}</strong>
+                  <div>${escapeHtml(f.roleLabel)}</div>
+                  <div style="color:var(--text-sub)">HP ${f.maxHp} / ATK ${f.atk} / SPD ${f.spd}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      </main>
+      ${this.showTutorialModal ? this.tutorialModalHtml() : ''}
+    `;
+
+    this.bindPortraitTip();
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-select-level]').forEach((btn) => {
+      btn.onclick = () => {
+        this.audio.unlock();
+        this.audio.playSe('click');
+        this.selectedLevel = btn.dataset.selectLevel as ReadingLevel;
+        this.setupError = null;
+        this.renderSetupScreen();
+      };
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-layout]').forEach((btn) => {
+      btn.onclick = () => {
+        this.audio.playSe('click');
+        const enemyOnLeft = btn.dataset.layout === 'left';
+        this.prefs = saveUserPreferences({ enemyOnLeft });
+        this.renderSetupScreen();
+      };
+    });
+
+    const bgmBtn = this.root.querySelector<HTMLButtonElement>('#setup-bgm-btn');
+    if (bgmBtn) {
+      bgmBtn.onclick = () => {
+        this.audio.unlock();
+        const nextMuted = !this.prefs.bgmMuted;
+        this.prefs = saveUserPreferences({ bgmMuted: nextMuted });
+        this.audio.setBgmMuted(nextMuted);
+        this.audio.playSe('click');
+        this.renderSetupScreen();
+      };
+    }
+
+    const tutBtn = this.root.querySelector<HTMLButtonElement>('#setup-tutorial-btn');
+    if (tutBtn) {
+      tutBtn.onclick = () => {
+        this.audio.playSe('click');
+        this.showTutorialModal = true;
+        this.renderSetupScreen();
+      };
+    }
+
+    const startBtn = this.root.querySelector<HTMLButtonElement>('#start-battle-btn');
+    if (startBtn) {
+      startBtn.onclick = () => this.startNewBattle(this.selectedLevel);
+    }
+
+    const closeTut = this.root.querySelector<HTMLButtonElement>('#close-tutorial-btn');
+    if (closeTut) {
+      closeTut.onclick = () => {
+        this.audio.playSe('click');
+        this.showTutorialModal = false;
+        this.prefs = saveUserPreferences({ tutorialSeen: true });
+        this.renderSetupScreen();
+      };
+    }
+  }
+
+  private mountBattleShell(snapshot: BattleSnapshot): void {
+    this.root.innerHTML = `
+      ${this.portraitTipHtml()}
+      <div class="battle-shell">
+        <header class="battle-topbar">
+          <div class="topbar-left">
+            <span class="hud-pill wave" id="hud-wave"></span>
+            <span class="hud-pill" id="hud-turns"></span>
+            <div class="ep-meter" aria-label="パーティ共有EP">
+              <span class="ep-meter-label" id="hud-ep-text"></span>
+              <div class="ep-bar-track"><div class="ep-bar-fill" id="hud-ep-fill"></div></div>
+            </div>
+          </div>
+          <div class="topbar-right">
+            <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇 BGM' : '🔊 BGM'}</button>
+            <button type="button" class="icon-btn" id="btn-pause">⏸ 一時停止</button>
+            <button type="button" class="icon-btn danger" id="btn-retire">⚑ リタイア</button>
+          </div>
+        </header>
+
+        <section class="stage-wrap">
+          <canvas class="stage-canvas" id="battle-canvas" width="960" height="440"></canvas>
+          <div class="story-toast" id="story-toast" hidden></div>
+        </section>
+
+        <section class="battle-dock">
+          <div class="party-grid" id="party-grid"></div>
+          <div class="command-panel" id="command-panel"></div>
+        </section>
+
+        <div id="battle-overlays"></div>
+      </div>
+    `;
+
+    this.bindPortraitTip();
+    this.canvas = this.root.querySelector<HTMLCanvasElement>('#battle-canvas');
+    if (this.canvas) {
+      this.renderer = new BattlefieldRenderer(this.canvas);
+      this.canvas.addEventListener('pointerdown', (ev) => {
+        this.audio.unlock();
+        this.handleCanvasTap(ev.clientX, ev.clientY);
+      });
+    }
+
+    this.root.querySelector<HTMLButtonElement>('#btn-bgm')!.onclick = () => {
+      this.audio.unlock();
+      const nextMuted = !this.prefs.bgmMuted;
+      this.prefs = saveUserPreferences({ bgmMuted: nextMuted });
+      this.audio.setBgmMuted(nextMuted);
+      this.audio.playSe('click');
+      const btn = this.root.querySelector<HTMLButtonElement>('#btn-bgm');
+      if (btn) btn.textContent = nextMuted ? '🔇 BGM' : '🔊 BGM';
+    };
+
+    this.root.querySelector<HTMLButtonElement>('#btn-pause')!.onclick = () => {
+      this.audio.playSe('click');
+      if (this.engine.isPaused()) {
+        this.engine.resume();
+      } else {
+        this.engine.pause();
+      }
+      this.renderBattleDom(this.engine.getSnapshot());
+    };
+
+    this.root.querySelector<HTMLButtonElement>('#btn-retire')!.onclick = () => {
+      this.audio.playSe('click');
+      if (!this.engine.isPaused()) {
+        this.engine.pause();
+      }
+      this.showRetireConfirm = true;
+      this.renderBattleDom(this.engine.getSnapshot());
+    };
+
+    this.renderBattleDom(snapshot);
+  }
+
+  private handleCanvasTap(clientX: number, clientY: number): void {
+    if (!this.renderer) return;
+    const hit = this.renderer.hitTest(clientX, clientY);
+    if (!hit) return;
+
+    const snap = this.engine.getSnapshot();
+    if (snap.paused) return;
+
+    if (snap.phase === 'RUNNING' && hit.side === 'ally') {
+      if (this.engine.selectHeldAlly(hit.id)) {
+        this.audio.playSe('click');
+        this.renderBattleDom(this.engine.getSnapshot());
+      }
+      return;
+    }
+
+    if (snap.phase === 'COMMAND' && hit.side === 'enemy') {
+      // Spec §3: 通常攻撃は敵を直接タップして選ぶ
+      if (this.engine.chooseNormalAttack(hit.id)) {
+        this.audio.playSe('click');
+        this.renderBattleDom(this.engine.getSnapshot());
+      }
+      return;
+    }
+
+    if (snap.phase === 'TARGET') {
+      if (this.engine.confirmTarget(hit.id)) {
+        this.audio.playSe('click');
+        this.renderBattleDom(this.engine.getSnapshot());
+      }
+    }
+  }
+
+  private updateLiveHudAndDom(snapshot: BattleSnapshot, now: number): void {
+    // Update topbar & smooth ATB bars every frame without thrashing command buttons
+    const waveEl = this.root.querySelector('#hud-wave');
+    const turnsEl = this.root.querySelector('#hud-turns');
+    const epTextEl = this.root.querySelector('#hud-ep-text');
+    const epFillEl = this.root.querySelector<HTMLElement>('#hud-ep-fill');
+    if (waveEl) waveEl.textContent = `Wave ${snapshot.waveIndex + 1}/${snapshot.totalWaves} · ${snapshot.level}`;
+    if (turnsEl) turnsEl.textContent = `討伐ターン ${snapshot.defeatTurns}`;
+    if (epTextEl) epTextEl.textContent = `EP ${snapshot.ep} / ${snapshot.maxEp}`;
+    if (epFillEl) epFillEl.style.width = `${(snapshot.ep / Math.max(1, snapshot.maxEp)) * 100}%`;
+
+    const toastEl = this.root.querySelector<HTMLElement>('#story-toast');
+    if (toastEl) {
+      const visible =
+        now < this.storyBannerUntilMs &&
+        snapshot.phase !== 'QUESTION' &&
+        snapshot.phase !== 'FEEDBACK' &&
+        !snapshot.paused;
+      toastEl.hidden = !visible;
+      if (visible) toastEl.textContent = this.storyBannerText;
+    }
+
+    // Update live answer EP preview while question is open
+    if (snapshot.phase === 'QUESTION' && snapshot.activeQuestion && !snapshot.paused) {
+      const bonusEl = this.root.querySelector('#question-ep-preview');
+      if (bonusEl) {
+        const preview = calculateQuestionEp(
+          snapshot.level,
+          true,
+          snapshot.activeQuestion.elapsedAnswerMs,
+          snapshot.ep,
+          snapshot.maxEp,
+          this.engine.config.questionReward,
+        );
+        bonusEl.textContent = `正解で +${preview.rawEPReward} EP（制限時間なし）`;
+      }
+    }
+
+    // Update ally ATB bar fills smoothly in-place
+    for (const ally of snapshot.allies) {
+      const fill = this.root.querySelector<HTMLElement>(`[data-atb-fill="${ally.instanceId}"]`);
+      if (fill) {
+        fill.style.width = `${Math.min(100, Math.max(0, ally.atb))}%`;
+        fill.classList.toggle('full', ally.atb >= 100);
+      }
+    }
+
+    // Re-render structural dock/overlays only when meaningful battle state changes
+    const signature = this.computeDomSignature(snapshot);
+    if (signature !== this.lastRenderedSignature) {
+      this.renderBattleDom(snapshot);
+    }
+  }
+
+  private computeDomSignature(s: BattleSnapshot): string {
+    const allySig = s.allies
+      .map(
+        (a) =>
+          `${a.instanceId}:${a.formId}:${a.hp}:${a.alive}:${a.readyState}:${a.guarding}:${a.shadowClone}:${a.statuses.map((st) => `${st.kind}${st.remainingActions}`).join(',')}`,
+      )
+      .join('|');
+    const enemySig = s.enemies
+      .map((e) => `${e.instanceId}:${e.hp}:${e.alive}:${e.tauntedByAllyId ?? ''}:${e.phase}`)
+      .join('|');
+    return [
+      s.phase,
+      s.paused,
+      this.showRetireConfirm,
+      s.waveIndex,
+      s.ep,
+      s.defeatTurns,
+      s.activeActorId ?? '',
+      s.commandDraft?.kind ?? '',
+      s.commandDraft?.skillId ?? '',
+      s.activeQuestion?.encounterId ?? '',
+      s.activeFeedback?.encounterId ?? '',
+      s.recentLog.length,
+      allySig,
+      enemySig,
+    ].join('#');
+  }
+
+  private renderBattleDom(snapshot: BattleSnapshot): void {
+    this.lastRenderedSignature = this.computeDomSignature(snapshot);
+    this.renderPartyCards(snapshot);
+    this.renderCommandPanel(snapshot);
+    this.renderBattleOverlays(snapshot);
+  }
+
+  private renderPartyCards(snapshot: BattleSnapshot): void {
+    const grid = this.root.querySelector('#party-grid');
+    if (!grid) return;
+
+    grid.innerHTML = snapshot.allies
+      .map((ally) => {
+        const form = getFormDefinition(ally.formId);
+        const isActive = snapshot.activeActorId === ally.instanceId;
+        const isHeld = ally.alive && ally.readyState === 'HELD';
+        const isTargetable =
+          snapshot.phase === 'TARGET' &&
+          Boolean(snapshot.commandDraft?.validTargetIds.includes(ally.instanceId));
+        const hpRatio = ally.hp / Math.max(1, ally.maxHp);
+
+        const statePill = !ally.alive
+          ? `<span class="state-badge ko">戦闘不能</span>`
+          : isActive
+            ? `<span class="state-badge ready">行動中</span>`
+            : isHeld
+              ? `<span class="state-badge held">待機中(タップ)</span>`
+              : ally.readyState === 'READY'
+                ? `<span class="state-badge ready">行動可</span>`
+                : '';
+
+        const statusPills: string[] = [];
+        if (ally.guarding) statusPills.push('<span class="st-pill guard">防御</span>');
+        if (ally.shadowClone) statusPills.push('<span class="st-pill clone">影分身</span>');
+        for (const st of ally.statuses) {
+          if (st.kind === 'slow') statusPills.push(`<span class="st-pill slow">スロウ(${st.remainingActions})</span>`);
+          if (st.kind === 'atk_up') statusPills.push(`<span class="st-pill">ATK↑(${st.remainingActions})</span>`);
+          if (st.kind === 'def_down') statusPills.push(`<span class="st-pill">DEF↓(${st.remainingActions})</span>`);
+        }
+
+        const classes = [
+          'ally-card',
+          isActive ? 'active' : '',
+          isHeld ? 'held' : '',
+          isTargetable ? 'targetable' : '',
+          !ally.alive ? 'dead' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
+        return `
+          <button type="button" class="${classes}" data-ally-card="${ally.instanceId}">
+            <div class="ally-card-head">
+              <span style="color:${form.accentColor}">${escapeHtml(form.displayName)}</span>
+              ${statePill}
+            </div>
+            <div class="bar-row">
+              <span>HP</span>
+              <div class="mini-track"><div class="mini-fill-hp ${hpRatio <= 0.3 ? 'low' : ''}" style="width:${hpRatio * 100}%"></div></div>
+              <span>${ally.hp}/${ally.maxHp}</span>
+            </div>
+            <div class="bar-row">
+              <span>ATB</span>
+              <div class="mini-track"><div class="mini-fill-atb ${ally.atb >= 100 ? 'full' : ''}" data-atb-fill="${ally.instanceId}" style="width:${ally.atb}%"></div></div>
+              <span>${Math.floor(ally.atb)}%</span>
+            </div>
+            <div class="status-row">${statusPills.join('')}</div>
+          </button>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll<HTMLButtonElement>('[data-ally-card]').forEach((btn) => {
+      btn.onclick = () => {
+        const allyId = btn.dataset.allyCard!;
+        const snap = this.engine.getSnapshot();
+        if (snap.paused) return;
+
+        if (snap.phase === 'RUNNING') {
+          if (this.engine.selectHeldAlly(allyId)) {
+            this.audio.playSe('click');
+            this.renderBattleDom(this.engine.getSnapshot());
+          }
+        } else if (snap.phase === 'TARGET') {
+          if (this.engine.confirmTarget(allyId)) {
+            this.audio.playSe('click');
+            this.renderBattleDom(this.engine.getSnapshot());
+          }
+        }
+      };
+    });
+  }
+
+  private renderCommandPanel(snapshot: BattleSnapshot): void {
+    const panel = this.root.querySelector('#command-panel');
+    if (!panel) return;
+
+    const activeAlly: AllyUnitState | undefined = snapshot.allies.find(
+      (a) => a.instanceId === snapshot.activeActorId,
+    );
+
+    if (snapshot.phase === 'TARGET' && activeAlly && snapshot.commandDraft) {
+      const form = getFormDefinition(activeAlly.formId);
+      const draft = snapshot.commandDraft;
+      const actionLabel =
+        draft.kind === 'normal'
+          ? '通常攻撃'
+          : this.engine
+              .getAllySkillUsability(activeAlly.instanceId)
+              .find((u) => u.skill.skillId === draft.skillId)?.skill.name ?? '特殊技';
+
+      const targetButtons = draft.validTargetIds
+        .map((id) => {
+          const enemy = snapshot.enemies.find((e) => e.instanceId === id);
+          if (enemy) {
+            const hostMark = snapshot.questionHostEnemyId === enemy.instanceId ? '📜 ' : '';
+            return `<button type="button" class="target-pick-btn" data-pick-target="${enemy.instanceId}">${hostMark}${escapeHtml(enemy.name)} (HP ${enemy.hp}/${enemy.maxHp})</button>`;
+          }
+          const ally = snapshot.allies.find((a) => a.instanceId === id);
+          if (ally) {
+            const af = getFormDefinition(ally.formId);
+            return `<button type="button" class="target-pick-btn" data-pick-target="${ally.instanceId}">${escapeHtml(af.displayName)} (HP ${ally.hp}/${ally.maxHp})</button>`;
+          }
+          return '';
+        })
+        .join('');
+
+      panel.innerHTML = `
+        <div class="cmd-header">
+          <span class="cmd-actor-name">${escapeHtml(form.displayName)} — 対象選択</span>
+          <button type="button" class="chip-btn" id="cmd-cancel-target">← 戻る（消費なし）</button>
+        </div>
+        <div class="target-box">
+          <div class="target-prompt">「${escapeHtml(actionLabel)}」の対象をタップ（画面上のキャラでも選択可）</div>
+          <div class="target-btn-grid">${targetButtons}</div>
+        </div>
+      `;
+
+      panel.querySelector<HTMLButtonElement>('#cmd-cancel-target')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.cancelTarget();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+
+      panel.querySelectorAll<HTMLButtonElement>('[data-pick-target]').forEach((btn) => {
+        btn.onclick = () => {
+          this.audio.playSe('click');
+          this.engine.confirmTarget(btn.dataset.pickTarget!);
+          this.renderBattleDom(this.engine.getSnapshot());
+        };
+      });
+      return;
+    }
+
+    if (snapshot.phase === 'COMMAND' && activeAlly) {
+      const form = getFormDefinition(activeAlly.formId);
+      const skills = this.engine.getAllySkillUsability(activeAlly.instanceId);
+      const targetText = (kind: string) => {
+        switch (kind) {
+          case 'enemy_single':
+            return '敵単体';
+          case 'enemy_all':
+            return '敵全体';
+          case 'ally_single_alive':
+            return '味方単体';
+          case 'ally_all_alive':
+            return '味方全体';
+          case 'ally_single_dead':
+            return '戦闘不能';
+          default:
+            return '自身';
+        }
+      };
+
+      panel.innerHTML = `
+        <div class="cmd-header">
+          <span class="cmd-actor-name">▶ ${escapeHtml(form.displayName)} の行動</span>
+          <span class="cmd-actor-stats">ATK ${Math.round(this.engine.getAllyEffectiveAtk(activeAlly))} / DEF ${Math.round(this.engine.getAllyEffectiveDef(activeAlly))} / 敵タップで通常攻撃</span>
+        </div>
+        <div class="cmd-basic-row">
+          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃 (0)</button>
+          <button type="button" class="cmd-btn guard" id="cmd-guard">🛡 防御 (0)</button>
+          <button type="button" class="cmd-btn wait" id="cmd-wait">⏳ 待機</button>
+        </div>
+        <div class="skill-list">
+          ${skills
+            .map(
+              (u) => `
+              <button type="button" class="skill-btn" data-skill-id="${u.skill.skillId}" ${u.usable ? '' : 'disabled'}>
+                <div class="skill-top">
+                  <span>${escapeHtml(u.skill.name)}</span>
+                  <span class="skill-ep">EP ${u.skill.epCost} · ${targetText(u.skill.targetKind)}</span>
+                </div>
+                <div class="skill-desc">${escapeHtml(u.skill.description)}</div>
+                ${!u.usable && u.reason ? `<div class="skill-reason">不可：${escapeHtml(u.reason)}</div>` : ''}
+              </button>
+            `,
+            )
+            .join('')}
+        </div>
+      `;
+
+      panel.querySelector<HTMLButtonElement>('#cmd-normal')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.chooseNormalAttack();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      panel.querySelector<HTMLButtonElement>('#cmd-guard')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.chooseGuard();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      panel.querySelector<HTMLButtonElement>('#cmd-wait')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.chooseWait();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      panel.querySelectorAll<HTMLButtonElement>('[data-skill-id]').forEach((btn) => {
+        btn.onclick = () => {
+          this.audio.playSe('click');
+          this.engine.chooseSkill(btn.dataset.skillId!);
+          this.renderBattleDom(this.engine.getSnapshot());
+        };
+      });
+      return;
+    }
+
+    // RUNNING / RESOLVING / WAVE_TRANSITION / QUESTION status box
+    const heldAllies = snapshot.allies.filter((a) => a.alive && a.readyState === 'HELD');
+    const recent = snapshot.recentLog.slice(-4).reverse();
+    panel.innerHTML = `
+      <div class="cmd-header">
+        <span class="cmd-actor-name">${escapeHtml(snapshot.waveTitle)}</span>
+        <span class="cmd-actor-stats">${snapshot.phase === 'RUNNING' ? 'ATB進行中…' : '行動解決中…'}</span>
+      </div>
+      <div class="idle-ticker">
+        ${
+          heldAllies.length > 0 && snapshot.phase === 'RUNNING'
+            ? `<div class="held-hint">⏳ 待機中：${heldAllies
+                .map((a) => escapeHtml(getFormDefinition(a.formId).shortName))
+                .join('・')}（カードまたはキャラをタップで再入力）</div>`
+            : ''
+        }
+        ${recent.map((line) => `<div class="log-line">${escapeHtml(line)}</div>`).join('')}
+      </div>
+    `;
+  }
+
+  private renderBattleOverlays(snapshot: BattleSnapshot): void {
+    const container = this.root.querySelector('#battle-overlays');
+    if (!container) return;
+
+    // 1. Retire confirmation dialog
+    if (this.showRetireConfirm) {
+      container.innerHTML = `
+        <div class="overlay-backdrop">
+          <div class="modal-card modal-narrow">
+            <h3>戦闘をリタイアしますか？</h3>
+            <p>これまで回答した読解問題はリザルト・復習画面で確認できます。自己ベストは更新されません。</p>
+            <div class="modal-actions">
+              <button type="button" class="btn-primary" id="confirm-retire-yes">リタイアする</button>
+              <button type="button" class="btn-secondary" id="confirm-retire-no">戦闘に戻る</button>
+            </div>
+          </div>
+        </div>
+      `;
+      container.querySelector<HTMLButtonElement>('#confirm-retire-yes')!.onclick = () => {
+        this.audio.playSe('click');
+        this.showRetireConfirm = false;
+        this.engine.retire();
+        this.renderFull();
+      };
+      container.querySelector<HTMLButtonElement>('#confirm-retire-no')!.onclick = () => {
+        this.audio.playSe('click');
+        this.showRetireConfirm = false;
+        this.engine.resume();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      return;
+    }
+
+    // 2. Pause overlay (hides reading passage while paused!)
+    if (snapshot.paused) {
+      container.innerHTML = `
+        <div class="overlay-backdrop">
+          <div class="modal-card modal-narrow">
+            <h3>⏸ 一時停止中</h3>
+            <p>ATBと回答時間は停止しています（停止中は問題文を非表示にしています）。</p>
+            <div class="modal-actions">
+              <button type="button" class="btn-primary" id="resume-battle-btn">▶ 再開する</button>
+              <button type="button" class="btn-secondary" id="pause-retire-btn">⚑ リタイア</button>
+            </div>
+          </div>
+        </div>
+      `;
+      container.querySelector<HTMLButtonElement>('#resume-battle-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.resume();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      container.querySelector<HTMLButtonElement>('#pause-retire-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        this.showRetireConfirm = true;
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      return;
+    }
+
+    // 3. Reading Question / Feedback overlay
+    if ((snapshot.phase === 'QUESTION' || snapshot.phase === 'FEEDBACK') && snapshot.activeQuestion) {
+      const q = snapshot.activeQuestion;
+      const fb = snapshot.activeFeedback;
+      const preview = calculateQuestionEp(
+        snapshot.level,
+        true,
+        q.elapsedAnswerMs,
+        snapshot.ep,
+        snapshot.maxEp,
+        this.engine.config.questionReward,
+      );
+
+      container.innerHTML = `
+        <div class="overlay-backdrop">
+          <div class="modal-card" role="dialog" aria-modal="true" aria-label="日本語読解問題">
+            <div class="question-header">
+              <div class="question-meta">
+                <span class="hud-pill wave">${snapshot.level} 読解</span>
+                <span>📜 ${escapeHtml(q.enemyName)} の「${escapeHtml(q.intendedActionName)}」直前！</span>
+                <span id="question-ep-preview" style="color:var(--accent-cyan);font-size:12px;">
+                  ${fb ? '' : `正解で +${preview.rawEPReward} EP（制限時間なし）`}
+                </span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="icon-btn" id="q-pause-btn">⏸ 停止</button>
+                <button type="button" class="icon-btn danger" id="q-retire-btn">⚑ リタイア</button>
+              </div>
+            </div>
+
+            <div class="question-passage">${escapeHtml(q.question.passage)}</div>
+            <div class="question-prompt">Q. ${escapeHtml(q.question.prompt)}</div>
+
+            <div class="choice-grid">
+              ${q.displayedChoices
+                .map((choice, idx) => {
+                  let cls = 'choice-btn';
+                  if (fb) {
+                    if (choice.id === fb.correctChoiceId) cls += ' correct';
+                    else if (choice.id === fb.selectedChoiceId && !fb.isCorrect) cls += ' wrong';
+                  }
+                  return `
+                    <button type="button" class="${cls}" data-choice-id="${choice.id}" ${fb ? 'disabled' : ''}>
+                      ${idx + 1}. ${escapeHtml(choice.text)}
+                    </button>
+                  `;
+                })
+                .join('')}
+            </div>
+
+            ${
+              fb
+                ? `
+                  <div class="feedback-strip ${fb.isCorrect ? 'ok' : 'ng'}">
+                    <div>
+                      <strong>${fb.isCorrect ? '⭕ 正解！' : '✕ 不正解…'}</strong>
+                      EP +${fb.actualEPGain}${
+                        fb.actualEPGain < fb.rawEPReward
+                          ? `（理論 +${fb.rawEPReward}・上限到達）`
+                          : ''
+                      }
+                      <div style="font-size:12px;font-weight:500;margin-top:3px;">${escapeHtml(fb.explanation)}</div>
+                    </div>
+                    <button type="button" class="btn-secondary" id="fb-next-btn">次へ ▶</button>
+                  </div>
+                `
+                : ''
+            }
+          </div>
+        </div>
+      `;
+
+      container.querySelector<HTMLButtonElement>('#q-pause-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.pause();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      container.querySelector<HTMLButtonElement>('#q-retire-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        this.engine.pause();
+        this.showRetireConfirm = true;
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+
+      if (!fb) {
+        container.querySelectorAll<HTMLButtonElement>('[data-choice-id]').forEach((btn) => {
+          btn.onclick = () => {
+            const choiceId = btn.dataset.choiceId!;
+            this.engine.submitAnswer(q.encounterId, choiceId);
+            this.renderBattleDom(this.engine.getSnapshot());
+          };
+        });
+      } else {
+        const nextBtn = container.querySelector<HTMLButtonElement>('#fb-next-btn');
+        if (nextBtn) {
+          nextBtn.onclick = () => {
+            this.audio.playSe('click');
+            this.engine.advanceFeedbackNow();
+            this.renderBattleDom(this.engine.getSnapshot());
+          };
+        }
+      }
+      return;
+    }
+
+    container.innerHTML = '';
+  }
+
+  private renderResult1Screen(snapshot: BattleSnapshot): void {
+    const res = snapshot.result;
+    if (!res) return;
+
+    const outcomeTitle =
+      res.outcome === 'victory'
+        ? '🏆 勝利！ 日本語魔王・六臂言魔を討伐！'
+        : res.outcome === 'defeat'
+          ? '💀 敗北… パーティは力尽きた'
+          : '⚑ リタイア — 戦闘を中断しました';
+
+    const banter =
+      res.outcome === 'victory'
+        ? 'ジェリンネ「ふふっ、やっぱり魔王はこの私だけで十分ね！（みんなありがとう！）」'
+        : res.outcome === 'defeat'
+          ? 'ゾラ「大丈夫！復習してからもう一回挑戦しよう！」'
+          : '回答済みの読解問題は下の「復習へ」から振り返れます。';
+
+    const accuracyText =
+      res.accuracyPercent === null ? '—（未回答）' : `${res.accuracyPercent}%`;
+
+    const bestOutcome = this.lastCommitOutcome;
+    const best = bestOutcome?.best ?? loadPersonalBest(res.level, res.rulesVersion, res.questionSetVersion);
+
+    let bestHtml = '自己ベスト：未記録（勝利時に1問以上回答で記録）';
+    if (bestOutcome?.excludedZeroQuestionVictory) {
+      bestHtml = `0問クリアのため学習込みの自己ベストには登録されません。${
+        best ? `<br>現在の自己ベスト：${best.defeatTurns}ターン（正答${best.correctCount}）` : ''
+      }`;
+    } else if (best) {
+      bestHtml = `${bestOutcome?.updated ? '<span class="new-best-pill">NEW BEST!</span>' : ''}自己ベスト（${res.level}）：<strong>${best.defeatTurns}ターン</strong> / 正答 ${best.correctCount} / 生存 ${best.survivorsCount} / 論理時間 ${formatDuration(best.battleElapsedMs)}`;
+    }
+
+    this.root.innerHTML = `
+      <main class="result-screen">
+        <section class="result-card">
+          <div class="result-banner ${res.outcome}">
+            <h2>${escapeHtml(outcomeTitle)}</h2>
+            <p style="margin:4px 0 0;font-size:13px;color:var(--text-sub);">${escapeHtml(banter)}</p>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">討伐ターン（解いた読解問題数）</div>
+              <div class="metric-value" style="color:var(--accent-gold);">${res.defeatTurns}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">到達Wave / レベル</div>
+              <div class="metric-value">Wave ${res.reachedWave}/${res.totalWaves} (${res.level})</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">正答数・正答率</div>
+              <div class="metric-value">${res.correctCount}/${res.answerLogs.length} · ${accuracyText}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">クリア時間</div>
+              <div class="metric-value">${formatDuration(res.realElapsedMs)}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">生存人数</div>
+              <div class="metric-value">${res.survivorsCount} / ${res.partySize}</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">戦闘内ATB時間</div>
+              <div class="metric-value">${formatDuration(res.battleElapsedMs)}</div>
+            </div>
+          </div>
+
+          <div class="best-box">${bestHtml}</div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-primary" id="to-review-btn">📖 復習へ（${res.answerLogs.length}問）</button>
+            <button type="button" class="btn-secondary" id="retry-btn">⚔ 再挑戦（${res.level}）</button>
+            <button type="button" class="btn-secondary" id="share-btn">↗ テキスト共有</button>
+            <button type="button" class="btn-secondary" id="to-title-btn">タイトルへ</button>
+            <a class="btn-link" href="${runnerBackHref()}">ゲーム一覧</a>
+          </div>
+          <div class="share-status" id="share-status">${escapeHtml(this.shareStatus)}</div>
+        </section>
+      </main>
+    `;
+
+    this.root.querySelector<HTMLButtonElement>('#to-review-btn')!.onclick = () => {
+      this.audio.playSe('click');
+      this.engine.openReview();
+      this.renderFull();
+    };
+
+    this.root.querySelector<HTMLButtonElement>('#retry-btn')!.onclick = () => {
+      this.startNewBattle(res.level);
+    };
+
+    this.root.querySelector<HTMLButtonElement>('#to-title-btn')!.onclick = () => {
+      this.audio.playSe('click');
+      this.engine.resetToSetup();
+      this.renderFull();
+    };
+
+    this.root.querySelector<HTMLButtonElement>('#share-btn')!.onclick = async () => {
+      this.audio.playSe('click');
+      const statusText = res.outcome === 'victory' ? '討伐成功！' : res.outcome === 'defeat' ? '敗北' : 'リタイア';
+      const shareText = [
+        `【日本語魔王】${res.level} ${statusText}`,
+        `討伐ターン（読解問題数）：${res.defeatTurns}`,
+        `正答：${res.correctCount}/${res.answerLogs.length}（${accuracyText}）｜生存：${res.survivorsCount}/${res.partySize}｜時間：${formatDuration(res.realElapsedMs)}`,
+        'https://kamixnihongo.com/',
+      ].join('\n');
+
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: '日本語魔王 — Kami × Nihongo', text: shareText });
+          this.shareStatus = '共有シートを開きました。';
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(shareText);
+          this.shareStatus = '結果テキストをクリップボードにコピーしました！';
+        } else {
+          this.shareStatus = shareText;
+        }
+      } catch {
+        this.shareStatus = '共有をキャンセルしました。';
+      }
+      const el = this.root.querySelector('#share-status');
+      if (el) el.textContent = this.shareStatus;
+    };
+  }
+
+  private renderResult2Screen(snapshot: BattleSnapshot): void {
+    const res = snapshot.result;
+    if (!res) return;
+
+    const logs = res.answerLogs;
+    const wrongLogs = logs.filter((l) => !l.isCorrect);
+    const orderedLogs: readonly AnswerLogEntry[] =
+      this.reviewFilter === 'wrong_first'
+        ? [...wrongLogs, ...logs.filter((l) => l.isCorrect)]
+        : logs;
+
+    const emptyMessage =
+      logs.length === 0
+        ? '<p style="text-align:center;color:var(--text-sub);padding:20px 0;">この戦闘では読解問題に回答していません。</p>'
+        : wrongLogs.length === 0
+          ? '<p style="text-align:center;color:var(--accent-green);font-weight:700;margin:8px 0;">🎉 全問正解！すばらしい読解力です！</p>'
+          : '';
+
+    this.root.innerHTML = `
+      <main class="result-screen">
+        <section class="result-card">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <h2 style="margin:0;">📖 読解復習（Result 2）</h2>
+            <span style="font-size:12px;color:var(--text-sub);">※ゲーム上のスコアはJLPT合否の判定ではありません</span>
+          </div>
+
+          <div class="review-tabs">
+            <button type="button" class="chip-btn ${this.reviewFilter === 'wrong_first' ? 'active' : ''}" data-filter="wrong_first">
+              誤答優先（誤答 ${wrongLogs.length}）
+            </button>
+            <button type="button" class="chip-btn ${this.reviewFilter === 'all' ? 'active' : ''}" data-filter="all">
+              出題順で全問表示（${logs.length}問）
+            </button>
+          </div>
+
+          ${emptyMessage}
+
+          <div>
+            ${orderedLogs
+              .map((entry) => {
+                const snap = entry.questionSnapshot;
+                const orderedChoices = entry.displayedChoiceIds
+                  .map((cid) => snap.choices.find((c) => c.id === cid))
+                  .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+                return `
+                  <article class="review-item ${entry.isCorrect ? 'correct' : 'wrong'}">
+                    <div class="review-head">
+                      <span><strong>${entry.isCorrect ? '⭕ 正解' : '✕ 不正解'}</strong> · ターン${entry.questionTurn}（Wave ${entry.waveIndex + 1}）</span>
+                      <span>回答時間 ${formatSecOneDecimal(entry.answerMs)} · EP +${entry.actualEPGain}${
+                        entry.actualEPGain < entry.rawEPReward ? ` (理論+${entry.rawEPReward})` : ''
+                      }</span>
+                    </div>
+                    <div class="review-passage">${escapeHtml(snap.passage)}</div>
+                    <div style="font-weight:700;color:var(--accent-gold);margin-bottom:4px;">Q. ${escapeHtml(snap.prompt)}</div>
+                    <ul class="review-choices">
+                      ${orderedChoices
+                        .map((c) => {
+                          const isCorr = c.id === entry.correctChoiceId;
+                          const isPick = c.id === entry.selectedChoiceId;
+                          const cls = isCorr ? 'is-correct' : isPick ? 'is-wrong-pick' : '';
+                          const badge = isCorr && isPick
+                            ? ' 【正答・あなたの回答】'
+                            : isCorr
+                              ? ' 【正答】'
+                              : isPick
+                                ? ' 【あなたの回答】'
+                                : '';
+                          return `<li class="${cls}">${escapeHtml(c.text)}<strong>${badge}</strong></li>`;
+                        })
+                        .join('')}
+                    </ul>
+                    <div class="review-exp">💡 解説：${escapeHtml(snap.explanation)}</div>
+                    ${
+                      snap.optionalTranslation
+                        ? `<div class="review-trans">EN: ${escapeHtml(snap.optionalTranslation)}</div>`
+                        : ''
+                    }
+                  </article>
+                `;
+              })
+              .join('')}
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="back-result1-btn">← 結果へ戻る</button>
+            <button type="button" class="btn-primary" id="review-retry-btn">⚔ 再挑戦（${res.level}）</button>
+            <button type="button" class="btn-secondary" id="review-title-btn">タイトルへ</button>
+            <a class="btn-link" href="${runnerBackHref()}">ゲーム一覧</a>
+          </div>
+        </section>
+      </main>
+    `;
+
+    this.root.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
+      btn.onclick = () => {
+        this.audio.playSe('click');
+        this.reviewFilter = btn.dataset.filter as 'wrong_first' | 'all';
+        this.renderResult2Screen(snapshot);
+      };
+    });
+
+    this.root.querySelector<HTMLButtonElement>('#back-result1-btn')!.onclick = () => {
+      this.audio.playSe('click');
+      this.engine.closeReview();
+      this.renderFull();
+    };
+    this.root.querySelector<HTMLButtonElement>('#review-retry-btn')!.onclick = () => {
+      this.startNewBattle(res.level);
+    };
+    this.root.querySelector<HTMLButtonElement>('#review-title-btn')!.onclick = () => {
+      this.audio.playSe('click');
+      this.engine.resetToSetup();
+      this.renderFull();
+    };
+  }
+
+  private portraitTipHtml(): string {
+    return `
+      <div class="portrait-tip ${this.portraitTipDismissed ? 'dismissed' : ''}" id="portrait-tip">
+        <span>📱 横画面（ランドスケープ）でのプレイがおすすめです</span>
+        <button type="button" id="dismiss-portrait-tip">閉じる</button>
+      </div>
+    `;
+  }
+
+  private bindPortraitTip(): void {
+    const btn = this.root.querySelector<HTMLButtonElement>('#dismiss-portrait-tip');
+    if (btn) {
+      btn.onclick = () => {
+        this.portraitTipDismissed = true;
+        const bar = this.root.querySelector('#portrait-tip');
+        bar?.classList.add('dismissed');
+      };
+    }
+  }
+
+  private tutorialModalHtml(): string {
+    return `
+      <div class="overlay-backdrop">
+        <div class="modal-card modal-narrow">
+          <h3>📖 日本語魔王の遊び方</h3>
+          <ul>
+            <li><strong>ATBウェイト戦闘</strong>：ゲージが100%になったキャラから1人ずつ行動します。コマンド入力中や読解中は時間が止まります。</li>
+            <li><strong>📜 出題担当と共有EP</strong>：出題マークの敵が攻撃する直前に読解問題が1問出題！早く正解するほど強力な<strong>共有EP（最大30）</strong>を獲得（不正解でも+2EP）。</li>
+            <li><strong>通常攻撃は無料</strong>：EPが0でも戦えます。敵を直接タップして攻撃できます。</li>
+            <li><strong>待機（ATB保持）</strong>：ゲージ100%のまま様子見できます。待機中の味方をタップすると好きなタイミングで再入力できます。</li>
+            <li><strong>目標</strong>：3Waveを突破し、<strong>最少討伐ターン（解いた問題数）</strong>の自己ベストを目指そう！</li>
+          </ul>
+          <div class="modal-actions">
+            <button type="button" class="btn-primary" id="close-tutorial-btn">わかった！</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
+const appRoot = document.getElementById('app');
+if (appRoot) {
+  new NihongoMaouApp(appRoot);
+}
+
+export { DEFAULT_BATTLE_CONFIG };
