@@ -24,10 +24,17 @@ export interface EnemySpriteAsset {
   readonly frameHeight?: number;
   /**
    * Natural facing direction.
-   * For images containing text (e.g., 六臂言魔), set lockOrientation: true so they are NEVER horizontally flipped.
+   * For images containing text (e.g., 六臂言魔), supply unmirrorRects so flipping faces the party
+   * while keeping every kanji readable.
    */
   readonly naturalFacing: 'left' | 'right' | 'front';
   readonly lockOrientation?: boolean;
+  readonly unmirrorRects?: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+  }[];
   readonly scaleHint: number;
 }
 
@@ -209,9 +216,12 @@ export const ENEMY_ASSETS: Record<string, EnemySpriteAsset> = {
   roppi_genma: {
     imageUrl: new URL('../../../../asset/enemy/boss/many-armed-storyteller.png', import.meta.url).href,
     kind: 'single',
-    naturalFacing: 'front',
-    // Contains readable kanji ("語", "日", "日本語"); never flip horizontally!
-    lockOrientation: true,
+    naturalFacing: 'left',
+    // Keep kanji plaques ("語" on crown and "日本語" on book) readable when horizontally flipped right.
+    unmirrorRects: [
+      { x: 382, y: 130, w: 68, h: 72 },
+      { x: 529, y: 424, w: 50, h: 138 },
+    ],
     scaleHint: 2.15,
   },
 };

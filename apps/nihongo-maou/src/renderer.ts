@@ -34,6 +34,43 @@ interface FloatingPopup {
 }
 
 const IMAGE_CACHE = new Map<string, HTMLImageElement | 'loading' | 'error'>();
+const FLIPPED_PATCHED_CACHE = new Map<string, HTMLCanvasElement>();
+
+function getFlippedPatchedSprite(
+  img: HTMLImageElement,
+  asset: EnemySpriteAsset,
+): HTMLCanvasElement | null {
+  const existing = FLIPPED_PATCHED_CACHE.get(asset.imageUrl);
+  if (existing) return existing;
+  if (typeof document === 'undefined' || !asset.unmirrorRects || asset.unmirrorRects.length === 0) {
+    return null;
+  }
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (w <= 0 || h <= 0) return null;
+
+  const off = document.createElement('canvas');
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+
+  // Draw full sprite horizontally flipped
+  octx.save();
+  octx.translate(w, 0);
+  octx.scale(-1, 1);
+  octx.drawImage(img, 0, 0);
+  octx.restore();
+
+  // Paste specified kanji boxes un-mirrored into their mirrored positions
+  for (const r of asset.unmirrorRects) {
+    const destX = w - (r.x + r.w);
+    octx.drawImage(img, r.x, r.y, r.w, r.h, destX, r.y, r.w, r.h);
+  }
+
+  FLIPPED_PATCHED_CACHE.set(asset.imageUrl, off);
+  return off;
+}
 
 function requestImage(url: string): HTMLImageElement | null {
   const cached = IMAGE_CACHE.get(url);
@@ -414,8 +451,18 @@ export class BattlefieldRenderer {
         const ratio = img.naturalWidth / Math.max(1, img.naturalHeight);
         const drawW = desiredHeight * ratio;
         ctx.translate(drawX, drawY);
-        ctx.scale(shouldFlip ? -1 : 1, 1);
-        ctx.drawImage(img, -drawW / 2, -desiredHeight + 10, drawW, desiredHeight);
+        if (shouldFlip && asset.unmirrorRects && asset.unmirrorRects.length > 0) {
+          const patched = getFlippedPatchedSprite(img, asset);
+          if (patched) {
+            ctx.drawImage(patched, -drawW / 2, -desiredHeight + 10, drawW, desiredHeight);
+          } else {
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, -drawW / 2, -desiredHeight + 10, drawW, desiredHeight);
+          }
+        } else {
+          ctx.scale(shouldFlip ? -1 : 1, 1);
+          ctx.drawImage(img, -drawW / 2, -desiredHeight + 10, drawW, desiredHeight);
+        }
       }
     } else {
       // Clean fallback placeholder rectangle
