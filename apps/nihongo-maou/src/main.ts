@@ -73,6 +73,8 @@ class NihongoMaouApp {
   private lastPlayedBgmKey = '';
   private lastSeenResolutionActionId = -1;
   private lastSeenFeedbackId = '';
+  private lastObservedEp = -1;
+  private epFlashUntilMs = 0;
   private storyBannerText = '';
   private storyBannerUntilMs = 0;
   private lastWaveAnnounced = -1;
@@ -302,7 +304,7 @@ class NihongoMaouApp {
           <div class="title-header">
             <span class="title-kicker">Kami × Nihongo 和風ATBバトル</span>
             <h1>日本語魔王</h1>
-            <p class="title-sub">遊び90%・読解10% — 3Waveを突破し、最少討伐ターンを目指せ！</p>
+            <p class="title-sub">1プレイ約3〜5分（目安5〜8問）— 読解で共有EPを貯めて必殺技で爽快討伐！</p>
           </div>
 
           <div class="story-box">
@@ -433,21 +435,26 @@ class NihongoMaouApp {
           <div class="topbar-left">
             <span class="hud-pill wave" id="hud-wave"></span>
             <span class="hud-pill" id="hud-turns"></span>
-            <div class="ep-meter" aria-label="パーティ共有EP">
-              <span class="ep-meter-label" id="hud-ep-text"></span>
-              <div class="ep-bar-track"><div class="ep-bar-fill" id="hud-ep-fill"></div></div>
-            </div>
           </div>
           <div class="topbar-right">
-            <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇 BGM' : '🔊 BGM'}</button>
-            <button type="button" class="icon-btn" id="btn-pause">⏸ 一時停止</button>
-            <button type="button" class="icon-btn danger" id="btn-retire">⚑ リタイア</button>
+            <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇' : '🔊'}</button>
+            <button type="button" class="icon-btn" id="btn-pause">⏸</button>
+            <button type="button" class="icon-btn danger" id="btn-retire">⚑ 終了</button>
           </div>
         </header>
 
         <section class="stage-wrap">
           <canvas class="stage-canvas" id="battle-canvas" width="960" height="440"></canvas>
           <div class="story-toast" id="story-toast" hidden></div>
+        </section>
+
+        <section class="ep-banner" id="ep-banner" aria-label="パーティ共有EP">
+          <div class="ep-banner-label">
+            <span class="ep-banner-title">⚡ 共有EP</span>
+            <span class="ep-banner-value" id="hud-ep-num"></span>
+            <span class="ep-banner-max" id="hud-ep-max"></span>
+          </div>
+          <div class="ep-bar-track"><div class="ep-bar-fill" id="hud-ep-fill"></div></div>
         </section>
 
         <section class="battle-dock">
@@ -476,7 +483,7 @@ class NihongoMaouApp {
       this.audio.setBgmMuted(nextMuted);
       this.audio.playSe('click');
       const btn = this.root.querySelector<HTMLButtonElement>('#btn-bgm');
-      if (btn) btn.textContent = nextMuted ? '🔇 BGM' : '🔊 BGM';
+      if (btn) btn.textContent = nextMuted ? '🔇' : '🔊';
     };
 
     this.root.querySelector<HTMLButtonElement>('#btn-pause')!.onclick = () => {
@@ -535,15 +542,24 @@ class NihongoMaouApp {
   }
 
   private updateLiveHudAndDom(snapshot: BattleSnapshot, now: number): void {
-    // Update topbar & smooth ATB bars every frame without thrashing command buttons
     const waveEl = this.root.querySelector('#hud-wave');
     const turnsEl = this.root.querySelector('#hud-turns');
-    const epTextEl = this.root.querySelector('#hud-ep-text');
+    const epNumEl = this.root.querySelector('#hud-ep-num');
+    const epMaxEl = this.root.querySelector('#hud-ep-max');
     const epFillEl = this.root.querySelector<HTMLElement>('#hud-ep-fill');
+    const epBannerEl = this.root.querySelector<HTMLElement>('#ep-banner');
+
+    if (this.lastObservedEp >= 0 && snapshot.ep > this.lastObservedEp) {
+      this.epFlashUntilMs = now + 700;
+    }
+    this.lastObservedEp = snapshot.ep;
+
     if (waveEl) waveEl.textContent = `Wave ${snapshot.waveIndex + 1}/${snapshot.totalWaves} · ${snapshot.level}`;
-    if (turnsEl) turnsEl.textContent = `討伐ターン ${snapshot.defeatTurns}`;
-    if (epTextEl) epTextEl.textContent = `EP ${snapshot.ep} / ${snapshot.maxEp}`;
+    if (turnsEl) turnsEl.textContent = `出題 ${snapshot.defeatTurns}問`;
+    if (epNumEl) epNumEl.textContent = `${snapshot.ep}`;
+    if (epMaxEl) epMaxEl.textContent = `/ ${snapshot.maxEp}`;
     if (epFillEl) epFillEl.style.width = `${(snapshot.ep / Math.max(1, snapshot.maxEp)) * 100}%`;
+    if (epBannerEl) epBannerEl.classList.toggle('gain-flash', now < this.epFlashUntilMs);
 
     const toastEl = this.root.querySelector<HTMLElement>('#story-toast');
     if (toastEl) {
@@ -631,35 +647,25 @@ class NihongoMaouApp {
       .map((ally) => {
         const form = getFormDefinition(ally.formId);
         const isActive = snapshot.activeActorId === ally.instanceId;
-        const isHeld = ally.alive && ally.readyState === 'HELD';
         const isTargetable =
           snapshot.phase === 'TARGET' &&
           Boolean(snapshot.commandDraft?.validTargetIds.includes(ally.instanceId));
         const hpRatio = ally.hp / Math.max(1, ally.maxHp);
 
-        const statePill = !ally.alive
-          ? `<span class="state-badge ko">戦闘不能</span>`
-          : isActive
-            ? `<span class="state-badge ready">行動中</span>`
-            : isHeld
-              ? `<span class="state-badge held">待機中(タップ)</span>`
-              : ally.readyState === 'READY'
-                ? `<span class="state-badge ready">行動可</span>`
-                : '';
-
-        const statusPills: string[] = [];
-        if (ally.guarding) statusPills.push('<span class="st-pill guard">防御</span>');
-        if (ally.shadowClone) statusPills.push('<span class="st-pill clone">影分身</span>');
-        for (const st of ally.statuses) {
-          if (st.kind === 'slow') statusPills.push(`<span class="st-pill slow">スロウ(${st.remainingActions})</span>`);
-          if (st.kind === 'atk_up') statusPills.push(`<span class="st-pill">ATK↑(${st.remainingActions})</span>`);
-          if (st.kind === 'def_down') statusPills.push(`<span class="st-pill">DEF↓(${st.remainingActions})</span>`);
+        const icons: string[] = [];
+        if (!ally.alive) {
+          icons.push('<span class="st-pill ko">KO</span>');
+        } else {
+          if (ally.guarding) icons.push('<span class="st-pill guard">🛡</span>');
+          if (ally.shadowClone) icons.push('<span class="st-pill clone">分身</span>');
+          if (ally.statuses.some((st) => st.kind === 'slow')) {
+            icons.push('<span class="st-pill slow">遅</span>');
+          }
         }
 
         const classes = [
           'ally-card',
           isActive ? 'active' : '',
-          isHeld ? 'held' : '',
           isTargetable ? 'targetable' : '',
           !ally.alive ? 'dead' : '',
         ]
@@ -669,20 +675,17 @@ class NihongoMaouApp {
         return `
           <button type="button" class="${classes}" data-ally-card="${ally.instanceId}">
             <div class="ally-card-head">
-              <span style="color:${form.accentColor}">${escapeHtml(form.displayName)}</span>
-              ${statePill}
+              <span style="color:${form.accentColor}">${escapeHtml(form.shortName)}</span>
+              <span class="ally-icons">${icons.join('')}</span>
             </div>
             <div class="bar-row">
-              <span>HP</span>
               <div class="mini-track"><div class="mini-fill-hp ${hpRatio <= 0.3 ? 'low' : ''}" style="width:${hpRatio * 100}%"></div></div>
               <span>${ally.hp}/${ally.maxHp}</span>
             </div>
             <div class="bar-row">
-              <span>ATB</span>
               <div class="mini-track"><div class="mini-fill-atb ${ally.atb >= 100 ? 'full' : ''}" data-atb-fill="${ally.instanceId}" style="width:${ally.atb}%"></div></div>
-              <span>${Math.floor(ally.atb)}%</span>
+              <span style="font-size:10px;color:var(--text-sub)">ATB</span>
             </div>
-            <div class="status-row">${statusPills.join('')}</div>
           </button>
         `;
       })
@@ -694,12 +697,7 @@ class NihongoMaouApp {
         const snap = this.engine.getSnapshot();
         if (snap.paused) return;
 
-        if (snap.phase === 'RUNNING') {
-          if (this.engine.selectHeldAlly(allyId)) {
-            this.audio.playSe('click');
-            this.renderBattleDom(this.engine.getSnapshot());
-          }
-        } else if (snap.phase === 'TARGET') {
+        if (snap.phase === 'TARGET') {
           if (this.engine.confirmTarget(allyId)) {
             this.audio.playSe('click');
             this.renderBattleDom(this.engine.getSnapshot());
@@ -773,32 +771,14 @@ class NihongoMaouApp {
     if (snapshot.phase === 'COMMAND' && activeAlly) {
       const form = getFormDefinition(activeAlly.formId);
       const skills = this.engine.getAllySkillUsability(activeAlly.instanceId);
-      const targetText = (kind: string) => {
-        switch (kind) {
-          case 'enemy_single':
-            return '敵単体';
-          case 'enemy_all':
-            return '敵全体';
-          case 'ally_single_alive':
-            return '味方単体';
-          case 'ally_all_alive':
-            return '味方全体';
-          case 'ally_single_dead':
-            return '戦闘不能';
-          default:
-            return '自身';
-        }
-      };
 
       panel.innerHTML = `
         <div class="cmd-header">
-          <span class="cmd-actor-name">▶ ${escapeHtml(form.displayName)} の行動</span>
-          <span class="cmd-actor-stats">ATK ${Math.round(this.engine.getAllyEffectiveAtk(activeAlly))} / DEF ${Math.round(this.engine.getAllyEffectiveDef(activeAlly))} / 敵タップで通常攻撃</span>
+          <span class="cmd-actor-name">▶ ${escapeHtml(form.displayName)}</span>
         </div>
         <div class="cmd-basic-row">
-          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃 (0)</button>
-          <button type="button" class="cmd-btn guard" id="cmd-guard">🛡 防御 (0)</button>
-          <button type="button" class="cmd-btn wait" id="cmd-wait">⏳ 待機</button>
+          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃</button>
+          <button type="button" class="cmd-btn guard" id="cmd-guard">🛡 防御</button>
         </div>
         <div class="skill-list">
           ${skills
@@ -807,10 +787,11 @@ class NihongoMaouApp {
               <button type="button" class="skill-btn" data-skill-id="${u.skill.skillId}" ${u.usable ? '' : 'disabled'}>
                 <div class="skill-top">
                   <span>${escapeHtml(u.skill.name)}</span>
-                  <span class="skill-ep">EP ${u.skill.epCost} · ${targetText(u.skill.targetKind)}</span>
+                  <span class="skill-ep">EP ${u.skill.epCost}</span>
                 </div>
-                <div class="skill-desc">${escapeHtml(u.skill.description)}</div>
-                ${!u.usable && u.reason ? `<div class="skill-reason">不可：${escapeHtml(u.reason)}</div>` : ''}
+                <div class="skill-desc">${escapeHtml(u.skill.description)}${
+                  !u.usable && u.reason ? ` · <span class="skill-reason">${escapeHtml(u.reason)}</span>` : ''
+                }</div>
               </button>
             `,
             )
@@ -828,11 +809,6 @@ class NihongoMaouApp {
         this.engine.chooseGuard();
         this.renderBattleDom(this.engine.getSnapshot());
       };
-      panel.querySelector<HTMLButtonElement>('#cmd-wait')!.onclick = () => {
-        this.audio.playSe('click');
-        this.engine.chooseWait();
-        this.renderBattleDom(this.engine.getSnapshot());
-      };
       panel.querySelectorAll<HTMLButtonElement>('[data-skill-id]').forEach((btn) => {
         btn.onclick = () => {
           this.audio.playSe('click');
@@ -843,23 +819,14 @@ class NihongoMaouApp {
       return;
     }
 
-    // RUNNING / RESOLVING / WAVE_TRANSITION / QUESTION status box
-    const heldAllies = snapshot.allies.filter((a) => a.alive && a.readyState === 'HELD');
-    const recent = snapshot.recentLog.slice(-4).reverse();
+    // RUNNING / RESOLVING / WAVE_TRANSITION clean single-line status
+    const latest = snapshot.recentLog.at(-1) ?? snapshot.waveTitle;
     panel.innerHTML = `
       <div class="cmd-header">
         <span class="cmd-actor-name">${escapeHtml(snapshot.waveTitle)}</span>
-        <span class="cmd-actor-stats">${snapshot.phase === 'RUNNING' ? 'ATB進行中…' : '行動解決中…'}</span>
       </div>
       <div class="idle-ticker">
-        ${
-          heldAllies.length > 0 && snapshot.phase === 'RUNNING'
-            ? `<div class="held-hint">⏳ 待機中：${heldAllies
-                .map((a) => escapeHtml(getFormDefinition(a.formId).shortName))
-                .join('・')}（カードまたはキャラをタップで再入力）</div>`
-            : ''
-        }
-        ${recent.map((line) => `<div class="log-line">${escapeHtml(line)}</div>`).join('')}
+        <div class="log-line">${escapeHtml(latest)}</div>
       </div>
     `;
   }
@@ -1301,11 +1268,10 @@ class NihongoMaouApp {
         <div class="modal-card modal-narrow">
           <h3>📖 日本語魔王の遊び方</h3>
           <ul>
-            <li><strong>ATBウェイト戦闘</strong>：ゲージが100%になったキャラから1人ずつ行動します。コマンド入力中や読解中は時間が止まります。</li>
-            <li><strong>📜 出題担当と共有EP</strong>：出題マークの敵が攻撃する直前に読解問題が1問出題！早く正解するほど強力な<strong>共有EP（最大30）</strong>を獲得（不正解でも+2EP）。</li>
+            <li><strong>ATBバトル</strong>：ゲージが満タンになった味方から「通常攻撃・特殊技・防御」を選んで戦います。入力中や読解中は時間が止まります。</li>
+            <li><strong>📜 出題と共有EP（最大50）</strong>：出題マークの敵の攻撃直前に1問出題！<strong>正解で+15〜20 EP</strong>（不正解でも+5 EP）を一気に獲得し、強力な特殊技を連発できます。</li>
             <li><strong>通常攻撃は無料</strong>：EPが0でも戦えます。敵を直接タップして攻撃できます。</li>
-            <li><strong>待機（ATB保持）</strong>：ゲージ100%のまま様子見できます。待機中の味方をタップすると好きなタイミングで再入力できます。</li>
-            <li><strong>目標</strong>：3Waveを突破し、<strong>最少討伐ターン（解いた問題数）</strong>の自己ベストを目指そう！</li>
+            <li><strong>目標</strong>：約3〜5分（目安5〜8問）で3Waveを突破し、最少討伐ターンを目指そう！</li>
           </ul>
           <div class="modal-actions">
             <button type="button" class="btn-primary" id="close-tutorial-btn">わかった！</button>

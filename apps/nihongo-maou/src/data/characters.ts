@@ -4,7 +4,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   dark_hammer: {
     skillId: 'dark_hammer',
     name: 'ダークハンマー',
-    description: '敵単体に1.8倍の闇撃',
+    description: '敵単体 1.8倍',
     epCost: 4,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 1.8 }],
@@ -13,7 +13,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   dark_infusion: {
     skillId: 'dark_infusion',
     name: '暗黒付与',
-    description: '敵単体のDEFを低下（3行動）',
+    description: '敵単体 DEF↓',
     epCost: 5,
     targetKind: 'enemy_single',
     effects: [{ type: 'status', status: 'def_down' }],
@@ -22,7 +22,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   evil_laugh: {
     skillId: 'evil_laugh',
     name: '高笑い',
-    description: '選んだ敵の次の単体攻撃を引きつける',
+    description: '敵単体を挑発',
     epCost: 3,
     targetKind: 'enemy_single',
     effects: [{ type: 'taunt' }],
@@ -31,7 +31,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   power_blow: {
     skillId: 'power_blow',
     name: '豪腕打撃',
-    description: '敵単体に2.0倍の剛拳',
+    description: '敵単体 2.0倍',
     epCost: 4,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 2.0 }],
@@ -40,7 +40,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   crushing_strike: {
     skillId: 'crushing_strike',
     name: '粉砕撃',
-    description: '敵単体に3.0倍の粉砕拳',
+    description: '敵単体 3.0倍',
     epCost: 8,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 3.0 }],
@@ -49,7 +49,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   uppercut: {
     skillId: 'uppercut',
     name: 'アッパー',
-    description: '敵単体に1.8倍の昇打',
+    description: '敵単体 1.8倍',
     epCost: 4,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 1.8 }],
@@ -58,7 +58,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   god_beam: {
     skillId: 'god_beam',
     name: '神のビーム',
-    description: '敵単体に3.0倍の光線',
+    description: '敵単体 3.0倍',
     epCost: 7,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 3.0 }],
@@ -67,7 +67,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   sun_awakening: {
     skillId: 'sun_awakening',
     name: '太陽神覚醒',
-    description: '自身を覚醒形態へ変身（ATK大幅上昇・神威解放習得）',
+    description: '覚醒変身（ATK↑↑）',
     epCost: 10,
     targetKind: 'self',
     effects: [{ type: 'transform', targetFormId: 'amaterasu_awakened' }],
@@ -76,7 +76,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   divine_release: {
     skillId: 'divine_release',
     name: '神威解放',
-    description: '敵全体に2.5倍の神光',
+    description: '敵全体 2.5倍',
     epCost: 15,
     targetKind: 'enemy_all',
     effects: [{ type: 'damage', multiplier: 2.5 }],
@@ -85,7 +85,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   water_gun: {
     skillId: 'water_gun',
     name: '水鉄砲',
-    description: '敵単体に1.6倍の水撃',
+    description: '敵単体 1.6倍',
     epCost: 3,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 1.6 }],
@@ -94,7 +94,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   sniper: {
     skillId: 'sniper',
     name: 'スナイパー',
-    description: '敵単体に2.4倍の狙撃',
+    description: '敵単体 2.4倍',
     epCost: 5,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 2.4 }],
@@ -103,7 +103,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   heal: {
     skillId: 'heal',
     name: '回復',
-    description: '味方生存単体のHPを最大HPの35%回復',
+    description: '味方単体 35%回復',
     epCost: 4,
     targetKind: 'ally_single_alive',
     effects: [{ type: 'heal', maxHpRatio: 0.35 }],
@@ -112,7 +112,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   mega_splash: {
     skillId: 'mega_splash',
     name: '大スプラッシュ',
-    description: '敵全体に1.6倍の水波',
+    description: '敵全体 1.6倍',
     epCost: 7,
     targetKind: 'enemy_all',
     effects: [{ type: 'damage', multiplier: 1.6 }],
@@ -121,7 +121,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   party_heal: {
     skillId: 'party_heal',
     name: '全体回復',
-    description: '生存味方全員のHPを最大HPの30%回復',
+    description: '味方全体 30%回復',
     epCost: 10,
     targetKind: 'ally_all_alive',
     effects: [{ type: 'heal', maxHpRatio: 0.3 }],
@@ -130,7 +130,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   revive: {
     skillId: 'revive',
     name: '蘇生',
-    description: '戦闘不能の味方1人をHP30%で復帰',
+    description: '味方1人を蘇生',
     epCost: 8,
     targetKind: 'ally_single_dead',
     effects: [{ type: 'revive', maxHpRatio: 0.3 }],
@@ -139,7 +139,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   god_mode: {
     skillId: 'god_mode',
     name: '神モード',
-    description: '神モード形態へ移行（ATK・DEF・SPD上昇）',
+    description: '神モード変身',
     epCost: 8,
     targetKind: 'self',
     effects: [{ type: 'transform', targetFormId: 'kaisei_god' }],
@@ -148,7 +148,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   shadow_clone: {
     skillId: 'shadow_clone',
     name: '影分身',
-    description: '自身への次の被ダメージを半減（1回）',
+    description: '次の被ダメ半減',
     epCost: 4,
     targetKind: 'self',
     effects: [{ type: 'shadow_clone' }],
@@ -157,7 +157,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   teleport_palm: {
     skillId: 'teleport_palm',
     name: '瞬間移動・掌底',
-    description: '敵単体に2.6倍の掌底',
+    description: '敵単体 2.6倍',
     epCost: 6,
     targetKind: 'enemy_single',
     effects: [{ type: 'damage', multiplier: 2.6 }],
@@ -166,7 +166,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   ninja_awakening: {
     skillId: 'ninja_awakening',
     name: '忍者覚醒',
-    description: '忍者覚醒形態へ移行（ATK大幅上昇）',
+    description: '忍者覚醒（ATK↑↑）',
     epCost: 12,
     targetKind: 'self',
     effects: [{ type: 'transform', targetFormId: 'kaisei_ninja' }],

@@ -4,7 +4,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
   ko_oni: {
     enemyId: 'ko_oni',
     name: '小鬼',
-    maxHp: 65,
+    maxHp: 32,
     atk: 12,
     def: 7,
     spd: 3,
@@ -25,7 +25,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
   karakasa: {
     enemyId: 'karakasa',
     name: 'からかさ小僧',
-    maxHp: 55,
+    maxHp: 28,
     atk: 10,
     def: 6,
     spd: 4,
@@ -46,7 +46,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
   hitodama: {
     enemyId: 'hitodama',
     name: '人魂',
-    maxHp: 45,
+    maxHp: 24,
     atk: 9,
     def: 5,
     spd: 4,
@@ -68,10 +68,10 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     enemyId: 'o_oni',
     name: '大鬼',
     isBoss: true,
-    maxHp: 260,
+    maxHp: 145,
     atk: 23,
     def: 15,
-    spd: 2,
+    spd: 3,
     targetCycleStartOffset: 0,
     actions: {
       kanabo_slam: {
@@ -105,7 +105,7 @@ export const ENEMY_DEFINITIONS: Record<string, EnemyDefinition> = {
     enemyId: 'roppi_genma',
     name: '六臂言魔',
     isBoss: true,
-    maxHp: 650,
+    maxHp: 340,
     atk: 25,
     def: 18,
     spd: 3,

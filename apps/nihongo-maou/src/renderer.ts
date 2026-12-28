@@ -274,19 +274,19 @@ export class BattlefieldRenderer {
       return map;
     }
 
-    const xOffsets = onLeft ? [-86, 56, -42] : [86, -56, 42];
-    const yRatios = [0.64, 0.76, 0.88];
+    const xOffsets = onLeft ? [-128, 12, 136] : [128, -12, -136];
+    const yRatios = [0.68, 0.80, 0.72];
 
     enemies.forEach((enemy, idx) => {
       const def = getEnemyDefinition(enemy.enemyId);
       const isBoss = Boolean(def.isBoss);
-      const baseX = sideCenterX + (xOffsets[idx] ?? 0) * (isBoss ? 0.65 : 1);
+      const baseX = sideCenterX + (xOffsets[idx] ?? 0);
       const baseY = h * (yRatios[idx] ?? 0.76);
       map.set(enemy.instanceId, {
-        x: baseX,
-        y: isBoss ? h * 0.73 : baseY,
-        shadowRx: isBoss ? 72 : 42,
-        shadowRy: isBoss ? 18 : 11,
+        x: isBoss ? (onLeft ? w * 0.16 : w * 0.84) : baseX,
+        y: isBoss ? h * 0.78 : baseY,
+        shadowRx: isBoss ? 70 : 38,
+        shadowRy: isBoss ? 16 : 10,
       });
     });
 
@@ -463,96 +463,91 @@ export class BattlefieldRenderer {
     enemy: EnemyUnitState,
     cx: number,
     topY: number,
-    snapshot: BattleSnapshot,
+    _snapshot: BattleSnapshot,
     isHost: boolean,
     isBoss: boolean,
   ): void {
     const def = getEnemyDefinition(enemy.enemyId);
-    const panelW = isBoss ? 228 : 178;
-    const panelH = 62;
+    const showIntent = isBoss;
+    const panelW = isBoss ? 184 : 132;
+    const panelH = showIntent ? 52 : 38;
     const px = Math.max(8, Math.min(this.canvas.width - panelW - 8, cx - panelW / 2));
-    const py = Math.max(8, topY - panelH - 2);
+    const py = Math.max(8, topY - panelH - 4);
 
     ctx.save();
-    // Card backdrop
-    ctx.fillStyle = isHost ? 'rgba(34, 16, 54, 0.90)' : 'rgba(18, 15, 32, 0.84)';
-    ctx.strokeStyle = isHost ? '#ffd166' : 'rgba(255, 255, 255, 0.25)';
-    ctx.lineWidth = isHost ? 2 : 1.2;
-    this.roundRect(ctx, px, py, panelW, panelH, 8);
+    ctx.fillStyle = isHost ? 'rgba(34, 16, 54, 0.88)' : 'rgba(16, 13, 30, 0.78)';
+    ctx.strokeStyle = isHost ? '#ffd166' : 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = isHost ? 2 : 1;
+    this.roundRect(ctx, px, py, panelW, panelH, 7);
     ctx.fill();
     ctx.stroke();
 
-    // Name & phase / host badge
+    // Name + Question Host mark
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 13px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+    ctx.font = 'bold 12px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
     ctx.textAlign = 'left';
     const phaseTag = def.phaseRules ? ` P${enemy.phase}` : '';
-    ctx.fillText(`${enemy.name}${phaseTag}`, px + 8, py + 16);
+    ctx.fillText(`${enemy.name}${phaseTag}`, px + 7, py + 14);
 
     if (isHost) {
       ctx.fillStyle = '#ffd166';
       ctx.font = 'bold 11px sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText('📜 出題', px + panelW - 7, py + 15);
+      ctx.fillText('📜出題', px + panelW - 6, py + 14);
     }
 
     // HP bar
-    const barX = px + 8;
-    const barW = panelW - 16;
+    const barX = px + 7;
+    const barW = panelW - 14;
     const hpRatio = Math.max(0, Math.min(1, enemy.hp / Math.max(1, enemy.maxHp)));
     ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.fillRect(barX, py + 21, barW, 8);
+    ctx.fillRect(barX, py + 19, barW, 7);
     ctx.fillStyle = hpRatio > 0.3 ? '#ff5964' : '#ff2e4c';
-    ctx.fillRect(barX, py + 21, barW * hpRatio, 8);
+    ctx.fillRect(barX, py + 19, barW * hpRatio, 7);
 
-    ctx.fillStyle = '#f8f4ff';
-    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9.5px monospace';
     ctx.textAlign = 'right';
-    ctx.fillText(`${enemy.hp}/${enemy.maxHp}`, barX + barW, py + 28);
+    ctx.fillText(`${enemy.hp}/${enemy.maxHp}`, barX + barW, py + 26);
 
     // ATB bar
     const atbRatio = Math.max(0, Math.min(1, enemy.atb / 100));
     ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.fillRect(barX, py + 32, barW, 5);
+    ctx.fillRect(barX, py + 29, barW, 4);
     ctx.fillStyle = enemy.atb >= 100 ? '#ffd166' : '#5ad2f4';
-    ctx.fillRect(barX, py + 32, barW * atbRatio, 5);
+    ctx.fillRect(barX, py + 29, barW * atbRatio, 4);
 
-    // Next intent telegraph
-    const intent = enemy.nextIntent;
-    let targetLabel = '全体';
-    if (intent.targetKind === 'ally_single') {
-      const targetAlly = snapshot.allies.find((a) => a.instanceId === intent.targetAllyId);
-      targetLabel = targetAlly ? getFormDefinition(targetAlly.formId).shortName : '単体';
+    if (showIntent) {
+      const tauntIcon = enemy.tauntedByAllyId ? '🎯' : '';
+      ctx.fillStyle = '#ffd996';
+      ctx.font = '10.5px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(`次:${tauntIcon}${enemy.nextIntent.actionName}`, barX, py + 46);
     }
-    const tauntIcon = enemy.tauntedByAllyId ? '🎯' : '';
-    ctx.fillStyle = '#ffd996';
-    ctx.font = '11px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`次:${intent.actionName}→${tauntIcon}${targetLabel}`, barX, py + 53);
 
-    // Status pills above panel
+    // Compact status pills only when present
     if (enemy.statuses.length > 0 || enemy.tauntedByAllyId) {
       let sx = px;
-      const sy = py - 16;
+      const sy = py - 15;
       const pills: { text: string; bg: string }[] = [];
       for (const st of enemy.statuses) {
-        if (st.kind === 'atk_up') pills.push({ text: `ATK↑${st.remainingActions}`, bg: '#d94848' });
-        if (st.kind === 'def_down') pills.push({ text: `DEF↓${st.remainingActions}`, bg: '#7048e8' });
-        if (st.kind === 'slow') pills.push({ text: `遅${st.remainingActions}`, bg: '#3b82f6' });
+        if (st.kind === 'atk_up') pills.push({ text: 'ATK↑', bg: '#d94848' });
+        if (st.kind === 'def_down') pills.push({ text: 'DEF↓', bg: '#7048e8' });
+        if (st.kind === 'slow') pills.push({ text: '遅', bg: '#3b82f6' });
       }
       if (enemy.tauntedByAllyId) {
         pills.push({ text: '挑発', bg: '#b83280' });
       }
-      ctx.font = 'bold 10px sans-serif';
+      ctx.font = 'bold 9.5px sans-serif';
       for (const p of pills) {
-        const tw = ctx.measureText(p.text).width + 10;
+        const tw = ctx.measureText(p.text).width + 8;
         ctx.fillStyle = p.bg;
-        this.roundRect(ctx, sx, sy, tw, 14, 4);
+        this.roundRect(ctx, sx, sy, tw, 13, 4);
         ctx.fill();
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'left';
-        ctx.fillText(p.text, sx + 5, sy + 11);
-        sx += tw + 4;
+        ctx.fillText(p.text, sx + 4, sy + 10);
+        sx += tw + 3;
       }
     }
 
@@ -704,28 +699,26 @@ export class BattlefieldRenderer {
       ctx.restore();
     }
 
-    // Small battlefield name & state tag
-    ctx.save();
-    ctx.font = 'bold 11px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif';
-    ctx.textAlign = 'center';
-    const label = !ally.alive
-      ? `${form.shortName} (KO)`
-      : isHeld
-        ? `${form.shortName} [待機]`
-        : isActiveCommand
-          ? `▶ ${form.shortName}`
-          : form.shortName;
-    const lw = ctx.measureText(label).width + 12;
-    ctx.fillStyle = isActiveCommand
-      ? 'rgba(255, 198, 66, 0.92)'
-      : isHeld
-        ? 'rgba(54, 150, 235, 0.9)'
-        : 'rgba(14, 11, 26, 0.78)';
-    this.roundRect(ctx, drawX - lw / 2, drawY + 4, lw, 17, 5);
-    ctx.fill();
-    ctx.fillStyle = isActiveCommand ? '#1c1204' : '#f5f2ff';
-    ctx.fillText(label, drawX, drawY + 16);
-    ctx.restore();
+    // Only show a clean floating indicator for the active command unit or KO (names live cleanly in the party dock below)
+    if (isActiveCommand && ally.alive) {
+      ctx.save();
+      const bounce = Math.sin(nowMs / 160) * 3;
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('▼', drawX, drawY - 106 + bounce);
+      ctx.restore();
+    } else if (!ally.alive) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(20, 14, 34, 0.8)';
+      this.roundRect(ctx, drawX - 22, drawY - 10, 44, 16, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffb3c1';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('KO', drawX, drawY + 2);
+      ctx.restore();
+    }
 
     this.hitboxes.push({
       id: ally.instanceId,

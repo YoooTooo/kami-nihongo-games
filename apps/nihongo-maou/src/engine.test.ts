@@ -93,16 +93,16 @@ describe('QuestionAdapter & Question Datasets', () => {
       displayedChoices: fourth.displayedChoices,
       selectedChoiceId: correctChoice.id,
       answerMs: 5000,
-      currentEp: 10,
-      maxEp: 30,
+      currentEp: 20,
+      maxEp: 50,
       rewardConfig: DEFAULT_BATTLE_CONFIG.questionReward,
       waveIndex: 0,
       questionTurn: 1,
       enemyInstanceId: 'enemy-1',
     });
     expect(okLog.isCorrect).toBe(true);
-    expect(okLog.rawEPReward).toBe(10);
-    expect(okLog.actualEPGain).toBe(10);
+    expect(okLog.rawEPReward).toBe(20);
+    expect(okLog.actualEPGain).toBe(20);
 
     const ngLog = adapter.grade({
       encounterId: 'e2',
@@ -110,39 +110,39 @@ describe('QuestionAdapter & Question Datasets', () => {
       displayedChoices: fourth.displayedChoices,
       selectedChoiceId: wrongChoice.id,
       answerMs: 5000,
-      currentEp: 29,
-      maxEp: 30,
+      currentEp: 48,
+      maxEp: 50,
       rewardConfig: DEFAULT_BATTLE_CONFIG.questionReward,
       waveIndex: 0,
       questionTurn: 2,
       enemyInstanceId: 'enemy-1',
     });
     expect(ngLog.isCorrect).toBe(false);
-    expect(ngLog.rawEPReward).toBe(2);
-    expect(ngLog.actualEPGain).toBe(1);
+    expect(ngLog.rawEPReward).toBe(5);
+    expect(ngLog.actualEPGain).toBe(2);
   });
 
-  it('matches exact EP reward boundaries for N5 (6s steps) and N4 (9s steps) and caps actual gain at maxEp', () => {
+  it('matches exact EP reward boundaries for N5 (6s steps) and N4 (9s steps) and caps actual gain at maxEp 50', () => {
     const cfg = DEFAULT_BATTLE_CONFIG.questionReward;
-    // N5: base 30s -> 6s steps
-    expect(calculateQuestionEp('N5', true, 0, 0, 30, cfg)).toEqual({ rawEPReward: 10, actualEPGain: 10 });
-    expect(calculateQuestionEp('N5', true, 5999, 0, 30, cfg)).toEqual({ rawEPReward: 10, actualEPGain: 10 });
-    expect(calculateQuestionEp('N5', true, 6000, 0, 30, cfg)).toEqual({ rawEPReward: 9, actualEPGain: 9 });
-    expect(calculateQuestionEp('N5', true, 11999, 0, 30, cfg)).toEqual({ rawEPReward: 9, actualEPGain: 9 });
-    expect(calculateQuestionEp('N5', true, 12000, 0, 30, cfg)).toEqual({ rawEPReward: 8, actualEPGain: 8 });
-    expect(calculateQuestionEp('N5', true, 24000, 0, 30, cfg)).toEqual({ rawEPReward: 6, actualEPGain: 6 });
-    expect(calculateQuestionEp('N5', true, 30000, 0, 30, cfg)).toEqual({ rawEPReward: 5, actualEPGain: 5 });
-    expect(calculateQuestionEp('N5', true, 120000, 0, 30, cfg)).toEqual({ rawEPReward: 5, actualEPGain: 5 });
+    // N5: base 30s -> 6s steps, 20 down to 15 EP
+    expect(calculateQuestionEp('N5', true, 0, 0, 50, cfg)).toEqual({ rawEPReward: 20, actualEPGain: 20 });
+    expect(calculateQuestionEp('N5', true, 5999, 0, 50, cfg)).toEqual({ rawEPReward: 20, actualEPGain: 20 });
+    expect(calculateQuestionEp('N5', true, 6000, 0, 50, cfg)).toEqual({ rawEPReward: 19, actualEPGain: 19 });
+    expect(calculateQuestionEp('N5', true, 11999, 0, 50, cfg)).toEqual({ rawEPReward: 19, actualEPGain: 19 });
+    expect(calculateQuestionEp('N5', true, 12000, 0, 50, cfg)).toEqual({ rawEPReward: 18, actualEPGain: 18 });
+    expect(calculateQuestionEp('N5', true, 24000, 0, 50, cfg)).toEqual({ rawEPReward: 16, actualEPGain: 16 });
+    expect(calculateQuestionEp('N5', true, 30000, 0, 50, cfg)).toEqual({ rawEPReward: 15, actualEPGain: 15 });
+    expect(calculateQuestionEp('N5', true, 120000, 0, 50, cfg)).toEqual({ rawEPReward: 15, actualEPGain: 15 });
 
     // N4: base 45s -> 9s steps
-    expect(calculateQuestionEp('N4', true, 8999, 0, 30, cfg)).toEqual({ rawEPReward: 10, actualEPGain: 10 });
-    expect(calculateQuestionEp('N4', true, 9000, 0, 30, cfg)).toEqual({ rawEPReward: 9, actualEPGain: 9 });
-    expect(calculateQuestionEp('N4', true, 45000, 0, 30, cfg)).toEqual({ rawEPReward: 5, actualEPGain: 5 });
+    expect(calculateQuestionEp('N4', true, 8999, 0, 50, cfg)).toEqual({ rawEPReward: 20, actualEPGain: 20 });
+    expect(calculateQuestionEp('N4', true, 9000, 0, 50, cfg)).toEqual({ rawEPReward: 19, actualEPGain: 19 });
+    expect(calculateQuestionEp('N4', true, 45000, 0, 50, cfg)).toEqual({ rawEPReward: 15, actualEPGain: 15 });
 
-    // Wrong & Cap at maxEp 30 (EP28 + 8 -> actual 2)
-    expect(calculateQuestionEp('N5', false, 1000, 10, 30, cfg)).toEqual({ rawEPReward: 2, actualEPGain: 2 });
-    expect(calculateQuestionEp('N5', true, 12000, 28, 30, cfg)).toEqual({ rawEPReward: 8, actualEPGain: 2 });
-    expect(calculateQuestionEp('N5', true, 1000, 30, 30, cfg)).toEqual({ rawEPReward: 10, actualEPGain: 0 });
+    // Wrong (5EP) & Cap at maxEp 50 (EP44 + 18 -> actual 6)
+    expect(calculateQuestionEp('N5', false, 1000, 20, 50, cfg)).toEqual({ rawEPReward: 5, actualEPGain: 5 });
+    expect(calculateQuestionEp('N5', true, 12000, 44, 50, cfg)).toEqual({ rawEPReward: 18, actualEPGain: 6 });
+    expect(calculateQuestionEp('N5', true, 1000, 50, 50, cfg)).toEqual({ rawEPReward: 20, actualEPGain: 0 });
   });
 });
 
@@ -506,9 +506,9 @@ describe('BattleEngine Damage, Statuses, Taunt, Transforms, Question Host, and B
     expect(engine.getSnapshot().enemies[0]!.phase).toBe(1);
     expect(engine.getSnapshot().enemies[0]!.nextIntent.actionId).toBe('kotodama_palm');
 
-    // Hammer Boss HP down to <= 70% (<= 455) while answering any Phase 1 question that occurs.
+    // Hammer Boss HP down to <= 70% (340 * 0.7 = 238 -> <= 238) while answering any Phase 1 question that occurs.
     let decidedBeforeBoundary: string | null = null;
-    while (engine.getSnapshot().enemies[0]!.hp > 455) {
+    while (engine.getSnapshot().enemies[0]!.hp > 238) {
       const s = engine.getSnapshot();
       if (s.phase === 'COMMAND') {
         const actor = s.allies.find((a) => a.instanceId === s.activeActorId)!;
@@ -519,7 +519,7 @@ describe('BattleEngine Damage, Statuses, Taunt, Transforms, Question Host, and B
         } else {
           engine.chooseNormalAttack(s.enemies[0]!.instanceId);
         }
-        if (engine.getSnapshot().enemies[0]!.hp <= 455) {
+        if (engine.getSnapshot().enemies[0]!.hp <= 238) {
           decidedBeforeBoundary = s.enemies[0]!.nextIntent.actionId;
         }
       } else if (s.phase === 'QUESTION') {
@@ -531,7 +531,7 @@ describe('BattleEngine Damage, Statuses, Taunt, Transforms, Question Host, and B
 
     // Even after crossing 70%, Boss's ALREADY DECIDED intent remains intact and phase stays 1 until after it acts!
     const beforeBossTurn = engine.getSnapshot().enemies[0]!;
-    expect(beforeBossTurn.hp).toBeLessThanOrEqual(455);
+    expect(beforeBossTurn.hp).toBeLessThanOrEqual(238);
     expect(beforeBossTurn.phase).toBe(1);
     expect(beforeBossTurn.nextIntent.actionId).toBe(decidedBeforeBoundary);
 
@@ -548,8 +548,8 @@ describe('BattleEngine Damage, Statuses, Taunt, Transforms, Question Host, and B
     expect(afterBossTurn.phase).toBe(2);
     expect(afterBossTurn.nextIntent.actionId).toBe('hundred_glyphs');
 
-    // Now drop Boss HP to <= 30% (<= 195) and let it finish its decided 百文字乱舞
-    while (engine.getSnapshot().enemies[0]!.hp > 195) {
+    // Now drop Boss HP to <= 30% (340 * 0.3 = 102 -> <= 102) and let it finish its decided 百文字乱舞
+    while (engine.getSnapshot().enemies[0]!.hp > 102) {
       const s = engine.getSnapshot();
       if (s.phase === 'COMMAND') {
         const actor = s.allies.find((a) => a.instanceId === s.activeActorId)!;
@@ -883,13 +883,17 @@ describe('Full 3-Wave Playthrough & Balance Simulations (N5 & N4)', () => {
 
     expect(stdN5.outcome).toBe('victory');
     expect(stdN5.defeatTurns).toBe(stdN5.answerLogs.length);
-    expect(stdN5.defeatTurns).toBeGreaterThan(0);
+    expect(stdN5.defeatTurns).toBeGreaterThanOrEqual(5);
+    expect(stdN5.defeatTurns).toBeLessThanOrEqual(8);
+    expect(stdN5.metrics.epZeroTurns).toBe(0);
 
     expect(advN5.outcome).toBe('victory');
     expect(advN5.defeatTurns).toBeLessThanOrEqual(stdN5.defeatTurns);
 
     expect(stdN4.outcome).toBe('victory');
     expect(stdN4.defeatTurns).toBe(stdN4.answerLogs.length);
+    expect(stdN4.defeatTurns).toBeGreaterThanOrEqual(5);
+    expect(stdN4.defeatTurns).toBeLessThanOrEqual(8);
   });
 
   it('handles extreme cases (all wrong, guard-only, beginner) with no NaN, no lockups, and clean termination', () => {
