@@ -57,20 +57,22 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-speed-burst` | Move + Attack | `god-speed.webp` (5×265) | 3 | 0.30s |
 | **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-holy-ray` | Hold Attack / `K` | `holy-ray.webp` (5×256) + wide AoE + piercing orb | 4 | 0.55s |
 
-## Enemy Catalog & AI Mapping (All 10 Types Registered)
+## Enemy Catalog & AI Mapping (All 10 Types with Real Sprites)
 
-| Enemy ID | Name | Family | AI Behavior | Stompable | Harmful | HP | Asset Status |
+All 10 enemy sprite strips are stored under `asset/enemy/optimized/<id>.webp` as `8 × 128×128 px` transparent lossless WebP strips (**frames 0–3**: movement, **frame 4**: damage recoil, **frames 5–7**: golden purification dissolve):
+
+| Enemy ID | Name | Family | AI Behavior | Stompable | Harmful | HP | Sprite Strip (`asset/enemy/optimized/`) |
 |---|---|---|---|---|---|---:|---|
-| `oni` | 小鬼 (Ko-Oni) | Yokai | `patrol` | Yes | Yes | 2 | Procedural pixel placeholder |
-| `karakasa` | からかさ小僧 (Karakasa) | Yokai | `hop` | No | Yes | 2 | Procedural pixel placeholder |
-| `hitodama` | 人魂 (Hitodama) | Yokai | `float` | No | Yes | 1 | **Real asset**: `asset/object/optimized/animate/hitodama.webp` |
-| `kegare-flame` | ちび穢・炎 | Chibi-Kegare | `patrol` | Yes | Yes | 1 | Procedural pixel placeholder |
-| `kegare-smoke` | ちび穢・煙 | Chibi-Kegare | `float` | No | Yes | 1 | Procedural pixel placeholder |
-| `kegare-horn` | ちび穢・一本角 | Chibi-Kegare | `charge` (with `!` windup) | No | Yes | 2 | Procedural pixel placeholder |
-| `kegare-mark` | ちび穢・紋章 | Chibi-Kegare | `patrol` (slow) | Yes | Yes | 2 | Procedural pixel placeholder |
-| `kegare-tail` | ちび穢・しっぽ | Chibi-Kegare | `hop` | Yes | Yes | 1 | Procedural pixel placeholder |
-| `kegare-ears` | ちび穢・耳付き | Chibi-Kegare | `patrol` (fast) | Yes | Yes | 1 | Procedural pixel placeholder |
-| `kegare-pink` | ちび穢・ピンク | Chibi-Kegare | `hop` (squash/stretch) | No | No (harmless) | 1 | Procedural pixel placeholder |
+| `oni` | 小鬼 (Ko-Oni) | Yokai | `patrol` | Yes | Yes | 2 | `oni.webp` (4 move + 1 hit + 3 purify) |
+| `karakasa` | からかさ小僧 (Karakasa) | Yokai | `hop` | No | Yes | 2 | `karakasa.webp` (4 hop + 1 hit + 3 purify) |
+| `hitodama` | 人魂 (Hitodama) | Yokai | `float` | No | Yes | 1 | `hitodama.webp` (4 float + 1 hit + 3 purify) |
+| `kegare-flame` | ちび穢・炎 | Chibi-Kegare | `patrol` | Yes | Yes | 1 | `kegare-flame.webp` (4 move + 1 hit + 3 purify) |
+| `kegare-smoke` | ちび穢・煙 | Chibi-Kegare | `float` | No | Yes | 1 | `kegare-smoke.webp` (4 float + 1 hit + 3 purify) |
+| `kegare-horn` | ちび穢・一本角 | Chibi-Kegare | `charge` (with `!` windup) | No | Yes | 2 | `kegare-horn.webp` (4 move + 1 hit + 3 purify) |
+| `kegare-mark` | ちび穢・紋章 | Chibi-Kegare | `patrol` (slow) | Yes | Yes | 2 | `kegare-mark.webp` (4 move + 1 hit + 3 purify) |
+| `kegare-tail` | ちび穢・しっぽ | Chibi-Kegare | `hop` | Yes | Yes | 1 | `kegare-tail.webp` (4 hop + 1 hit + 3 purify) |
+| `kegare-ears` | ちび穢・耳付き | Chibi-Kegare | `patrol` (fast) | Yes | Yes | 1 | `kegare-ears.webp` (4 move + 1 hit + 3 purify) |
+| `kegare-pink` | ちび穢・ピンク | Chibi-Kegare | `hop` (squash/stretch) | No | No (harmless) | 1 | `kegare-pink.webp` (4 hop + 1 hit + 3 purify) |
 
 ## Stage 1 Items, Collectibles & Routes
 
@@ -95,6 +97,6 @@ The Collection catalog (`COLLECTIBLE_CATALOG`) registers all **72 Japanese cultu
 
 ## Placeholder Assets & Future Scope
 
-- **Real repo assets used:** `lux.png`, `nomal.png`, `super.png`, `cutter.webp`, `wave.webp`, `god-speed.webp`, `holy-ray.webp`, `background/1.webp`, `torii.webp`, `kanban.webp`, `sakura.webp`, `take.webp`, `andon.webp`, `jizou.webp`, `kirikabu.webp`, `kibako.webp`, `hitodama.webp`, `kasa-cloud.webp`, `balloon.webp`, and `asset/audio/SE/*.mp3`.
-- **Procedural pixel placeholders (ready for sprite drop-in):** 9 non-hitodama enemy sprites, 72 miniature cultural item glyphs, Lv2 cracked rock & Lv3 shrine seal.
+- **Real repo assets used:** `lux.png`, `nomal.png`, `super.png`, `cutter.webp`, `wave.webp`, `god-speed.webp`, `holy-ray.webp`, all 10 enemy strips under `asset/enemy/optimized/*.webp`, `background/1.webp`, `torii.webp`, `kanban.webp`, `sakura.webp`, `take.webp`, `andon.webp`, `jizou.webp`, `kirikabu.webp`, `kibako.webp`, `kasa-cloud.webp`, `balloon.webp`, and `asset/audio/SE/*.mp3`.
+- **Procedural pixel placeholders (ready for sprite drop-in):** 72 miniature cultural item glyphs, Lv2 cracked rock & Lv3 shrine seal.
 - **Out of scope for v0.2:** Additional stages beyond Stage 1, bosses, companion pets/gacha, shared currency, online multiplayer, cloud save sync.

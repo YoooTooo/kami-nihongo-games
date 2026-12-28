@@ -270,94 +270,53 @@ function drawWorldPickup(p, time){
 function drawEnemy(en, time){
   const spec = ENEMY_TYPES[en.enemyTypeId]
   if(!spec) return
+  if(en.purified){
+    if(!en.purifyStart || time - en.purifyStart >= (en.purifyDuration || 540)) return
+  }
   const cx = en.x + en.w / 2
   const by = en.y + en.h
-  const hitBlink = en.hitUntil > time && Math.floor(time / 45) % 2 === 0
 
   ctx.save()
   ctx.translate(cx, by)
   if(en.dir < 0) ctx.scale(-1, 1)
-  if(hitBlink) ctx.globalAlpha = 0.45
 
   if(spec.sprite){
     const img = loadAsset(spec.sprite)
     if(img && img.naturalWidth){
-      const frame = Math.floor(time / 180) % (spec.frames || 2)
-      const size = 62
-      ctx.drawImage(img, spec.fw * frame, 0, spec.fw, spec.fh, -size / 2, -size + 10, size, size)
+      let frame = 0
+      if(en.purified){
+        const elapsed = time - en.purifyStart
+        const dur = en.purifyDuration || 540
+        const t = Math.min(0.999, Math.max(0, elapsed / dur))
+        // Frame 4 (hit) -> Frame 5 (golden glow) -> Frame 6 (dissolve) -> Frame 7 (sparkles)
+        frame = 4 + Math.floor(t * 4)
+        if(t > 0.72) ctx.globalAlpha = Math.max(0, (1 - t) / 0.28)
+      }else if(en.hitUntil > time){
+        frame = 4
+      }else{
+        const rate = en.chargeState === 'dash' ? 90 : en.chargeState === 'windup' ? 120 : 165
+        frame = Math.floor(time / rate + en.seed) % (spec.frames || 4)
+      }
+      const size = spec.drawSize || 54
+      ctx.drawImage(img, spec.fw * frame, 0, spec.fw, spec.fh, -size / 2, -size + 4, size, size)
       ctx.restore()
+      if(!en.purified && en.chargeState === 'windup') label(ctx, '!', cx, en.y - 12, 22, '#ff4d6d')
+      if(!en.purified && !spec.harmful) label(ctx, '♥', cx, en.y - 6, 12, '#ff99cc')
       return
     }
   }
 
+  // Fallback procedural pixel draw while sprite image is loading
+  if(en.purified){ ctx.restore(); return }
+  const hitBlink = en.hitUntil > time && Math.floor(time / 45) % 2 === 0
+  if(hitBlink) ctx.globalAlpha = 0.45
   const bounce = Math.abs(Math.sin(time / 140 + en.seed)) * 3
-  const squash = en.enemyTypeId === 'kegare-pink' ? 1 + Math.sin(time / 130) * 0.14 : 1
-  ctx.scale(1 / squash, squash)
-
-  if(en.enemyTypeId === 'oni'){
-    rect(ctx, -16, -36 - bounce, 32, 30, spec.color, 8)
-    // Horns
-    ctx.fillStyle = spec.accent
-    ctx.beginPath(); ctx.moveTo(-10, -34 - bounce); ctx.lineTo(-6, -45 - bounce); ctx.lineTo(-2, -34 - bounce); ctx.fill()
-    ctx.beginPath(); ctx.moveTo(2, -34 - bounce); ctx.lineTo(6, -45 - bounce); ctx.lineTo(10, -34 - bounce); ctx.fill()
-    // Eyes & tiger belt
-    rect(ctx, -16, -14 - bounce, 32, 8, '#f4c542', 2)
-    disc(ctx, 5, -24 - bounce, 3.5, '#171526')
-    disc(ctx, -5, -24 - bounce, 3.5, '#171526')
-    // Feet
-    rect(ctx, -12, -7, 8, 7, '#6e1e19', 2)
-    rect(ctx, 4, -7, 8, 7, '#6e1e19', 2)
-  }else if(en.enemyTypeId === 'karakasa'){
-    // Umbrella body + spike tip (clearly un-stompable)
-    ctx.fillStyle = spec.color
-    ctx.beginPath()
-    ctx.moveTo(0, -48)
-    ctx.lineTo(18, -16)
-    ctx.lineTo(-18, -16)
-    ctx.closePath()
-    ctx.fill()
-    rect(ctx, -2, -52, 4, 8, '#ffe08a', 1)
-    disc(ctx, 0, -29, 6, '#ffffff')
-    disc(ctx, 2, -29, 3, '#171526')
-    rect(ctx, -3, -16, 6, 12, '#bc8a5f', 2)
-    rect(ctx, -7, -5, 14, 5, '#7c4d2b', 2)
-  }else{
-    // Chibi-Kegare family
-    const bodyH = en.h - 4
-    disc(ctx, 0, -bodyH / 2 - 2 - bounce, en.w * 0.48, spec.color)
-    // Distinct silhouette feature per chibi-kegare type
-    if(en.enemyTypeId === 'kegare-flame'){
-      ctx.fillStyle = spec.accent
-      ctx.beginPath(); ctx.moveTo(-8, -bodyH - bounce); ctx.lineTo(0, -bodyH - 12 - bounce); ctx.lineTo(8, -bodyH - bounce); ctx.fill()
-    }else if(en.enemyTypeId === 'kegare-horn'){
-      ctx.fillStyle = en.chargeState === 'windup' ? '#ff2b4a' : spec.accent
-      ctx.beginPath(); ctx.moveTo(-5, -bodyH + 2 - bounce); ctx.lineTo(2, -bodyH - 16 - bounce); ctx.lineTo(8, -bodyH + 2 - bounce); ctx.fill()
-    }else if(en.enemyTypeId === 'kegare-ears'){
-      rect(ctx, -12, -bodyH - 11 - bounce, 6, 13, spec.color, 3)
-      rect(ctx, 6, -bodyH - 11 - bounce, 6, 13, spec.color, 3)
-    }else if(en.enemyTypeId === 'kegare-tail'){
-      disc(ctx, -16, -10 - bounce, 6, spec.accent)
-    }else if(en.enemyTypeId === 'kegare-mark'){
-      rect(ctx, -4, -bodyH + 4 - bounce, 8, 8, spec.accent, 2)
-    }else if(en.enemyTypeId === 'kegare-smoke'){
-      disc(ctx, -12, -bodyH / 2 - bounce, 10, spec.accent)
-      disc(ctx, 12, -bodyH / 2 - bounce, 10, spec.accent)
-    }
-    // Eyes
-    const eyeCol = en.enemyTypeId === 'kegare-pink' ? '#4a1b3a' : '#fff8df'
-    disc(ctx, 5, -bodyH * 0.54 - bounce, 3, eyeCol)
-    disc(ctx, -4, -bodyH * 0.54 - bounce, 3, eyeCol)
-  }
+  disc(ctx, 0, -en.h / 2 - bounce, en.w * 0.48, spec.color)
+  disc(ctx, 5, -en.h * 0.54 - bounce, 3, '#fff8df')
+  disc(ctx, -4, -en.h * 0.54 - bounce, 3, '#fff8df')
   ctx.restore()
-
-  // Telegraph indicator for Horn Kegare charge windup
-  if(en.chargeState === 'windup'){
-    label(ctx, '!', cx, en.y - 12, 22, '#ff4d6d')
-  }
-  // Friendly indicator for harmless Pink Kegare
-  if(!spec.harmful){
-    label(ctx, '♥', cx, en.y - 6, 12, '#ff99cc')
-  }
+  if(en.chargeState === 'windup') label(ctx, '!', cx, en.y - 12, 22, '#ff4d6d')
+  if(!spec.harmful) label(ctx, '♥', cx, en.y - 6, 12, '#ff99cc')
 }
 
 function drawBreakable(b, time){
@@ -609,9 +568,9 @@ export function draw(world, time){
     if(!pk.taken) drawWorldPickup(pk, time)
   }
 
-  // Enemies
+  // Enemies (keep drawing purified enemies during their 4-frame damage -> purify animation)
   for(const en of enemies){
-    if(!en.purified) drawEnemy(en, time)
+    drawEnemy(en, time)
   }
 
   // Player

@@ -161,67 +161,77 @@ export const MOTIONS = {
 }
 
 // All 10 enemy types specified in v0.2 Section 6.1
+// Each optimized WebP strip is 8 x 128x128: frames 0-3 move, frame 4 damage, frames 5-7 purify.
 export const ENEMY_TYPES = {
   oni: {
     id: 'oni', name: 'Ko-Oni', jaName: '小鬼', family: 'yokai',
     behavior: 'patrol', hp: 2, speed: 82, contactDamage: 1,
-    stompable: true, harmful: true, w: 38, h: 42,
-    sprite: null, color: '#d9483b', accent: '#ffe078',
+    stompable: true, harmful: true, w: 38, h: 44,
+    sprite: 'enemy/optimized/oni.webp', frames: 4, fw: 128, fh: 128, drawSize: 60,
+    color: '#d9483b', accent: '#ffe078',
   },
   karakasa: {
     id: 'karakasa', name: 'Karakasa', jaName: 'からかさ小僧', family: 'yokai',
     behavior: 'hop', hp: 2, speed: 95, jump: 420, hopDelay: 0.85, contactDamage: 1,
     stompable: false, harmful: true, w: 36, h: 48,
-    sprite: null, color: '#c44b5e', accent: '#fff4cd',
+    sprite: 'enemy/optimized/karakasa.webp', frames: 4, fw: 128, fh: 128, drawSize: 62,
+    color: '#c44b5e', accent: '#fff4cd',
   },
   hitodama: {
     id: 'hitodama', name: 'Hitodama', jaName: '人魂', family: 'yokai',
     behavior: 'float', hp: 1, speed: 75, floatAmp: 26, contactDamage: 1,
     stompable: false, harmful: true, w: 36, h: 36,
-    sprite: 'object/optimized/animate/hitodama.webp', frames: 2, fw: 384, fh: 384,
-    color: '#6bd8ff', accent: '#ffffff',
+    sprite: 'enemy/optimized/hitodama.webp', frames: 4, fw: 128, fh: 128, drawSize: 54,
+    color: '#a875ff', accent: '#ffffff',
   },
   'kegare-flame': {
     id: 'kegare-flame', name: 'Flame Kegare', jaName: 'ちび穢・炎', family: 'kegare',
     behavior: 'patrol', hp: 1, speed: 92, contactDamage: 1,
-    stompable: true, harmful: true, w: 34, h: 36,
-    sprite: null, color: '#ff6e3a', accent: '#ffe169',
+    stompable: true, harmful: true, w: 34, h: 38,
+    sprite: 'enemy/optimized/kegare-flame.webp', frames: 4, fw: 128, fh: 128, drawSize: 54,
+    color: '#ff6e3a', accent: '#ffe169',
   },
   'kegare-smoke': {
     id: 'kegare-smoke', name: 'Smoke Kegare', jaName: 'ちび穢・煙', family: 'kegare',
     behavior: 'float', hp: 1, speed: 68, floatAmp: 32, contactDamage: 1,
-    stompable: false, harmful: true, w: 36, h: 34,
-    sprite: null, color: '#7a7596', accent: '#c9c4e3',
+    stompable: false, harmful: true, w: 36, h: 36,
+    sprite: 'enemy/optimized/kegare-smoke.webp', frames: 4, fw: 128, fh: 128, drawSize: 54,
+    color: '#7a7596', accent: '#c9c4e3',
   },
   'kegare-horn': {
     id: 'kegare-horn', name: 'Horn Kegare', jaName: 'ちび穢・一本角', family: 'kegare',
     behavior: 'charge', hp: 2, speed: 70, chargeSpeed: 230, windup: 0.55, contactDamage: 1,
     stompable: false, harmful: true, w: 38, h: 38,
-    sprite: null, color: '#6b3b75', accent: '#ff5268',
+    sprite: 'enemy/optimized/kegare-horn.webp', frames: 4, fw: 128, fh: 128, drawSize: 54,
+    color: '#6b3b75', accent: '#ff5268',
   },
   'kegare-mark': {
     id: 'kegare-mark', name: 'Mark Kegare', jaName: 'ちび穢・紋章', family: 'kegare',
     behavior: 'patrol', hp: 2, speed: 52, contactDamage: 1,
     stompable: true, harmful: true, w: 36, h: 36,
-    sprite: null, color: '#4d4670', accent: '#80e6c7',
+    sprite: 'enemy/optimized/kegare-mark.webp', frames: 4, fw: 128, fh: 128, drawSize: 52,
+    color: '#4d4670', accent: '#80e6c7',
   },
   'kegare-tail': {
     id: 'kegare-tail', name: 'Tail Kegare', jaName: 'ちび穢・しっぽ', family: 'kegare',
     behavior: 'hop', hp: 1, speed: 88, jump: 360, hopDelay: 0.75, contactDamage: 1,
-    stompable: true, harmful: true, w: 34, h: 34,
-    sprite: null, color: '#5c4d8a', accent: '#ff9fe5',
+    stompable: true, harmful: true, w: 34, h: 36,
+    sprite: 'enemy/optimized/kegare-tail.webp', frames: 4, fw: 128, fh: 128, drawSize: 54,
+    color: '#5c4d8a', accent: '#ff9fe5',
   },
   'kegare-ears': {
     id: 'kegare-ears', name: 'Ears Kegare', jaName: 'ちび穢・耳付き', family: 'kegare',
     behavior: 'patrol', hp: 1, speed: 145, contactDamage: 1,
     stompable: true, harmful: true, w: 34, h: 36,
-    sprite: null, color: '#45598a', accent: '#ffd36b',
+    sprite: 'enemy/optimized/kegare-ears.webp', frames: 4, fw: 128, fh: 128, drawSize: 52,
+    color: '#45598a', accent: '#ffd36b',
   },
   'kegare-pink': {
     id: 'kegare-pink', name: 'Pink Kegare', jaName: 'ちび穢・ピンク', family: 'kegare',
     behavior: 'hop', hp: 1, speed: 54, jump: 260, hopDelay: 1.0, contactDamage: 0,
     stompable: false, harmful: false, w: 32, h: 30,
-    sprite: null, color: '#ff8ec7', accent: '#fff0f7',
+    sprite: 'enemy/optimized/kegare-pink.webp', frames: 4, fw: 128, fh: 128, drawSize: 44,
+    color: '#ff8ec7', accent: '#fff0f7',
   },
 }
 

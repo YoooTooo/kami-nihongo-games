@@ -134,6 +134,8 @@ function resetStage(targetMode = 'playing'){
       dir: i % 2 ? -1 : 1,
       hp: spec.hp,
       purified: false,
+      purifyStart: 0,
+      purifyDuration: 540,
       hitUntil: 0,
       hopTimer: spec.hopDelay || 0.8,
       chargeState: 'patrol',
@@ -458,9 +460,10 @@ function hitBreakable(br, power, now){
 function damageEnemy(en, damage, now){
   if(en.purified) return
   en.hp -= damage
-  en.hitUntil = now + 180
+  en.hitUntil = now + 260
   if(en.hp <= 0){
     en.purified = true
+    en.purifyStart = now
     sfx.purify()
     addEffect(en.x + en.w / 2, en.y + en.h / 2, '#8ef5bd', '#ffe89e', 420)
   }else{
