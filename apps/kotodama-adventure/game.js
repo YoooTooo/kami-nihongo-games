@@ -20,7 +20,7 @@ function screen(state){
   held.clear()
   for(const id of ['title','quiz','clear']) el(id).hidden=id!==state
   el('pad').hidden=state==='title'||state==='clear'
-  el('pad').style.visibility=state==='quiz'?'hidden':'visible'
+  el('pad').style.visibility=(state==='quiz'||state==='impact')?'hidden':'visible'
 }
 function reset(state){
   player={x:stage.start,y:444-c.bodyHeight,w:c.bodyWidth,h:c.bodyHeight,vy:0,right:true,standing:true}
@@ -44,7 +44,8 @@ function ask(block){
   active=block
   block.state='answering'
   block.hit=performance.now()
-  screen('quiz')
+  screen('impact')
+  setTimeout(()=>screen('quiz'),260)
   const q=questions.get(block.questionId)
   el('prompt').textContent=q.prompt
   el('feedback').textContent=''
