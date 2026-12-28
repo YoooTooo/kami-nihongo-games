@@ -11,9 +11,12 @@ const shrine=load('background/1.webp')
 const objects=Object.fromEntries(['depth/torii','stable/andon','stable/jizou','stable/kirikabu','stable/kibako'].map(path=>[
   path.split('/')[1],load('object/optimized/'+path+'.webp')
 ]))
+const groundPad={jizou:0.145,kibako:0.015}
 function sprite(name,x,y,size,frame=0){
   const image=objects[name]
-  if(image.naturalWidth) ctx.drawImage(image,384*frame,0,384,384,x-size/2,y-size,size,size)
+  if(!image.naturalWidth) return
+  const pad=Math.round((groundPad[name]||0)*size)
+  ctx.drawImage(image,384*frame,0,384,384,x-size/2,y-size+pad,size,size)
 }
 function rect(x,y,w,h,color,r=0){
   ctx.fillStyle=color
@@ -82,23 +85,60 @@ function burst(x,y,t){
   }
   ctx.restore()
 }
-export function draw(p,blocks,cam,count,coins,time){
+function checkpointMarker(x,active,time){
+  rect(x-3,402,6,42,'#46354d',2)
+  rect(x-10,398,20,5,'#6b5270',2)
+  if(active){
+    const pulse=14+2*Math.sin(time/180)
+    ctx.save()
+    ctx.globalAlpha=0.28
+    disc(x,388,pulse,'#ffe27a')
+    ctx.restore()
+  }
+  rect(x-8,376,16,22,active?'#ffdc6b':'#3c3a57',5)
+  rect(x-5,380,10,14,active?'#fff7cc':'#5c597d',3)
+}
+export function draw(p,blocks,cam,count,coins,time,fx={}){
   const width=ctx.canvas.width
+  const height=ctx.canvas.height
+  const offsetY=Math.max(0,height-540)
   ctx.imageSmoothingEnabled=false
-  rect(0,0,width,540,'#80bfc8')
-  const repeat=Math.ceil(540*1200/628)
+  if(offsetY>0){
+    const sky=ctx.createLinearGradient(0,0,0,offsetY+32)
+    sky.addColorStop(0,'#2b66a0')
+    sky.addColorStop(1,'#438acd')
+    ctx.fillStyle=sky
+    ctx.fillRect(0,0,width,offsetY+32)
+  }
+  rect(0,offsetY,width,540,'#80bfc8')
+  const repeat=Math.round(540*1200/628)
   if(shrine.naturalWidth){
-    for(let x=-Math.round(cam*.45)%repeat;x<width;x+=repeat)
-      ctx.drawImage(shrine,x,0,repeat,540)
+    const scroll=Math.round(cam*.45)
+    const firstTile=Math.floor(scroll/repeat)
+    for(let tileIndex=firstTile;;tileIndex++){
+      const drawX=tileIndex*repeat-scroll
+      if(drawX>=width) break
+      if(tileIndex%2===0){
+        ctx.drawImage(shrine,drawX,offsetY,repeat+1,540)
+      }else{
+        ctx.save()
+        ctx.translate(drawX+repeat+1,offsetY)
+        ctx.scale(-1,1)
+        ctx.drawImage(shrine,0,0,repeat+1,540)
+        ctx.restore()
+      }
+    }
   }
   ctx.save()
-  ctx.translate(-Math.round(cam),0)
+  ctx.translate(-Math.round(cam),offsetY)
   for(const {tile,x,y,w,h} of terrain){
     if(x+w>=cam&&x<=cam+width) ctx.drawImage(tile,x,y,w,h)
   }
   for(const [name,x,y,size] of stage.decor) sprite(name,x,y+4,size)
-  sprite('torii',stage.goal,436,260,0)
-  sprite('torii',stage.goal,436,260,1)
+  for(const cx of stage.checkpoints.slice(1)){
+    if(cx+24>=cam&&cx-24<=cam+width) checkpointMarker(cx,(fx.checkpoint||0)>=cx,time)
+  }
+  sprite('torii',stage.goal,440,260,0)
   label('GOAL',stage.goal,160,24)
   for(const b of blocks){
     const t=b.hit===undefined?1:Math.max(0,Math.min(1,(time-b.hit)/320))
@@ -108,24 +148,48 @@ export function draw(p,blocks,cam,count,coins,time){
     rect(b.x+2,y+2,44,40,b.state==='solved'?'#43867e':'#7954bf',8)
     label(b.state==='solved'?'✓':'?',b.x+24,y+33,30)
   }
+  ctx.save()
+  if(fx.respawnFlash&&time-fx.respawnFlash<380){
+    ctx.globalAlpha=Math.floor((time-fx.respawnFlash)/60)%2?0.38:1
+  }
   ctx.translate(p.x+p.w/2,p.y+p.h)
   ctx.scale(p.right?1:-1,1)
-  const frame=!p.standing?5:p.walk?1+Math.floor(time/95)%4:0
-  if(hero.naturalWidth) ctx.drawImage(hero,frame*256,0,256,256,-36,-67,72,72)
-  else rect(-15,-40,30,40,'#ff9841',8)
+  const frame=!p.standing?5:time<(p.landUntil||0)?6:p.walk?1+Math.floor(time/95)%4:0
+  if(hero.naturalWidth) ctx.drawImage(hero,frame*256,0,256,256,-32,-58,64,64)
+  else rect(-16,-54,32,54,'#ff9841',8)
   ctx.restore()
-  ctx.save()
-  const scale=Math.min(1,width/370)
-  ctx.scale(scale,scale)
-  rect(20,18,326,48,'#123446ee',24)
-  label('✦ Kotodama '+count+' / '+stage.required,119,49,20)
-  disc(238,42,12,'#ffd075')
-  label(String(coins),283,49,21)
+  sprite('torii',stage.goal,440,260,1)
   ctx.restore()
-  if(p.x+p.w>=stage.goal&&count<stage.required){
+  if(fx.respawnFlash&&time-fx.respawnFlash<220){
     ctx.save()
+    ctx.globalAlpha=(1-(time-fx.respawnFlash)/220)*0.24
+    ctx.fillStyle='#ffe8a3'
+    ctx.fillRect(0,0,width,height)
+    ctx.restore()
+  }
+  ctx.save()
+  const scale=Math.min(1,width/420)
+  ctx.scale(scale,scale)
+  rect(18,16,326,48,'#123446ee',24)
+  label('✦ Kotodama '+count+' / '+stage.required,117,47,20)
+  disc(236,40,12,'#ffd075')
+  label(String(coins),281,47,21)
+  ctx.restore()
+  if(fx.checkpointToast&&time-fx.checkpointToast<1400){
+    const alpha=Math.min(1,(1400-(time-fx.checkpointToast))/400)
+    ctx.save()
+    ctx.globalAlpha=alpha
     ctx.translate(width/2,0)
     ctx.scale(scale,scale)
+    rect(-105,74,210,40,'#171526e8',14)
+    label('✦ Checkpoint!',0,101,19,'#ffe27a')
+    ctx.restore()
+  }
+  if(p.x+p.w>=stage.goal&&count<stage.required){
+    const bannerScale=Math.min(scale,(width-24)/390)
+    ctx.save()
+    ctx.translate(width/2,0)
+    ctx.scale(bannerScale,bannerScale)
     rect(-195,97,390,54,'#123446',14)
     label(`Need ${stage.required} Kotodama · You have ${count}`,0,132,22)
     ctx.restore()

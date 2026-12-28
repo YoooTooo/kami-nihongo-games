@@ -2,54 +2,57 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Kotodama Adventure</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#102e37;color:#fff8df;font:bold 18px system-ui;display:grid;place-content:center;height:100dvh;touch-action:none;user-select:none}
-main{position:relative;width:min(100vw,177.77dvh);container-type:inline-size}
-canvas{display:block;width:100%}
-section{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#09293f66;font-size:2cqw}
-article{background:#112f40f5;border:2px solid #ffdf99;border-radius:2cqw;padding:3cqw;box-shadow:0 1cqw 3cqw #09293755;min-width:46cqw}
-h1{font: bold 5cqw Georgia;margin:0;color:#ffe0a2}
+body{margin:0;background:#17131e;color:#fff8df;font:bold 18px system-ui;display:grid;place-content:center;height:100dvh;touch-action:none;user-select:none}
+main{position:relative;width:min(100vw,177.77dvh);container-type:inline-size;overflow:hidden}
+canvas{display:block;width:100%;image-rendering:pixelated;aspect-ratio:16/9}
+section{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#09293f66;font-size:2cqw;z-index:2}
+article{background:#171526ed;border:3px solid #fff4cd;border-radius:6px;padding:3cqw;box-shadow:5px 6px #080711;min-width:46cqw;max-width:92cqw}
+h1{font:bold 5cqw Georgia;margin:0;color:#ffe0a2}
 h2{font-size:3cqw;margin:0 0 2cqw}
-button{font:inherit;background:#ffd178;color:#322630;border:0;border-radius:1cqw;padding:1.1cqw 3cqw;margin:.5cqw;cursor:pointer;box-shadow:0 .4cqw #b46d47}
+button{font:inherit;background:#ffc94a;color:#241a35;border:2px solid #fff4cd;border-radius:5px;padding:1.1cqw 3cqw;margin:.5cqw;cursor:pointer;box-shadow:3px 4px #080711;transition:background .12s,color .12s,border-color .12s}
 button:active{transform:translateY(.3cqw)}
+button:disabled{cursor:default;opacity:.85}
+#mute{position:absolute;top:12px;right:12px;z-index:3;width:44px;height:44px;min-height:44px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:#123446ee;color:#fff8df;border:2px solid #fff4cd;box-shadow:0 3px #080711;font-size:20px}
 #choices{display:grid;grid-template-columns:1fr 1fr}
 #choices button{background:#fff7df;font-size:2.6cqw}
-#pad{position:absolute;bottom:2%;width:100%;display:none;pointer-events:none}
-#pad button{pointer-events:auto;background:#132f47cc;color:white;border:2px solid white;border-radius:50px;min-height:48px;min-width:54px;font-size:max(16px,2cqw);box-shadow:none}
-#pad button:last-child{float:right}
+#choices button.correct{background:#2ea06b;color:#fff;border-color:#c9ffe1;opacity:1}
+#choices button.wrong{background:#b83b3b;color:#fff;border-color:#ffd0d0;opacity:.75}
+#feedback{min-height:1.4em;margin:1.4cqw 0 .6cqw}
+#feedback.ok{color:#8ef5bd}
+#feedback.ng{color:#ff9e9e}
+#pad{position:absolute;bottom:2%;width:100%;display:none;pointer-events:none;z-index:1;padding:0 max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#pad button{pointer-events:auto;width:clamp(58px,17cqw,88px);height:clamp(58px,17cqw,88px);padding:0;display:inline-grid;place-items:center;background:#231e38e6;color:white;border:3px solid #fff4cd;border-radius:50px;box-shadow:0 4px #090816;font-size:21px;touch-action:none}
+#pad button:last-child{float:right;background:#ffc94a;color:#241a35;font-size:16px}
+#pad button.pressed{transform:translateY(4px);box-shadow:none;background:#ba473f;color:white}
 @media(any-pointer:coarse){#pad{display:block}}
 [hidden]{display:none!important}
-
-body{background:#17131e}
-main{overflow:hidden}
-canvas{image-rendering:pixelated;aspect-ratio:16/9}
-article{background:#171526ed;border:3px solid #fff4cd;border-radius:6px;box-shadow:5px 6px #080711}
-button{border:2px solid #fff4cd;border-radius:5px;background:#ffc94a;box-shadow:3px 4px #080711}
-#pad{padding:0 max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-#pad button{width:clamp(58px,17cqw,88px);height:clamp(58px,17cqw,88px);background:#231e38e6;border:3px solid #fff4cd;box-shadow:0 4px #090816;font-size:21px;touch-action:none}
-#pad button:last-child{background:#ffc94a;color:#241a35;font-size:16px}
-#pad button.pressed{transform:translateY(4px);box-shadow:none;background:#ba473f;color:white}
 @media(orientation:portrait){
- main{width:min(100vw,520px);height:100dvh;display:flex;flex-direction:column;background:#ffefd6}
+ main{width:min(100vw,520px);height:100dvh;display:flex;flex-direction:column;background:#171526}
  canvas{aspect-ratio:auto;height:100%;min-height:0;flex:1}
- #pad{position:relative;bottom:auto;padding-top:16px;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ #pad{position:relative;bottom:auto;padding-top:14px;padding-bottom:max(18px,env(safe-area-inset-bottom));background:#171526}
  section{font-size:clamp(14px,4cqw,19px);padding:4cqw}
  article{width:90cqw;padding:6cqw 4cqw}
  h1{font-size:9cqw}h2{font-size:5.5cqw;margin-bottom:4cqw}
  button,#choices button{font-size:4.6cqw;min-height:48px;padding:2cqw;margin:1cqw}
+ #pad button{padding:0}
  #play,#retry,#back,#next{width:90%}
 }
 @media(orientation:landscape) and (max-height:500px){
  section{font-size:2.4cqw}
  #choices button{min-height:42px}
  article{padding:2cqw}
+ #pad button{width:clamp(50px,11cqw,64px);height:clamp(50px,11cqw,64px);opacity:.82;font-size:17px}
+ #pad button:last-child{font-size:13px}
 }
 </style>
 <main>
 <canvas width="960" height="540"></canvas>
-<div id="pad" hidden><button data-action="left">◀</button><button data-action="right">▶</button><button data-action="jump">JUMP</button></div>
+<button id="mute" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+<div id="pad"><button data-action="left">◀</button><button data-action="right">▶</button><button data-action="jump">JUMP</button></div>
 <section id="title"><article><h1>Kotodama Adventure</h1>
 <p>Hit ? blocks from below. Bring 3 Kotodama to the shrine.</p>
 <p id="help">Move ← → / A D　 ·　 Jump Space / W / ↑　 ·　 Answer 1–4</p>

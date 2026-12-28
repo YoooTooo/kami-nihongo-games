@@ -22,6 +22,7 @@
     ],
     "correctChoiceId": "b",
     "explanation": "山 is read as やま (mountain).",
+    "speech": "やま",
     "category": "kanji",
     "level": "N5"
   },
@@ -48,6 +49,7 @@
     ],
     "correctChoiceId": "c",
     "explanation": "猫 means cat.",
+    "speech": "ねこ",
     "category": "vocabulary",
     "level": "N5"
   },
@@ -74,6 +76,7 @@
     ],
     "correctChoiceId": "a",
     "explanation": "水 is read as みず (water).",
+    "speech": "みず",
     "category": "kanji",
     "level": "N5"
   },
@@ -100,6 +103,7 @@
     ],
     "correctChoiceId": "c",
     "explanation": "Use を to mark the object of 食べます.",
+    "speech": "パンを食べます",
     "category": "grammar",
     "level": "N5"
   },
@@ -126,6 +130,7 @@
     ],
     "correctChoiceId": "c",
     "explanation": "大きい means big or large.",
+    "speech": "おおきい",
     "category": "vocabulary",
     "level": "N5"
   }
