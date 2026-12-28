@@ -207,7 +207,7 @@ class NihongoMaouApp {
       const evs = snapshot.activeResolution.events;
       if (evs.some((e) => e.kind === 'transform')) {
         this.audio.playSe('transform');
-      } else if (evs.some((e) => e.kind === 'guard' || e.kind === 'shadow_clone')) {
+      } else if (evs.some((e) => e.kind === 'shadow_clone')) {
         this.audio.playSe('guard');
       } else if (evs.some((e) => e.kind === 'damage')) {
         this.audio.playSe('hit');
@@ -516,16 +516,8 @@ class NihongoMaouApp {
     const snap = this.engine.getSnapshot();
     if (snap.paused) return;
 
-    if (snap.phase === 'RUNNING' && hit.side === 'ally') {
-      if (this.engine.selectHeldAlly(hit.id)) {
-        this.audio.playSe('click');
-        this.renderBattleDom(this.engine.getSnapshot());
-      }
-      return;
-    }
-
     if (snap.phase === 'COMMAND' && hit.side === 'enemy') {
-      // Spec §3: 通常攻撃は敵を直接タップして選ぶ
+      // 通常攻撃は敵を直接タップして選べる
       if (this.engine.chooseNormalAttack(hit.id)) {
         this.audio.playSe('click');
         this.renderBattleDom(this.engine.getSnapshot());
@@ -608,7 +600,7 @@ class NihongoMaouApp {
     const allySig = s.allies
       .map(
         (a) =>
-          `${a.instanceId}:${a.formId}:${a.hp}:${a.alive}:${a.readyState}:${a.guarding}:${a.shadowClone}:${a.statuses.map((st) => `${st.kind}${st.remainingActions}`).join(',')}`,
+          `${a.instanceId}:${a.formId}:${a.hp}:${a.alive}:${a.readyState}:${a.shadowClone}:${JSON.stringify(a.skillCooldowns)}:${a.statuses.map((st) => `${st.kind}${st.remainingActions}`).join(',')}`,
       )
       .join('|');
     const enemySig = s.enemies
@@ -656,7 +648,6 @@ class NihongoMaouApp {
         if (!ally.alive) {
           icons.push('<span class="st-pill ko">KO</span>');
         } else {
-          if (ally.guarding) icons.push('<span class="st-pill guard">🛡</span>');
           if (ally.shadowClone) icons.push('<span class="st-pill clone">分身</span>');
           if (ally.statuses.some((st) => st.kind === 'slow')) {
             icons.push('<span class="st-pill slow">遅</span>');
@@ -775,10 +766,7 @@ class NihongoMaouApp {
       panel.innerHTML = `
         <div class="cmd-header">
           <span class="cmd-actor-name">▶ ${escapeHtml(form.displayName)}</span>
-        </div>
-        <div class="cmd-basic-row">
-          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃</button>
-          <button type="button" class="cmd-btn guard" id="cmd-guard">🛡 防御</button>
+          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃（EP 0）</button>
         </div>
         <div class="skill-list">
           ${skills
@@ -787,7 +775,7 @@ class NihongoMaouApp {
               <button type="button" class="skill-btn" data-skill-id="${u.skill.skillId}" ${u.usable ? '' : 'disabled'}>
                 <div class="skill-top">
                   <span>${escapeHtml(u.skill.name)}</span>
-                  <span class="skill-ep">EP ${u.skill.epCost}</span>
+                  <span class="skill-ep ${u.skill.epCost === 0 ? 'free' : ''}">${u.skill.epCost === 0 ? 'EP 0' : `EP ${u.skill.epCost}`}</span>
                 </div>
                 <div class="skill-desc">${escapeHtml(u.skill.description)}${
                   !u.usable && u.reason ? ` · <span class="skill-reason">${escapeHtml(u.reason)}</span>` : ''
@@ -802,11 +790,6 @@ class NihongoMaouApp {
       panel.querySelector<HTMLButtonElement>('#cmd-normal')!.onclick = () => {
         this.audio.playSe('click');
         this.engine.chooseNormalAttack();
-        this.renderBattleDom(this.engine.getSnapshot());
-      };
-      panel.querySelector<HTMLButtonElement>('#cmd-guard')!.onclick = () => {
-        this.audio.playSe('click');
-        this.engine.chooseGuard();
         this.renderBattleDom(this.engine.getSnapshot());
       };
       panel.querySelectorAll<HTMLButtonElement>('[data-skill-id]').forEach((btn) => {
@@ -1268,10 +1251,9 @@ class NihongoMaouApp {
         <div class="modal-card modal-narrow">
           <h3>📖 日本語魔王の遊び方</h3>
           <ul>
-            <li><strong>ATBバトル</strong>：ゲージが満タンになった味方から「通常攻撃・特殊技・防御」を選んで戦います。入力中や読解中は時間が止まります。</li>
-            <li><strong>📜 出題と共有EP（最大50）</strong>：出題マークの敵の攻撃直前に1問出題！<strong>正解で+15〜20 EP</strong>（不正解でも+5 EP）を一気に獲得し、強力な特殊技を連発できます。</li>
-            <li><strong>通常攻撃は無料</strong>：EPが0でも戦えます。敵を直接タップして攻撃できます。</li>
-            <li><strong>目標</strong>：約3〜5分（目安5〜8問）で3Waveを突破し、最少討伐ターンを目指そう！</li>
+            <li><strong>コマンドは2択</strong>：ゲージが満タンになった味方から<strong>「通常攻撃」</strong>か<strong>「特殊技」</strong>を選ぶだけ！敵の直接タップでも通常攻撃できます。</li>
+            <li><strong>📜 出題と共有EP（最大50）</strong>：出題マークの敵の攻撃直前に1問出題！<strong>正解で+15〜20 EP</strong>（不正解でも+5 EP）を獲得。ジェリンネの<strong>ダークドレイン</strong>でもEPを補給できます。</li>
+            <li><strong>キャラ固有の役割</strong>：回復・妨害・変身・影分身・EP供給はすべて特殊技に集約。約3〜5分（目安5〜8問）で3Wave突破を目指そう！</li>
           </ul>
           <div class="modal-actions">
             <button type="button" class="btn-primary" id="close-tutorial-btn">わかった！</button>

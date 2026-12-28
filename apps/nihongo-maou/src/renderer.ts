@@ -565,7 +565,6 @@ export class BattlefieldRenderer {
   ): void {
     const form = getFormDefinition(ally.formId);
     const isActiveCommand = snapshot.activeActorId === ally.instanceId;
-    const isHeld = ally.alive && ally.readyState === 'HELD';
     const isActing = snapshot.activeResolution?.actorId === ally.instanceId;
     const isHit = Boolean(
       snapshot.activeResolution?.events.some(
@@ -592,16 +591,14 @@ export class BattlefieldRenderer {
       drawX += Math.sin(nowMs * 0.09) * 7;
     }
 
-    // Active / Target / HELD floor ring
-    if (isActiveCommand || isValidTarget || isHeld) {
+    // Active / Target floor ring
+    if (isActiveCommand || isValidTarget) {
       ctx.save();
       const pulse = 0.65 + 0.35 * Math.sin(nowMs / 170);
       ctx.strokeStyle = isValidTarget
         ? `rgba(116, 242, 168, ${pulse})`
-        : isActiveCommand
-          ? `rgba(255, 214, 102, ${pulse})`
-          : `rgba(116, 200, 255, ${pulse})`;
-      ctx.lineWidth = isActiveCommand || isValidTarget ? 3.5 : 2.5;
+        : `rgba(255, 214, 102, ${pulse})`;
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.ellipse(drawX, baseY + 6, 48, 13, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -687,17 +684,6 @@ export class BattlefieldRenderer {
       this.drawPlaceholderBox(ctx, drawX, drawY, 64, 86, form.accentColor, form.shortName);
     }
     ctx.restore();
-
-    // Guard barrier icon
-    if (ally.alive && ally.guarding) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(104, 212, 255, 0.85)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(drawX + (onLeft ? 28 : -28), drawY - 48, 28, -Math.PI * 0.4, Math.PI * 0.4, !onLeft);
-      ctx.stroke();
-      ctx.restore();
-    }
 
     // Only show a clean floating indicator for the active command unit or KO (names live cleanly in the party dock below)
     if (isActiveCommand && ally.alive) {
@@ -790,6 +776,9 @@ export class BattlefieldRenderer {
     if (ev.kind === 'damage' && ev.value !== undefined) {
       text = `-${ev.value}`;
       color = '#ff6b6b';
+    } else if (ev.kind === 'ep_gain' && ev.value !== undefined) {
+      text = `+${ev.value} EP`;
+      color = '#56cfe1';
     } else if (ev.kind === 'heal' && ev.value !== undefined) {
       text = `+${ev.value}`;
       color = '#63e6be';
@@ -808,9 +797,6 @@ export class BattlefieldRenderer {
     } else if (ev.kind === 'shadow_clone') {
       text = '影分身';
       color = '#66d9e8';
-    } else if (ev.kind === 'guard') {
-      text = '防御';
-      color = '#74c0fc';
     } else if (ev.kind === 'phase_change') {
       text = 'フェーズ移行！';
       color = '#ffd43b';

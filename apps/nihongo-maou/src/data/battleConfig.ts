@@ -1,14 +1,13 @@
 import type { BattleConfig } from '../types.js';
 
 export const DEFAULT_BATTLE_CONFIG: BattleConfig = {
-  rulesVersion: 'v0.3.0',
+  rulesVersion: 'v0.4.0',
   questionSetVersion: 'v0.2.0',
   logicTickMs: 50,
   initialEp: 15,
   maxEp: 50,
   atbRate: 6,
   normalAttackMultiplier: 0.8,
-  guardMitigation: 0.5,
   shadowCloneMitigation: 0.5,
   atkUpMultiplier: 1.5,
   defDownMultiplier: 0.7,

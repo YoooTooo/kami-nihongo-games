@@ -1,6 +1,19 @@
 import type { CharacterDefinition, FormDefinition, SkillDefinition } from '../types.js';
 
 export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
+  dark_drain: {
+    skillId: 'dark_drain',
+    name: 'ダークドレイン',
+    description: '敵単体 小ダメ＋EP+5（3行動に1回）',
+    epCost: 0,
+    cooldownActions: 2,
+    targetKind: 'enemy_single',
+    effects: [
+      { type: 'damage', multiplier: 0.8 },
+      { type: 'gain_ep', amount: 5 },
+    ],
+    animationKey: 'jelrinne/dark-mist',
+  },
   dark_hammer: {
     skillId: 'dark_hammer',
     name: 'ダークハンマー',
@@ -190,12 +203,12 @@ export const CHARACTER_DEFINITIONS: readonly CharacterDefinition[] = [
         formId: 'jelrinne',
         displayName: 'ジェリンネ',
         shortName: 'ジェリンネ',
-        roleLabel: '妨害・逆境',
+        roleLabel: 'EP供給・妨害',
         maxHp: 110,
         atk: 17,
         def: 12,
         spd: 3,
-        skillIds: ['dark_hammer', 'dark_infusion', 'evil_laugh'],
+        skillIds: ['dark_drain', 'dark_hammer', 'dark_infusion', 'evil_laugh'],
         assetKey: 'jelrinne',
         accentColor: '#c06bff',
       },

@@ -621,15 +621,8 @@ button:disabled {
   color: var(--accent-gold);
 }
 
-.cmd-basic-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 6px;
-}
-
 .cmd-btn {
-  padding: 8px 10px;
+  padding: 6px 14px;
   border-radius: 8px;
   background: var(--bg-card-hi);
   border: 1.5px solid rgba(255, 255, 255, 0.2);
@@ -639,13 +632,13 @@ button:disabled {
 }
 
 .cmd-btn.attack {
-  border-color: rgba(232, 72, 85, 0.78);
-  background: linear-gradient(180deg, #4b1d34, #341528);
+  border-color: rgba(232, 72, 85, 0.82);
+  background: linear-gradient(180deg, #562039, #381529);
 }
 
-.cmd-btn.guard {
-  border-color: rgba(86, 207, 225, 0.65);
-  background: linear-gradient(180deg, #1b3656, #142640);
+.skill-ep.free {
+  background: rgba(92, 225, 166, 0.24);
+  color: #8bf7c7;
 }
 
 .skill-list {

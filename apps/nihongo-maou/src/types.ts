@@ -12,7 +12,7 @@ export type BattlePhase =
   | 'RESULT'
   | 'REVIEW';
 
-export type ReadyState = 'CHARGING' | 'READY' | 'HELD';
+export type ReadyState = 'CHARGING' | 'READY';
 export type UnitSide = 'ally' | 'enemy';
 export type BattleOutcome = 'victory' | 'defeat' | 'retire';
 
@@ -35,6 +35,7 @@ export interface TimedStatus {
 
 export type SkillEffect =
   | { readonly type: 'damage'; readonly multiplier: number }
+  | { readonly type: 'gain_ep'; readonly amount: number }
   | { readonly type: 'heal'; readonly maxHpRatio: number }
   | { readonly type: 'revive'; readonly maxHpRatio: number }
   | { readonly type: 'status'; readonly status: TimedStatusKind; readonly targetSelf?: boolean }
@@ -47,6 +48,8 @@ export interface SkillDefinition {
   readonly name: string;
   readonly description: string;
   readonly epCost: number;
+  /** Number of subsequent ally actions before this skill can be used again (e.g., 2 = usable once every 3 actions). */
+  readonly cooldownActions?: number;
   readonly targetKind: TargetKind;
   readonly effects: readonly SkillEffect[];
   readonly animationKey: string;
@@ -153,7 +156,6 @@ export interface BattleConfig {
   readonly maxEp: number;
   readonly atbRate: number;
   readonly normalAttackMultiplier: number;
-  readonly guardMitigation: number;
   readonly shadowCloneMitigation: number;
   readonly atkUpMultiplier: number;
   readonly defDownMultiplier: number;
@@ -220,9 +222,9 @@ export interface AllyUnitState {
   atb: number;
   readyState: ReadyState;
   alive: boolean;
-  guarding: boolean;
   shadowClone: boolean;
   statuses: TimedStatus[];
+  skillCooldowns: Record<string, number>;
   transformedHistory: string[];
 }
 
@@ -280,18 +282,17 @@ export interface BattleEvent {
   readonly kind:
     | 'action_start'
     | 'damage'
+    | 'ep_gain'
     | 'heal'
     | 'revive'
     | 'status'
-    | 'guard'
     | 'shadow_clone'
     | 'taunt'
     | 'transform'
     | 'ko'
     | 'question_result'
     | 'wave_clear'
-    | 'phase_change'
-    | 'wait';
+    | 'phase_change';
   readonly actorId?: string;
   readonly targetId?: string;
   readonly value?: number;
@@ -330,8 +331,6 @@ export interface SelectedCommandDraft {
 export interface BattleMetrics {
   normalAttacks: number;
   skillUses: number;
-  guards: number;
-  waits: number;
   transforms: number;
   allyKos: number;
   revives: number;

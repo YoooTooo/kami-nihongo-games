@@ -77,7 +77,6 @@ export class BattleEngine {
   private enemies: EnemyUnitState[] = [];
   private actionQueue: string[] = [];
   private activeActorId: string | null = null;
-  private activeActorWasHeld = false;
   private commandDraft: SelectedCommandDraft | null = null;
 
   private questionAdapter: QuestionAdapter | null = null;
@@ -124,8 +123,6 @@ export class BattleEngine {
     return {
       normalAttacks: 0,
       skillUses: 0,
-      guards: 0,
-      waits: 0,
       transforms: 0,
       allyKos: 0,
       revives: 0,
@@ -161,7 +158,6 @@ export class BattleEngine {
 
     this.actionQueue = [];
     this.activeActorId = null;
-    this.activeActorWasHeld = false;
     this.commandDraft = null;
     this.encounterCounter = 0;
     this.answeredEncounterIds = new Set();
@@ -190,9 +186,9 @@ export class BattleEngine {
         atb: 0,
         readyState: 'CHARGING',
         alive: true,
-        guarding: false,
         shadowClone: false,
         statuses: [],
+        skillCooldowns: {},
         transformedHistory: [initialForm.formId],
       };
     });
@@ -208,7 +204,6 @@ export class BattleEngine {
     this.paused = false;
     this.actionQueue = [];
     this.activeActorId = null;
-    this.activeActorWasHeld = false;
     this.commandDraft = null;
     this.activeQuestion = null;
     this.activeFeedback = null;
@@ -450,7 +445,6 @@ export class BattleEngine {
       if (ally) {
         if (!ally.alive || ally.readyState !== 'READY') continue;
         this.activeActorId = ally.instanceId;
-        this.activeActorWasHeld = false;
         this.commandDraft = null;
         this.phase = 'COMMAND';
         if (this.ep === 0) {
@@ -468,26 +462,8 @@ export class BattleEngine {
     }
 
     this.activeActorId = null;
-    this.activeActorWasHeld = false;
     this.commandDraft = null;
     this.phase = 'RUNNING';
-  }
-
-  /**
-   * Manually open command menu for a HELD ally during RUNNING.
-   * Cannot interrupt ongoing enemy turns, questions, or other ally commands.
-   */
-  selectHeldAlly(allyInstanceId: string): boolean {
-    if (this.paused || this.phase !== 'RUNNING') return false;
-    const ally = this.allies.find((a) => a.instanceId === allyInstanceId);
-    if (!ally || !ally.alive || ally.readyState !== 'HELD') return false;
-
-    this.tickAccumulatorMs = 0;
-    this.activeActorId = ally.instanceId;
-    this.activeActorWasHeld = true;
-    this.commandDraft = null;
-    this.phase = 'COMMAND';
-    return true;
   }
 
   /**
@@ -504,6 +480,17 @@ export class BattleEngine {
   }
 
   private evaluateSkillUsability(ally: AllyUnitState, skill: SkillDefinition): SkillUsability {
+    // Check per-skill cooldown (e.g. Dark Drain usable once every 3 actions)
+    const cd = ally.skillCooldowns[skill.skillId] ?? 0;
+    if (cd > 0) {
+      return {
+        skill,
+        usable: false,
+        reason: `あと${cd}行動`,
+        validTargetIds: [],
+      };
+    }
+
     // Check EP
     if (this.ep < skill.epCost) {
       return {
@@ -696,74 +683,6 @@ export class BattleEngine {
   }
 
   /**
-   * Guard: halves incoming damage until the start of this ally's next executed action.
-   */
-  chooseGuard(): boolean {
-    if (this.paused || (this.phase !== 'COMMAND' && this.phase !== 'TARGET')) return false;
-    const ally = this.getActiveAlly();
-    if (!ally) return false;
-
-    const actionId = ++this.actionCounter;
-    this.commandDraft = null;
-    // Step 6: clear previous guard, then apply new guard.
-    ally.guarding = false;
-    ally.guarding = true;
-    this.metrics.guards += 1;
-
-    const form = getFormDefinition(ally.formId);
-    const events: BattleEvent[] = [
-      this.makeEvent({
-        kind: 'guard',
-        actorId: ally.instanceId,
-        targetId: ally.instanceId,
-        label: `${form.displayName}は防御の構えをとった！`,
-      }),
-    ];
-    this.pushLog(`${form.displayName}：防御`);
-
-    // Step 8: end action (ATB 0, tick statuses).
-    this.finishAllyActionState(ally);
-    this.enterResolution({
-      actionId,
-      actorId: ally.instanceId,
-      actorSide: 'ally',
-      actionName: '防御',
-      animationKey: 'guard',
-      targetIds: [ally.instanceId],
-      events,
-    });
-    return true;
-  }
-
-  /**
-   * Wait (待機): keep ATB at 100, move to HELD, remove from auto queue.
-   * Consumes no EP, does not tick status durations, does not create new EP or turns.
-   */
-  chooseWait(): boolean {
-    if (this.paused || (this.phase !== 'COMMAND' && this.phase !== 'TARGET')) return false;
-    const ally = this.getActiveAlly();
-    if (!ally) return false;
-
-    ally.atb = 100;
-    ally.readyState = 'HELD';
-    this.actionQueue = this.actionQueue.filter((id) => id !== ally.instanceId);
-    this.commandDraft = null;
-    this.activeActorId = null;
-    const wasAlreadyHeld = this.activeActorWasHeld;
-    this.activeActorWasHeld = false;
-
-    if (!wasAlreadyHeld) {
-      this.metrics.waits += 1;
-      const form = getFormDefinition(ally.formId);
-      this.pushLog(`${form.displayName}は待機した。`);
-    }
-
-    // Process remaining READY queue items; if empty, returns to RUNNING so enemies progress.
-    this.processNextQueueItem();
-    return true;
-  }
-
-  /**
    * Submit answer for the active reading question.
    * Guarded by encounterId to strictly prevent double submission / double EP / double turn count.
    */
@@ -877,11 +796,8 @@ export class BattleEngine {
 
     const actionId = ++this.actionCounter;
     this.commandDraft = null;
-    // Step 6: clear actor's previous guard at action start.
-    ally.guarding = false;
     this.metrics.normalAttacks += 1;
 
-    const form = getFormDefinition(ally.formId);
     const dmg = this.computeDamage(
       this.getAllyEffectiveAtk(ally),
       this.config.normalAttackMultiplier,
@@ -917,9 +833,6 @@ export class BattleEngine {
     this.metrics.epSpent += skill.epCost;
     this.metrics.skillUses += 1;
 
-    // Step 6: clear actor's previous guard at action start.
-    ally.guarding = false;
-
     const form = getFormDefinition(ally.formId);
     const events: BattleEvent[] = [];
 
@@ -939,6 +852,23 @@ export class BattleEngine {
           );
           this.applyDamageToEnemy(ally, target, dmg, skill.name, events);
         }
+      } else if (effect.type === 'gain_ep') {
+        const headroom = Math.max(0, this.config.maxEp - this.ep);
+        const gained = Math.min(effect.amount, headroom);
+        this.ep += gained;
+        this.metrics.epRawEarned += effect.amount;
+        this.metrics.epActualEarned += gained;
+        this.metrics.epOverflow += Math.max(0, effect.amount - gained);
+        events.push(
+          this.makeEvent({
+            kind: 'ep_gain',
+            actorId: ally.instanceId,
+            targetId: ally.instanceId,
+            value: gained,
+            label: `EP+${gained}獲得！`,
+          }),
+        );
+        this.pushLog(`${form.displayName}の${skill.name} → EP+${gained}`);
       } else if (effect.type === 'heal') {
         const targets = targetIds
           .map((id) => this.allies.find((a) => a.instanceId === id))
@@ -968,9 +898,9 @@ export class BattleEngine {
           target.hp = Math.min(target.maxHp, restoreHp);
           target.atb = 0;
           target.readyState = 'CHARGING';
-          target.guarding = false;
           target.shadowClone = false;
           target.statuses = [];
+          target.skillCooldowns = {};
           // Form is preserved on revive; revive does NOT trigger Jelrinne's auto-transform.
           this.metrics.revives += 1;
           const targetForm = getFormDefinition(target.formId);
@@ -1060,7 +990,7 @@ export class BattleEngine {
       }
     }
 
-    this.finishAllyActionState(ally);
+    this.finishAllyActionState(ally, skill);
 
     this.enterResolution({
       actionId,
@@ -1114,12 +1044,25 @@ export class BattleEngine {
     }
   }
 
-  private finishAllyActionState(ally: AllyUnitState): void {
+  private finishAllyActionState(ally: AllyUnitState, usedSkill?: SkillDefinition): void {
     ally.atb = 0;
     ally.readyState = 'CHARGING';
     this.activeActorId = null;
-    this.activeActorWasHeld = false;
     this.tickStatusesOnActionEnd(ally.statuses);
+
+    // Tick existing skill cooldowns down by 1 executed action, then start cooldown for used skill.
+    for (const key of Object.keys(ally.skillCooldowns)) {
+      const next = (ally.skillCooldowns[key] ?? 0) - 1;
+      if (next <= 0) {
+        delete ally.skillCooldowns[key];
+      } else {
+        ally.skillCooldowns[key] = next;
+      }
+    }
+    if (usedSkill && usedSkill.cooldownActions && usedSkill.cooldownActions > 0) {
+      ally.skillCooldowns[usedSkill.skillId] = usedSkill.cooldownActions;
+    }
+
     this.pruneDeadFromQueue();
   }
 
@@ -1188,8 +1131,7 @@ export class BattleEngine {
     const atk = this.getEnemyEffectiveAtk(enemy);
     for (const target of targets) {
       const targetForm = getFormDefinition(target.formId);
-      const mitigated = target.guarding || target.shadowClone;
-      const mitigation = mitigated ? this.config.guardMitigation : 1;
+      const mitigation = target.shadowClone ? this.config.shadowCloneMitigation : 1;
       const dmg = this.computeDamage(
         atk,
         actionDef.multiplier,
@@ -1270,9 +1212,9 @@ export class BattleEngine {
     ally.hp = 0;
     ally.atb = 0;
     ally.readyState = 'CHARGING';
-    ally.guarding = false;
     ally.shadowClone = false;
     ally.statuses = [];
+    ally.skillCooldowns = {};
     this.metrics.allyKos += 1;
 
     this.actionQueue = this.actionQueue.filter((id) => id !== ally.instanceId);
@@ -1440,9 +1382,9 @@ export class BattleEngine {
       for (const ally of this.allies) {
         ally.atb = 0;
         ally.readyState = 'CHARGING';
-        ally.guarding = false;
         ally.shadowClone = false;
         ally.statuses = [];
+        ally.skillCooldowns = {};
         if (ally.alive) {
           const healAmt = roundHalfUp(ally.maxHp * this.config.healBetweenWavesRatio);
           const before = ally.hp;
@@ -1484,16 +1426,15 @@ export class BattleEngine {
     const wave = this.waves[index]!;
     this.actionQueue = [];
     this.activeActorId = null;
-    this.activeActorWasHeld = false;
     this.commandDraft = null;
     this.tickAccumulatorMs = 0;
 
     for (const ally of this.allies) {
       ally.atb = 0;
       ally.readyState = 'CHARGING';
-      ally.guarding = false;
       ally.shadowClone = false;
       ally.statuses = [];
+      ally.skillCooldowns = {};
     }
 
     this.enemies = wave.enemySlots.map((slotDef) => {
@@ -1824,6 +1765,7 @@ export class BattleEngine {
       allies: this.allies.map((a) => ({
         ...a,
         statuses: a.statuses.map((s) => ({ ...s })),
+        skillCooldowns: { ...a.skillCooldowns },
         transformedHistory: [...a.transformedHistory],
       })),
       enemies: this.enemies.map((e) => ({
