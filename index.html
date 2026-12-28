@@ -75,12 +75,12 @@
     @media(max-height:670px){.title-card{padding:18px}.title .title-card{top:-12px}.crest{font-size:34px}.title-copy{margin-bottom:12px}.kana-panel{min-height:88px}.question-layout .jump{width:88px;height:88px}.kana{font-size:44px}.status{top:96px}}
     .result-home-banner{display:block;overflow:hidden;border:2px solid #5c4b71;background:#27203a;color:#fff4cd;text-decoration:none;text-align:left;cursor:pointer;transition:filter .15s ease,transform .15s ease}
     .result-home-scene{position:relative;display:grid;min-height:90px;grid-template-columns:32% minmax(0,1fr);gap:5px;align-items:start;padding:7px 7px 4px;overflow:hidden;background:#332642 center/cover;isolation:isolate}
-    .result.active .result-home-scene{background-image:url('asset/banner/sakuramiya-preview.webp')}
+    :is(.result,.kami-result1-screen).active .result-home-scene{background-image:url('asset/banner/sakuramiya-preview.webp')}
     #resultHomeSpeech{white-space:pre-line}
     .result-home-character{position:absolute;z-index:-1;top:0;left:-22px;width:clamp(168px,50%,192px);aspect-ratio:13/7;background-size:200% 100%;background-position:left top;background-repeat:no-repeat}
     .result-language-row{display:flex;justify-content:flex-end}
     .result-language-row select{max-width:100%;min-height:36px;padding:4px 8px;border:1px solid #5c4b71;border-radius:5px;background:#fff4cd;color:#27203a;font:inherit;font-size:13px}
-    .result.active .result-home-character{background-image:url('asset/banner/amaterasu-home-portrait.webp');animation:result-home-portrait 1.2s steps(1,end) infinite}
+    :is(.result,.kami-result1-screen).active .result-home-character{background-image:url('asset/banner/amaterasu-home-portrait.webp');animation:result-home-portrait 1.2s steps(1,end) infinite}
     @keyframes result-home-portrait{50%{background-position:right top}}
     .result-home-speech{grid-column:2;justify-self:start;position:relative;max-width:185px;padding:4px 7px;border:2px solid #332642;border-radius:12px;background:#fff4cd;color:#27203a;font-size:clamp(11px,3.1vw,13px);font-weight:900;line-height:1.25}
     .result-home-speech::before{content:"";position:absolute;left:-6px;top:50%;width:8px;height:8px;background:inherit;border-left:2px solid #332642;border-bottom:2px solid #332642;transform:translateY(-50%) rotate(45deg)}
@@ -88,7 +88,7 @@
     @media(hover:hover){.result-home-banner:hover{filter:brightness(1.12)}}
     .result-home-banner:focus-visible{outline:3px solid #ffc94a;outline-offset:2px}
     .result-home-banner:active{filter:brightness(.92);transform:translateY(1px)}
-    @media(prefers-reduced-motion:reduce){.result-home-banner{transition:none}.result-home-banner:active{transform:none}.result.active .result-home-character{animation:none}}
+    @media(prefers-reduced-motion:reduce){.result-home-banner{transition:none}.result-home-banner:active{transform:none}:is(.result,.kami-result1-screen).active .result-home-character{animation:none}}
     .title-brand-actions .brand-link{display:flex;align-items:center;justify-content:center;gap:4px;padding:4px;font-size:11px;line-height:1.25}
     .share-action-icon{width:1.15em;height:1.15em;flex:none;vertical-align:middle}
     .result-share-actions{container-type:inline-size;display:grid;gap:5px;margin:9px 0 12px}
@@ -308,6 +308,7 @@
         </div>
         <p id="shareStatus" class="result-share-status" aria-live="polite" aria-atomic="true"></p>
       </div>
+      <div id="resultHomeSlot">
       <a id="resultHomeBanner" class="result-home-banner" href="https://kamixnihongo.com/?from=game_result&amp;game_id=amaterasu-runner">
         <span class="result-home-scene">
           <span class="result-home-character" aria-hidden="true"></span>
@@ -315,6 +316,7 @@
         </span>
         <span class="result-home-cta"><span id="resultHomeLabel">Visit Kami × Nihongo</span><span aria-hidden="true">›</span></span>
       </a>
+      </div>
       <div class="learned"><h3><span id="practicedLabel">PRACTICED KANA</span> <span id="resultAnswered"></span></h3><p id="resultReviewHint" class="review-hint">TAP A CARD TO HEAR IT AGAIN</p><div class="review-legend"><span><i class="legend-dot correct"></i><b id="reviewCorrectLabel">CORRECT</b></span><span><i class="legend-dot wrong"></i><b id="reviewWrongLabel">WRONG</b></span></div><div id="kanaList" class="kana-list"></div></div>
       <p id="learningTip" class="tip"></p>
       <button id="retryBtn" class="primary">RUN AGAIN</button>
@@ -718,7 +720,11 @@
     stopHomeBannerObservation?.();
     [ui.title,ui.game,ui.result1,ui.result].forEach(screen=>screen.classList.remove('active'));
     ui[which].classList.add('active');
-    if(which==='result')observeHomeBanner();
+    if(which==='result' || which==='result1'){
+      const slot=which==='result1' ? ui.result1.querySelector('[data-role="home-banner"]') : $('resultHomeSlot');
+      slot.append(resultHomeBanner);
+      observeHomeBanner();
+    }
   }
   function makeMusic(src,volume){const audio=new Audio();audio.preload='none';audio.loop=true;audio.normalVolume=volume;audio.volume=volume;audio.src=src;return audio}
   function getStageMusic(index){return bgmTracks[index]||(bgmTracks[index]=makeMusic(`asset/audio/BGM/${bgmSources[index]}`,index===4?.4:.10))}
@@ -1444,6 +1450,8 @@
       gameId:'amaterasu-runner',
       gameName,
       gameUrl:GAME_SHARE_URL,
+      hideRetry:true,
+      homeBanner:resultHomeBanner,
       displayUrl:'kamixnihongo.com',
       language:lang,
       brandLogoSrc:'asset/brand/kamixnihongo.png',
@@ -1475,8 +1483,6 @@
   if(window.KamiSharedResultUI){
     sharedResultView=window.KamiSharedResultUI.createSharedResultView(ui.result1,{
       onOpenDetails:()=>show('result'),
-      onRetry:retryRunner,
-      onHome:returnHomeFromResult,
       onLanguageChange:syncResultLanguage,
       onAnalytics:(eventName,params)=>trackGameEvent(eventName,params),
     });

@@ -204,8 +204,15 @@
     const file = rendered?.file || null;
     const textPayload = { title: data.gameName, text, url };
     const imagePayload = file ? { title: data.gameName, text: `${text}\n\n${url}`, files: [file] } : null;
-    const useImage = Boolean(imagePayload && navigator.canShare?.(imagePayload));
-    const payload = useImage ? imagePayload : textPayload;
+    let payload = textPayload;
+    if (imagePayload && navigator.canShare?.(imagePayload)) {
+      payload = imagePayload;
+    }
+    else if (file && navigator.canShare?.({ files: [file] })) {
+      payload = { files: [file] };
+      hooks.onStatus?.(url);
+    }
+    const useImage = Boolean(payload.files);
     const shareFormat = useImage ? 'image' : 'text';
 
     try {

@@ -70,10 +70,10 @@
           </div>
           <div class="kami-result1-badges">${badges}</div>
           <h2 class="kami-result1-praise">${escapeHtml(data.achievementMessage || '')}</h2>
-          <div class="kami-result1-card-frame">
+          <a class="kami-result1-card-frame" style="display:block" href="${escapeHtml(data.gameUrl)}" aria-label="${escapeHtml(data.gameName)}">
             <img class="kami-result1-card-img" data-role="card-img" alt="${escapeHtml(data.gameName || 'Result card')}">
             <div class="kami-result1-card-loading" data-role="card-loading">${escapeHtml(copy.loadingCard)}</div>
-          </div>
+          </a>
           <div class="kami-result1-side">
             <p class="kami-result1-share-heading">${escapeHtml(copy.shareHeading)}</p>
             <div class="kami-result1-share-box">
@@ -117,12 +117,16 @@
             </div>
             <div class="kami-result1-nav">
               <button type="button" class="kami-result1-btn-details" data-action="details">${escapeHtml(copy.detailsBtn)}</button>
-              <button type="button" class="kami-result1-btn-retry" data-action="retry">${escapeHtml(copy.retryBtn)}</button>
-              <button type="button" class="kami-result1-btn-home" data-action="home">${escapeHtml(copy.homeBtn)}</button>
+              ${data.hideRetry ? '' : `<button type="button" class="kami-result1-btn-retry" data-action="retry">${escapeHtml(copy.retryBtn)}</button>`}
+              ${data.homeBanner ? '<div data-role="home-banner"></div>' : `<button type="button" class="kami-result1-btn-home" data-action="home">${escapeHtml(copy.homeBtn)}</button>`}
             </div>
           </div>
         </div>
       `;
+
+      if (data.homeBanner) {
+        container.querySelector('[data-role="home-banner"]').append(data.homeBanner);
+      }
 
       const hooks = {
         onStatus: (text, manual) => { if (token === renderToken) setStatus(text, manual); },
