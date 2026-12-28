@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
   <meta name="theme-color" content="#17131e">
   <title>HIRAGANA LEARNING RUNNER</title>
+  <link rel="stylesheet" href="asset/js/shared-result/shared-result.css">
   <script src="asset/js/google-analytics.js"></script>
   <style>
     @font-face{font-family:"BR Wakaisho";src:url('asset/fonts/BRWakaisho-Medium-kana.ttf') format('truetype');font-weight:500;font-style:normal;font-display:swap}
@@ -244,9 +245,12 @@
     </div>
   </section>
 
+  <section id="result1Screen" class="screen kami-result1-screen" aria-label="Achievement result"></section>
+
   <section id="resultScreen" class="screen result">
     <div class="result-card">
       <div class="result-card-inner">
+      <button id="backToResult1Btn" class="kami-result2-back" type="button">← Back to Result Card</button>
       <div class="result-language-row">
         <select id="resultLanguage" aria-label="Language">
           <option value="en" lang="en">English</option>
@@ -323,11 +327,14 @@
 <script>window.KAMI_SIGNALING_URL='https://kami-nihongo-signaling.kamixnihongo.workers.dev';</script>
 <script src="asset/js/kami-multiplayer.js"></script>
 <script src="asset/js/runner-achievements.js"></script>
+<script src="asset/js/shared-result/share-card-renderer.js"></script>
+<script src="asset/js/shared-result/social-share-service.js"></script>
+<script src="asset/js/shared-result/shared-result-ui.js"></script>
 <script>
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const ui = { title:$('titleScreen'), game:$('gameScreen'), result:$('resultScreen'), canvas:$('canvas'), world:$('world'), heart:$('heartHud'), combo:$('comboHud'), distance:$('distanceHud'), stage:$('stageHud'), status:$('status'), count:$('count'), kana:$('kana'), jump:$('jumpBtn'), jump2:$('jumpBtn2'), replay:$('replayBtn'), mute:$('muteBtn'), titleMute:$('titleMuteBtn'), pause:$('pauseBtn'), pauseMenu:$('pauseMenu'), flash:$('flash') };
+  const ui = { title:$('titleScreen'), game:$('gameScreen'), result1:$('result1Screen'), result:$('resultScreen'), canvas:$('canvas'), world:$('world'), heart:$('heartHud'), combo:$('comboHud'), distance:$('distanceHud'), stage:$('stageHud'), status:$('status'), count:$('count'), kana:$('kana'), jump:$('jumpBtn'), jump2:$('jumpBtn2'), replay:$('replayBtn'), mute:$('muteBtn'), titleMute:$('titleMuteBtn'), pause:$('pauseBtn'), pauseMenu:$('pauseMenu'), flash:$('flash') };
   const locales={
     en:{rule:'JUMP WHEN SOUND = KANA',start:'START',control:'TAP / SPACE',combo:'COMBO',dist:'DIST',stage:'STAGE',listen:'LISTEN AND DECIDE!',ready:'GET READY…',instruction:'SOUND = KANA?',instructionBody:'MATCH: JUMP<br>DIFFERENT: STAY',tutorialTitle:'HOW TO PLAY',tutorialMatch:'<b>MATCH</b> → JUMP',tutorialDifferent:'<b>DIFFERENT</b> → STAY',tutorialStart:'GOT IT!',jump:'JUMP',jumpReady:'✓ JUMP READY / TAP TO CANCEL',match:'MATCH! JUMP!',different:'DIFFERENT! STAY!',correct:'CORRECT!',power:'POWER UP!',miss:'MISS! POWER DOWN',newStage:'NEW STAGE',result:'LEARNING RESULT',runResult:'RUN RESULT',score:'SCORE',distance:'DISTANCE',maxCombo:'MAX COMBO',accuracy:'ACCURACY',practiced:'PRACTICED KANA',retry:'RUN AGAIN',title:'TITLE',rightHand:'JUMP: RIGHT',leftHand:'JUMP: LEFT',handHelp:'Choose which side of the game screen has the JUMP button.',pause:'PAUSED',resume:'RESUME',pauseTitle:'BACK TO TITLE',giveUp:'GIVE UP',answers:n=>`(${n} ANSWERS)`,tip:n=>`${n} correct. A miss resets your combo, but your distance remains.`,messages:['KEEP LISTENING AND RUN AGAIN!','AMATERASU HAS AWAKENED!','A RADIANT RUN!'],stages:['SHRINE','CHERRY ROAD','HOKUSAI WAVE','MT. FUJI','RURAL HORROR','KYOTO','YOMI','SAGE VILLAGE']},
     ja:{rule:'音と文字が同じなら JUMP',start:'旅をはじめる',control:'タップ / スペース',combo:'コンボ',dist:'距離',stage:'ステージ',listen:'音を聞いて判断！',ready:'位置について…',instruction:'音と同じ？',instructionBody:'同じ：ジャンプ<br>違う：そのまま',tutorialTitle:'遊び方',tutorialMatch:'<b>音と文字が同じ</b> → ジャンプ',tutorialDifferent:'<b>音と文字が違う</b> → そのまま',tutorialStart:'わかった！',jump:'ジャンプ予約',jumpReady:'✓ 予約済み / タップで取消',match:'一致！ジャンプ！',different:'不一致！そのまま！',correct:'正解！',power:'パワーアップ！',miss:'ミス！パワーダウン',newStage:'新しい景色',result:'学習結果',runResult:'旅のきろく',score:'スコア',distance:'距離',maxCombo:'最大コンボ',accuracy:'正答率',practiced:'練習した文字',retry:'もう一度走る',title:'タイトルへ',rightHand:'JUMP：右',leftHand:'JUMP：左',handHelp:'ゲーム画面でジャンプボタンを置く側を選びます。利き手に合わせて選んでください。',pause:'ポーズ中',resume:'続ける',pauseTitle:'タイトルへ戻る',giveUp:'あきらめる',answers:n=>`（全${n}問）`,tip:n=>`${n}問正解しました。ミスするとコンボはリセットされますが、距離は残ります。`,messages:['一音ずつ覚えて、また進もう！','アマテラスの力が目覚めました！','光り輝く走りでした！'],stages:['神社','桜並木','葛飾北斎の波','富士山','田舎のホラー','京都','黄泉の国','たぬきと狐の仙人の里']},
@@ -437,7 +444,7 @@
     $('titleRule').textContent=text.rule;$('startBtn').textContent=text.start;
     $('pauseTutorialBtn').textContent=tourUi[titleLanguage].menu;
     const handText=handUi[titleLanguage],helpText=settingHelpUi[titleLanguage];$('rightHandBtn').textContent=handText.right;$('leftHandBtn').textContent=handText.left;$('handHelp').textContent=handText.help;$('scriptHelp').textContent=helpText.script;$('courseHelp').textContent=helpText.course;$('playerHelp').textContent=coopUi[titleLanguage].help;$('pauseHandLabel').textContent=handText.label;$('pauseRightHandBtn').textContent=handText.right;$('pauseLeftHandBtn').textContent=handText.left;$('pauseTitle').textContent=text.pause;$('resumeBtn').textContent=text.resume;$('pauseTitleBtn').textContent=text.pauseTitle;$('giveUpBtn').textContent=text.giveUp;
-    $('resultEyebrow').textContent=text.result;$('resultTitle').textContent=text.runResult;$('scoreLabel').textContent=text.score;$('distanceLabel').textContent=text.distance;$('maxComboLabel').textContent=text.maxCombo;$('accuracyLabel').textContent=text.accuracy;$('practicedLabel').textContent=text.practiced;$('resultReviewHint').textContent=reviewUi[titleLanguage];$('reviewCorrectLabel').textContent=reviewStatusUi[titleLanguage].correct;$('reviewWrongLabel').textContent=reviewStatusUi[titleLanguage].wrong;$('retryBtn').textContent=text.retry;$('titleBtn').textContent=text.title;const shareText=resultShareUi[titleLanguage],labels=runnerLinksUi[titleLanguage];['resultShareLabel','titleShareLabel','titleHomeLabel','resultHomeSpeech','resultHomeLabel'].forEach((id,i)=>$(id).textContent=labels[i]);$('saveResultImageLabel').textContent=shareText.save;$('copyGameLinkLabel').textContent=shareText.copy;ui.result.lang=languageCodes[titleLanguage];
+    $('resultEyebrow').textContent=text.result;$('resultTitle').textContent=text.runResult;$('scoreLabel').textContent=text.score;$('distanceLabel').textContent=text.distance;$('maxComboLabel').textContent=text.maxCombo;$('accuracyLabel').textContent=text.accuracy;$('practicedLabel').textContent=text.practiced;$('resultReviewHint').textContent=reviewUi[titleLanguage];$('reviewCorrectLabel').textContent=reviewStatusUi[titleLanguage].correct;$('reviewWrongLabel').textContent=reviewStatusUi[titleLanguage].wrong;$('retryBtn').textContent=text.retry;$('titleBtn').textContent=text.title;const shareText=resultShareUi[titleLanguage],labels=runnerLinksUi[titleLanguage];['resultShareLabel','titleShareLabel','titleHomeLabel','resultHomeSpeech','resultHomeLabel'].forEach((id,i)=>$(id).textContent=labels[i]);$('saveResultImageLabel').textContent=shareText.save;$('copyGameLinkLabel').textContent=shareText.copy;if(window.KamiSocialShareService)$('backToResult1Btn').textContent=window.KamiSocialShareService.uiCopy(titleLanguage).backToCard;ui.result.lang=languageCodes[titleLanguage];
     ui.canvas.setAttribute('aria-label',text.runResult);ui.mute.setAttribute('aria-label','Sound');ui.replay.setAttribute('aria-label',text.listen);
     ui.title.lang=languageCodes[titleLanguage];
     document.querySelectorAll('.language-choice').forEach(button=>{const active=button.dataset.language===titleLanguage;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
@@ -458,8 +465,8 @@
   }
   applyHandedness(leftHanded);
   applyTitleLanguage(titleLanguage);
-  $('resultLanguage').addEventListener('change',event=>{
-    applyTitleLanguage(event.target.value);
+  function syncResultLanguage(language){
+    applyTitleLanguage(language);
     if(!resultSnapshot)return;
     resultSnapshot={...resultSnapshot,language:titleLanguage};
     resultImagePromise=null;
@@ -473,7 +480,9 @@
       const {kana,ok}=state.reviewHistory[index];
       card.setAttribute('aria-label',`${kana}・${reviewStatusUi[titleLanguage][ok?'correct':'wrong']}・${reviewUi[titleLanguage]}`);
     });
-  });
+    if(sharedResultView)sharedResultView.render(buildRunnerResultData(resultSnapshot));
+  }
+  $('resultLanguage').addEventListener('change',event=>syncResultLanguage(event.target.value));
   function tr(){return locales[titleLanguage]}
   const KANA_SETS={
     hiragana:{
@@ -629,6 +638,7 @@
   let resultImageGeneration = 0;
   let resultSession = 0;
   let resultSnapshot = null;
+  let sharedResultView = null;
 
   function achievementIndex(correct, answered, maxCombo){
     if(maxCombo>=powers.at(-1).at)return 9;
@@ -637,7 +647,17 @@
     return thresholds?.reduce((rank,minimum,index)=>correct>=minimum?index:rank,0)??0;
   }
   function achievementRank(index){return ['journey_start','great_start','fantastic','amazing_progress','impressive','incredible','absolutely_amazing','legendary','flawless','final_form'][index]}
-  function captureResultSnapshot(){return{language:titleLanguage,script:scriptMode,resultType:state.hearts<=0?'game_over':'give_up',score:state.score,distance:Math.floor(state.distance),maxCombo:state.maxCombo,correct:state.correct,answered:state.answered,stage:stageIndex()+1,achievement:achievementIndex(state.correct,state.answered,state.maxCombo)}}
+  function runnerBestKey(script=scriptMode,course=courseMode){return `amaterasu-best-correct-v1:${script}:${course}`}
+  function checkAndStoreBestCorrect(correct,script=scriptMode,course=courseMode){
+    if(correct<=0)return false;
+    try{
+      const key=runnerBestKey(script,course);
+      const prev=Number(localStorage.getItem(key)||0);
+      if(correct>prev){localStorage.setItem(key,String(correct));return true}
+    }catch(_){}
+    return false;
+  }
+  function captureResultSnapshot(isNewRecord=false){return{language:titleLanguage,script:scriptMode,course:courseMode,playerCount,backgroundFile:stageBackgroundFile(stageIndex()),isNewRecord:Boolean(isNewRecord),resultType:state.hearts<=0?'game_over':'give_up',score:state.score,distance:Math.floor(state.distance),maxCombo:state.maxCombo,correct:state.correct,answered:state.answered,stage:stageIndex()+1,achievement:achievementIndex(state.correct,state.answered,state.maxCombo)}}
   function resultAnalytics(result=resultSnapshot||captureResultSnapshot()){return{game_id:'amaterasu-runner',result_type:result.resultType,result_rank:achievementRank(result.achievement),score:result.score,correct_count:result.correct,screen_type:'result',share_position:$('retryBtn').compareDocumentPosition($('resultShareBtn'))&Node.DOCUMENT_POSITION_PRECEDING?'after_score':'result_bottom',language:result.language,ui_version:'runner_ui_v3'}}
   function trackGameEvent(eventName,parameters={},result=resultSnapshot||captureResultSnapshot()){
     try{window.gtag?.('event',eventName,{...resultAnalytics(result),...parameters})}catch(_){/* Analytics must not interfere with the game or sharing. */}
@@ -696,7 +716,7 @@
   });
   function show(which){
     stopHomeBannerObservation?.();
-    [ui.title,ui.game,ui.result].forEach(screen=>screen.classList.remove('active'));
+    [ui.title,ui.game,ui.result1,ui.result].forEach(screen=>screen.classList.remove('active'));
     ui[which].classList.add('active');
     if(which==='result')observeHomeBanner();
   }
@@ -1147,11 +1167,19 @@
     ui.result.style.backgroundImage=`linear-gradient(rgba(18,13,30,.42),rgba(18,13,30,.7)),url("asset/background/${resultBackground}")`;
     $('resultScore').textContent=state.score.toLocaleString();$('resultDistance').textContent=Math.floor(state.distance).toLocaleString();$('resultCombo').textContent=state.maxCombo;
     $('resultAccuracy').textContent=(state.answered?state.correct/state.answered*100:0).toFixed(1)+'%';$('resultAnswered').textContent=text.answers(state.answered);
-    resultSession++;resultSnapshot=captureResultSnapshot();$('resultMessage').textContent=achievementUi[resultSnapshot.language][resultSnapshot.achievement];
+    resultSession++;const isNewRecord=checkAndStoreBestCorrect(state.correct,scriptMode,courseMode);resultSnapshot=captureResultSnapshot(isNewRecord);$('resultMessage').textContent=achievementUi[resultSnapshot.language][resultSnapshot.achievement];
     const coopResult=$('coopResult');coopResult.classList.toggle('active',playerCount===2);coopResult.textContent=playerCount===2?coopUi[titleLanguage].summary(state.player1Correct,state.player2Correct,state.answered):'';
     const list=$('kanaList');list.innerHTML='';
     state.reviewHistory.forEach(({kana,ok})=>{const e=document.createElement('button'),status=reviewStatusUi[titleLanguage][ok?'correct':'wrong'];e.type='button';e.className=`kana-tag ${ok?'correct':'wrong'}`;e.textContent=kana;e.setAttribute('aria-label',`${kana}・${status}・${reviewUi[titleLanguage]}`);e.addEventListener('click',()=>speak(kana,false));list.appendChild(e)});
-    $('learningTip').textContent=text.tip(state.correct);$('shareStatus').textContent='';$('shareStatus').classList.remove('is-manual');$('resultShareBtn').disabled=false;$('resultShareLabel').textContent=runnerLinksUi[titleLanguage][0];show('result');trackGameEvent('game_result_view');resultImagePromise=null;resultImageFileCache=null;resultImageGeneration++;
+    $('learningTip').textContent=text.tip(state.correct);$('shareStatus').textContent='';$('shareStatus').classList.remove('is-manual');$('resultShareBtn').disabled=false;$('resultShareLabel').textContent=runnerLinksUi[titleLanguage][0];
+    resultImagePromise=null;resultImageFileCache=null;resultImageGeneration++;
+    if(sharedResultView){
+      sharedResultView.render(buildRunnerResultData(resultSnapshot));
+      show('result1');
+    }else{
+      show('result');
+    }
+    trackGameEvent('game_result_view');
   }
 
   function rounded(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill()}
@@ -1357,7 +1385,10 @@
   [['scriptHelpBtn','scriptHelp'],['courseHelpBtn','courseHelp'],['playerHelpBtn','playerHelp'],['handHelpBtn','handHelp']].forEach(([button,panel])=>$(button).addEventListener('click',()=>toggleSettingHelp(button,panel)));
   $('tutorialBack').addEventListener('click',previousTutorialStep);$('tutorialNext').addEventListener('click',nextTutorialStep);
   ui.pause.addEventListener('click',openPause);$('resumeBtn').addEventListener('click',resumeRun);$('pauseTutorialBtn').addEventListener('click',()=>openTutorial(true));$('pauseTitleBtn').addEventListener('click',returnToTitle);$('giveUpBtn').addEventListener('click',giveUp);
-  $('startBtn').addEventListener('click',()=>{trackTitleEvent('game_start_click');return playerCount===2?openMultiplayerLobby():startRun()});$('retryBtn').addEventListener('click',()=>{if(playerCount===2){closeMultiplayerConnection();showTitle();openMultiplayerLobby()}else startRun()});$('titleBtn').addEventListener('click',()=>{closeMultiplayerConnection();showTitle()});$('createRoomBtn').addEventListener('click',createMultiplayerRoom);$('joinRoomBtn').addEventListener('click',joinMultiplayerRoom);$('closeLobbyBtn').addEventListener('click',closeMultiplayerLobby);$('roomCodeInput').addEventListener('input',event=>event.target.value=event.target.value.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,8));ui.jump.addEventListener('click',toggleLocalReady);ui.jump2.addEventListener('click',()=>toggleReady(2));ui.canvas.addEventListener('pointerdown',()=>{if(playerCount===1)toggleReady(1)});ui.replay.addEventListener('click',()=>state.question&&state.accepting&&speak(state.question.audio,true,state.question.audioPath));ui.mute.addEventListener('click',toggleMusicMute);ui.titleMute.addEventListener('click',toggleMusicMute);window.addEventListener('keydown',e=>{if(e.repeat||!state.running)return;if(['Space','ArrowUp','Enter','NumpadEnter'].includes(e.code)){e.preventDefault();toggleLocalReady()}});document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelSpeech();correctAudio.forEach(audio=>audio?.pause());damageAudio.pause();stopTimerSound();if(activeMusic)activeMusic.pause();stopHorrorSounds()}else if(!state.musicMuted&&!state.paused){if(state.running)syncStageMusic(stageIndex());else if(ui.title.classList.contains('active'))showTitle()}});
+  $('startBtn').addEventListener('click',()=>{trackTitleEvent('game_start_click');return playerCount===2?openMultiplayerLobby():startRun()});
+  function retryRunner(){trackGameEvent('game_retry_click');if(playerCount===2){closeMultiplayerConnection();showTitle();openMultiplayerLobby()}else startRun()}
+  function returnHomeFromResult(){closeMultiplayerConnection();showTitle()}
+  $('retryBtn').addEventListener('click',retryRunner);$('titleBtn').addEventListener('click',returnHomeFromResult);$('backToResult1Btn').addEventListener('click',()=>show('result1'));$('createRoomBtn').addEventListener('click',createMultiplayerRoom);$('joinRoomBtn').addEventListener('click',joinMultiplayerRoom);$('closeLobbyBtn').addEventListener('click',closeMultiplayerLobby);$('roomCodeInput').addEventListener('input',event=>event.target.value=event.target.value.toUpperCase().replace(/[^A-Z2-9]/g,'').slice(0,8));ui.jump.addEventListener('click',toggleLocalReady);ui.jump2.addEventListener('click',()=>toggleReady(2));ui.canvas.addEventListener('pointerdown',()=>{if(playerCount===1)toggleReady(1)});ui.replay.addEventListener('click',()=>state.question&&state.accepting&&speak(state.question.audio,true,state.question.audioPath));ui.mute.addEventListener('click',toggleMusicMute);ui.titleMute.addEventListener('click',toggleMusicMute);window.addEventListener('keydown',e=>{if(e.repeat||!state.running)return;if(['Space','ArrowUp','Enter','NumpadEnter'].includes(e.code)){e.preventDefault();toggleLocalReady()}});document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelSpeech();correctAudio.forEach(audio=>audio?.pause());damageAudio.pause();stopTimerSound();if(activeMusic)activeMusic.pause();stopHorrorSounds()}else if(!state.musicMuted&&!state.paused){if(state.running)syncStageMusic(stageIndex());else if(ui.title.classList.contains('active'))showTitle()}});
   function unlockTitleMusic(event){
     if(event?.target instanceof Element&&event.target.closest('#titleMuteBtn'))return;
     if(!ui.title.classList.contains('active')||state.musicMuted)return;
@@ -1369,8 +1400,87 @@
   document.addEventListener('touchstart',unlockTitleMusic,{passive:true});
   document.addEventListener('keydown',unlockTitleMusic);
   $('titleHomeLink').addEventListener('click',()=>trackTitleEvent('game_home_banner_click',{banner_variant:'title_link'}));
-  $('retryBtn').addEventListener('click',()=>trackGameEvent('game_retry_click'),{capture:true});
   const GAME_SHARE_URL='https://yoootooo.github.io/kami-nihongo-games/';
+  function runnerLearningCategoryLabel(script,course,language){
+    const scriptName={
+      en:{hiragana:'Hiragana',katakana:'Katakana'},
+      ja:{hiragana:'ひらがな',katakana:'カタカナ'},
+      es:{hiragana:'Hiragana',katakana:'Katakana'},
+      zh:{hiragana:'平假名',katakana:'片假名'},
+      ko:{hiragana:'히라가나',katakana:'가타카나'}
+    }[language]|| {hiragana:'Hiragana',katakana:'Katakana'};
+    const courseName={
+      en:{basic:'Basic',extended:'Extended'},
+      ja:{basic:'基本',extended:'応用'},
+      es:{basic:'Básico',extended:'Avanzado'},
+      zh:{basic:'基础',extended:'进阶'},
+      ko:{basic:'기본',extended:'응용'}
+    }[language]||{basic:'Basic',extended:'Extended'};
+    return `${scriptName[script]||script} · ${courseName[course]||course}`;
+  }
+  function runnerMaxPower(maxCombo){let best=powers[0];for(const item of powers)if(maxCombo>=item.at)best=item;return best}
+  function buildRunnerCharacterAssets(snapshot){
+    const maxPower=runnerMaxPower(snapshot.maxCombo);
+    const amaForm=snapshot.maxCombo>=20?'super':snapshot.maxCombo>=3?'normal':'lux';
+    const amaAsset={canvas:characterSprites[amaForm]||null,src:characterSources[amaForm],frameIndex:CHARACTER_FRAMES.stand,frameWidth:256,frameHeight:256,aura:maxPower.aura};
+    const zForm=snapshot.maxCombo>=20?'scooter':snapshot.maxCombo>=3?'uniform':'sweatsuit';
+    const zKey=zForm==='scooter'?'scooter_dash_jump':`${zForm}_walk`;
+    const zSprite=zoraSprites[zKey] instanceof HTMLCanvasElement?zoraSprites[zKey]:null;
+    const zAsset={canvas:zSprite,src:`asset/charactor/zora/${zKey}.png`,frameIndex:0,frameWidth:256,frameHeight:256,aura:maxPower.aura,groundOffsetRatio:zKey==='sweatsuit_walk'?.08:0};
+    if(snapshot.playerCount===2)return [amaAsset,zAsset];
+    return snapshot.script==='katakana'?zAsset:amaAsset;
+  }
+  function buildRunnerResultData(snapshot){
+    const lang=snapshot.language,locale=locales[lang]||locales.en;
+    const accuracy=snapshot.answered?(snapshot.correct/snapshot.answered*100).toFixed(1):'0.0';
+    const stageIdx=Math.max(0,Math.min(stages.length-1,snapshot.stage-1));
+    const stageName=locale.stages[stageIdx]||stages[stageIdx].name;
+    const gameName={en:'Amaterasu Runner',ja:'天照ランナー',es:'Amaterasu Runner',zh:'天照跑酷',ko:'아마테라스 러너'}[lang]||'Amaterasu Runner';
+    const achievements=[];
+    if(snapshot.isNewRecord)achievements.push({label:'★ NEW RECORD!',kind:'record'});
+    if(snapshot.answered>0&&snapshot.correct===snapshot.answered)achievements.push({label:'✦ PERFECT!',kind:'perfect'});
+    const primaryUnit={en:'correct answers',ja:'問 正解',es:'respuestas correctas',zh:'题答对',ko:'문제 정답'}[lang]||'correct answers';
+    return {
+      gameId:'amaterasu-runner',
+      gameName,
+      gameUrl:GAME_SHARE_URL,
+      displayUrl:'kamixnihongo.com',
+      language:lang,
+      brandLogoSrc:'asset/brand/kamixnihongo.png',
+      achievementMessage:achievementUi[lang][snapshot.achievement],
+      primaryMetric:{label:reviewStatusUi[lang].correct,value:snapshot.correct,unit:primaryUnit},
+      secondaryMetrics:[
+        {label:locale.accuracy,value:`${accuracy}%`},
+        {label:locale.maxCombo,value:snapshot.maxCombo},
+        {label:`${locale.stage} ${snapshot.stage}`,value:stageName},
+      ],
+      learningCategory:runnerLearningCategoryLabel(snapshot.script,snapshot.course,lang),
+      backgroundAsset:{src:`asset/background/${snapshot.backgroundFile||stages[stageIdx].backgrounds[0]}`,fallbackSky:stages[stageIdx].sky},
+      stageDecoration:stageIdx===2?'wave-bridge':stageIdx===7?'sage-cloud':null,
+      characterAsset:buildRunnerCharacterAssets(snapshot),
+      achievements,
+      hashtags:['#LearnJapanese','#KamiNihongo'],
+      customShareText:()=>{
+        const lead={
+          en:`I got ${snapshot.correct} correct answers in Amaterasu Runner!\n\nLearning Japanese with Kami × Nihongo!`,
+          ja:`天照ランナーで${snapshot.correct}問正解しました！\n\nKami × Nihongoで日本語を学習中！`,
+          es:`¡Logré ${snapshot.correct} respuestas correctas en Amaterasu Runner!\n\n¡Aprendiendo japonés con Kami × Nihongo!`,
+          zh:`我在天照跑酷答对了${snapshot.correct}题！\n\n正在用 Kami × Nihongo 学习日语！`,
+          ko:`아마테라스 러너에서 ${snapshot.correct}문제를 맞혔어요!\n\nKami × Nihongo로 일본어 공부 중!`
+        }[lang]||`I got ${snapshot.correct} correct answers in Amaterasu Runner!\n\nLearning Japanese with Kami × Nihongo!`;
+        return `${achievementUi[lang][snapshot.achievement]}\n\n${lead}\n\n#LearnJapanese #KamiNihongo`;
+      }
+    };
+  }
+  if(window.KamiSharedResultUI){
+    sharedResultView=window.KamiSharedResultUI.createSharedResultView(ui.result1,{
+      onOpenDetails:()=>show('result'),
+      onRetry:retryRunner,
+      onHome:returnHomeFromResult,
+      onLanguageChange:syncResultLanguage,
+      onAnalytics:(eventName,params)=>trackGameEvent(eventName,params),
+    });
+  }
   function shareUrl(channel){const url=new URL(GAME_SHARE_URL);url.searchParams.set('utm_source',channel);url.searchParams.set('utm_medium','share');url.searchParams.set('utm_campaign','game_share');url.searchParams.set('utm_content','amaterasu-runner');return url.toString()}
   function shareText(result=resultSnapshot){
     const accuracy=result.answered?(result.correct/result.answered*100).toFixed(1):'0.0',stage=result.stage;
@@ -1405,7 +1515,13 @@
     });
   }
   function prepareResultImage(result){const generation=++resultImageGeneration;resultImageFileCache=null;resultImagePromise=new Promise(resolve=>{const run=()=>generateResultImage(result).then(blob=>{let file=null;try{file=blob?new File([blob],'kami-nihongo-result.png',{type:'image/png'}):null}catch(_){}if(generation===resultImageGeneration)resultImageFileCache=file;resolve(file)});requestAnimationFrame(()=>window.requestIdleCallback?requestIdleCallback(run,{timeout:1200}):setTimeout(run,0))});return resultImagePromise}
-  async function resultImageFile(){return resultImageFileCache||await(resultImagePromise||prepareResultImage(resultSnapshot))}
+  async function resultImageFile(){
+    if(sharedResultView){
+      const rendered=await sharedResultView.getAsset();
+      if(rendered?.file)return rendered.file;
+    }
+    return resultImageFileCache||await(resultImagePromise||prepareResultImage(resultSnapshot));
+  }
   function downloadFile(file){const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1000)}
   async function saveResultImage(channel='save_image'){
     const session=resultSession,result=resultSnapshot,uiText=resultShareUi[result.language];
