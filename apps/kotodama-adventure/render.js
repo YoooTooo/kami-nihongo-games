@@ -51,7 +51,8 @@ export function draw(p,blocks,cam,count,coins,time){
     rect(x,y+12,w,6,'#609952')
   }
   for(const [name,x,y,size] of stage.decor) sprite(name,x,y+4,size)
-  sprite('torii',stage.goal,436,260,Math.floor(time/450)%2)
+  sprite('torii',stage.goal,436,260,0)
+  sprite('torii',stage.goal,436,260,1)
   label('GOAL',stage.goal,160,24)
   for(const b of blocks){
     const y=b.y-Math.max(0,1-(time-b.hit)/200||0)*8
