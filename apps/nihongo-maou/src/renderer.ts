@@ -338,7 +338,7 @@ export class BattlefieldRenderer {
   ): Map<string, { x: number; y: number }> {
     const map = new Map<string, { x: number; y: number }>();
     const baseX = onLeft ? w * 0.23 : w * 0.77;
-    const staggerX = onLeft ? [-46, 36, -34, 46] : [-46, 36, 46, -34];
+    const staggerX = [-46, 36, -34, 46];
     const yRatios = [0.58, 0.69, 0.80, 0.91];
 
     allies.forEach((ally, idx) => {
