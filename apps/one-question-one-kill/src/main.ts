@@ -1,3 +1,4 @@
+import '../../../asset/js/shared-result/game-results';
 import { StudyLog, bindLanguage, labels, languagePicker, levelHint, playSe, runnerHref, tr } from '../../learning-ui/learning.js';
 import './style.css';
 import { SeededRandom } from '@kami-nihongo/game-core';
@@ -1656,6 +1657,27 @@ function renderResult() {
   };
   bindLanguage(renderResult);
   study.bindResult(`${tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살')}${mode === 'online' ? ' (2P)' : ''} · ${selectedLevel}\n${match.state.fighters.player.roundWins} – ${match.state.fighters.cpu.roundWins} · ${labels.accuracy()} ${accuracy}% · ${fastest}`);
+  root.querySelector('#share')?.remove();
+  root.querySelector('.share-links')?.remove();
+  root.querySelector('#share-status')?.remove();
+  window.KamiGameResults?.mount(root.querySelector<HTMLElement>('.result-screen')!, {
+    gameName: tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살'),
+    language: document.documentElement.lang,
+    primaryMetric: { label: labels.correct(), value: s.correct },
+    secondaryMetrics: [
+      { label: labels.accuracy(), value: accuracy + '%' },
+      { label: tr('Fastest', '最速', 'Más rápido', '最快', '최단'), value: fastest },
+      { label: tr('Level', 'レベル', 'Nivel', '等级', '레벨'), value: selectedLevel },
+    ],
+    achievementMessage: won
+      ? tr('Victory!', '勝利！', '¡Victoria!', '胜利！', '승리!')
+      : tr('Try again', '次は勝とう', 'Otra oportunidad', '再接再厉', '다시 도전'),
+    retryButton: root.querySelector<HTMLButtonElement>('#retry')!,
+    titleButton: root.querySelector<HTMLButtonElement>('#title')!,
+    onLanguageChange: (language: string) => {
+      root.querySelector<HTMLButtonElement>(`[data-locale="${language}"]`)?.click();
+    },
+  });
 }
 
 window.addEventListener('keydown', (event) => {

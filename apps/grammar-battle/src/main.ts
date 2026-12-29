@@ -1,3 +1,4 @@
+import '../../../asset/js/shared-result/game-results';
 import './style.css';import {SeededRandom} from '@kami-nihongo/game-core';import {N5_QUESTIONS,QuestionDeck,type Question} from '@kami-nihongo/quiz-engine';import {BattleEngine,type PlayerId} from './engine.js';import {BATTLE_CONFIG,CPU_CONFIG} from './config.js';
 const root=document.querySelector<HTMLDivElement>('#app')!;const engine=new BattleEngine();let mode:'cpu'|'local'='cpu',deck=new QuestionDeck(N5_QUESTIONS),timer=0,cpuTimer=0,stats={p1:{correct:0,total:0,time:0},p2:{correct:0,total:0,time:0}},lastResult='';
 const names={p1:'AMATERASU',p2:'ZORA'};const art={p1:'/asset/charactor/amaterasu/nomal.png',p2:'/asset/charactor/zora/uniform_walk.png'};
@@ -12,5 +13,20 @@ function finishRound(){if(engine.phase!=='QUESTION_ACTIVE')return;clearTimeout(c
 function choices(q:Question,player:PlayerId){return `<div class="choices">${q.choices.map((c,i)=>`<button class="choice" data-player="${player}" data-choice="${c.id}" ${engine.answers[player]?'disabled':''}>${i+1}. ${c.text}</button>`).join('')}</div>`}
 function renderBattle(){const q=engine.question!;root.innerHTML=`<main class="shell"><section class="panel"><div class="hud"><div><b>${names.p1}</b><div class="hp"><i style="width:${engine.hp.p1}%"></i></div></div><b>ROUND ${engine.round}/${BATTLE_CONFIG.maxRounds}</b><div><b>${names.p2}</b><div class="hp"><i style="width:${engine.hp.p2}%"></i></div></div></div><div class="timer"><i id="timebar"></i></div><div class="arena"><div class="fighter"><img src="${art.p1}"></div><div class="question"><h2>${q.prompt}</h2><div class="feedback">${lastResult}</div></div><div class="fighter"><img src="${art.p2}"></div></div><div class="answers ${mode==='local'?'local':''}"><div class="player-pad"><b>P1</b>${choices(q,'p1')}</div>${mode==='local'?`<div class="player-pad"><b>P2</b>${choices(q,'p2')}</div>`:''}</div></section></main>`;root.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach(b=>b.onclick=()=>answer(b.dataset.player as PlayerId,b.dataset.choice!));renderTimer()}
 function renderTimer(){const bar=document.querySelector<HTMLElement>('#timebar');if(bar)bar.style.width=`${Math.max(0,100-(performance.now()-engine.questionStarted)/BATTLE_CONFIG.questionMs*100)}%`}
-function result(){const winner=engine.winner(),avg=(p:PlayerId)=>stats[p].correct?`${Math.round(stats[p].time/stats[p].correct)}ms`:'—';root.innerHTML=`<main class="shell"><section class="panel"><h1 class="title">${winner?names[winner]+' WINS!':'DRAW!'}</h1><p>P1 ${stats.p1.correct}/${stats.p1.total} · AVG ${avg('p1')} · HP ${engine.hp.p1}</p><p>P2 ${stats.p2.correct}/${stats.p2.total} · AVG ${avg('p2')} · HP ${engine.hp.p2}</p><div class="menu"><button class="btn" id="again">REMATCH</button><button class="btn alt" id="back">MENU</button></div></section></main>`;document.querySelector<HTMLButtonElement>('#again')!.onclick=()=>start(mode);document.querySelector<HTMLButtonElement>('#back')!.onclick=menu}
+function result(){const winner=engine.winner(),avg=(p:PlayerId)=>stats[p].correct?`${Math.round(stats[p].time/stats[p].correct)}ms`:'—';root.innerHTML=`<main class="shell"><section class="panel"><h1 class="title">${winner?names[winner]+' WINS!':'DRAW!'}</h1><p>P1 ${stats.p1.correct}/${stats.p1.total} · AVG ${avg('p1')} · HP ${engine.hp.p1}</p><p>P2 ${stats.p2.correct}/${stats.p2.total} · AVG ${avg('p2')} · HP ${engine.hp.p2}</p><div class="menu"><button class="btn" id="again">REMATCH</button><button class="btn alt" id="back">MENU</button></div></section></main>`;document.querySelector<HTMLButtonElement>('#again')!.onclick=()=>start(mode);document.querySelector<HTMLButtonElement>('#back')!.onclick=menu
+  window.KamiGameResults.mount(root.querySelector<HTMLElement>('.shell')!, {
+    gameName: 'Grammar Battle',
+    language: 'en',
+    primaryMetric: { label: 'HP', value: engine.hp.p1 + ' : ' + engine.hp.p2 },
+    secondaryMetrics: [
+      { label: 'P1 Correct', value: stats.p1.correct + '/' + stats.p1.total },
+      { label: 'P2 Correct', value: stats.p2.correct + '/' + stats.p2.total },
+      { label: 'P1 AVG', value: avg('p1') },
+      { label: 'P2 AVG', value: avg('p2') },
+    ],
+    achievementMessage: winner ? names[winner] + ' WINS!' : 'DRAW!',
+    retryButton: document.getElementById('again')!,
+    titleButton: document.getElementById('back')!,
+  })
+}
 window.addEventListener('keydown',e=>{if(e.repeat)return;const p1=['q','w','a','s'],p2=['u','i','j','k'],key=e.key.toLowerCase(),list=p1.includes(key)?p1:p2.includes(key)?p2:null;if(list&&engine.question)answer(list===p1?'p1':'p2',engine.question.choices[list.indexOf(key)]!.id)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&engine.phase==='QUESTION_ACTIVE'){clearTimeout(cpuTimer);lastResult='PAUSED — return to resume';renderBattle()}});menu();

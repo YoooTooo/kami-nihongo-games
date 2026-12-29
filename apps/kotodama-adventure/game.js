@@ -516,13 +516,26 @@ function openHint(h){
   setScreen('hint')
 }
 
+function showClearCard(){
+  setScreen('clear')
+  window.KamiGameResults.mount(el('clear'), {
+    gameName: 'Kotodama Adventure',
+    language: 'en',
+    primaryMetric: { label: 'Treasures', value: stage.isTestStage ? '—' : collectedPlacements.size + '/' + stage.collections.length },
+    secondaryMetrics: [{ label: 'Final Form', value: FORMS[player.form].name }],
+    achievementMessage: el('clearHeading').textContent,
+    retryButton: el('retry'),
+    titleButton: el('back'),
+  })
+}
+
 function finishStage(){
   sfx.clear()
   if(stage.isTestStage){
     el('clearHeading').textContent = '🧪 TEST GYM COMPLETE!'
     el('score').textContent = `Final Form: ${FORMS[player.form].name} · Stage 1 save data is untouched`
     el('clearIcons').replaceChildren()
-    setScreen('clear')
+    showClearCard()
     return
   }
 
@@ -558,7 +571,7 @@ function finishStage(){
     slot.append(img, cap)
     row.appendChild(slot)
   }
-  setScreen('clear')
+  showClearCard()
 }
 
 function startAttack(kind, now){
@@ -1318,6 +1331,7 @@ onkeydown = e => {
     return
   }
   if(mode === 'clear'){
+    if(el('clear').classList.contains('kami-covered') || e.target.closest('button,select,a')) return
     if(e.code === 'Enter' || e.code === 'Space'){ e.preventDefault(); el('retry').click() }
     else if(e.code === 'Escape'){ e.preventDefault(); el('back').click() }
     return
