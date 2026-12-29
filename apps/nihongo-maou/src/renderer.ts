@@ -189,8 +189,8 @@ export class BattlefieldRenderer {
       this.drawEnemyUnit(ctx, enemy, pos.x, pos.y, snapshot, enemyOnLeft, nowMs);
     }
 
-    // Draw allies
-    for (const ally of snapshot.allies) {
+    // Draw the front row last so it stays visible when sprites overlap.
+    for (const ally of this.formationOrder(snapshot.allies)) {
       const pos = allyAnchors.get(ally.instanceId);
       if (!pos) continue;
       this.drawAllyUnit(ctx, ally, pos.x, pos.y, snapshot, !enemyOnLeft, nowMs);
@@ -330,6 +330,13 @@ export class BattlefieldRenderer {
     return map;
   }
 
+  private formationOrder<T extends { characterId: string }>(allies: readonly T[]): T[] {
+    return [
+      ...allies.filter(ally => ally.characterId !== 'jelrinne'),
+      ...allies.filter(ally => ally.characterId === 'jelrinne'),
+    ];
+  }
+
   private computeAllyAnchors(
     allies: readonly AllyUnitState[],
     w: number,
@@ -341,7 +348,7 @@ export class BattlefieldRenderer {
     const staggerX = onLeft ? [-46, 36, -34, 46] : [46, -36, 34, -46];
     const yRatios = [0.58, 0.69, 0.80, 0.91];
 
-    allies.forEach((ally, idx) => {
+    this.formationOrder(allies).forEach((ally, idx) => {
       map.set(ally.instanceId, {
         x: baseX + (staggerX[idx] ?? 0),
         y: h * (yRatios[idx] ?? 0.75),
@@ -670,7 +677,7 @@ export class BattlefieldRenderer {
       frameIndex = Math.floor((nowMs / 160 + ally.slot) % spriteAsset.frames.length);
     }
 
-    const desiredHeight = 112;
+    const desiredHeight = ally.characterId === 'jelrinne' ? 132 : 112;
     const img = spriteAsset ? requestImage(spriteAsset.imageUrl) : null;
 
     ctx.save();
@@ -739,7 +746,7 @@ export class BattlefieldRenderer {
       ctx.fillStyle = '#ffd166';
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('▼', drawX, drawY - 106 + bounce);
+      ctx.fillText('▼', drawX, drawY - desiredHeight + 6 + bounce);
       ctx.restore();
     } else if (!ally.alive) {
       ctx.save();
@@ -757,9 +764,9 @@ export class BattlefieldRenderer {
       id: ally.instanceId,
       side: 'ally',
       x: drawX - 46,
-      y: drawY - 104,
+      y: drawY - desiredHeight + 8,
       w: 92,
-      h: 118,
+      h: desiredHeight + 6,
     });
   }
 
