@@ -6,6 +6,7 @@ import { createSaveStore } from './save.js'
 import { renderPuzzleModal } from './puzzles.js'
 import { createPhysicsState } from './physics.js'
 import { createDevPanel } from './devpanel.js'
+import { createTutorial } from './tutorial.js'
 
 const el = id => document.getElementById(id)
 const canvas = document.querySelector('canvas')
@@ -41,6 +42,8 @@ let lastFootDust = 0
 let toast = null
 let activeContext = null // { type: 'hint'|'goal', data, label }
 let devPanel = null
+let tutorial = null
+let pendingAutoTutorial = false
 
 function showToast(text, color = '#ffe27a', durationMs = 2200){
   toast = { text, color, until: performance.now() + durationMs }
@@ -1292,6 +1295,10 @@ const KEY_MAP = {
 
 onkeydown = e => {
   if(e.repeat) return
+  if(tutorial?.isActive()){
+    tutorial.handleKey(e)
+    return
+  }
   if(e.code === 'Tab' || e.code === 'Backquote'){
     if(devPanel){ e.preventDefault(); devPanel.toggle() }
     return
@@ -1361,7 +1368,12 @@ function syncRotateOverlay(){
   const shouldShow = isCoarsePointer.matches && isPortrait.matches && !portraitDismissed
   rotatePaused = shouldShow
   el('rotateOverlay').hidden = !shouldShow
-  if(shouldShow) clearInputs()
+  if(shouldShow){
+    clearInputs()
+  }else if(pendingAutoTutorial && mode === 'playing' && tutorial && !tutorial.isActive()){
+    pendingAutoTutorial = false
+    tutorial.open()
+  }
 }
 
 for(const evt of ['blur', 'orientationchange', 'resize', 'pointercancel', 'visibilitychange']){
@@ -1466,12 +1478,43 @@ devPanel = createDevPanel({
   },
 })
 
+// Guided tutorial (Amaterasu Runner style — 5 languages, spotlight focus, pauses physics while active)
+tutorial = createTutorial({
+  overlayEl: el('tutorial'),
+  sfx,
+  onOpen: () => {
+    clearInputs()
+    if(devPanel?.isOpen()) devPanel.setOpen(false)
+  },
+  onClose: () => {
+    clearInputs()
+  },
+})
+
 // Button wiring
-el('play').onclick = () => { sfx.click(); resetStage('playing', STAGES[0].id) }
+el('play').onclick = () => {
+  sfx.click()
+  resetStage('playing', STAGES[0].id)
+  if(!tutorial.hasSeen()){
+    if(rotatePaused){
+      pendingAutoTutorial = true
+    }else{
+      tutorial.open()
+    }
+  }
+}
 el('playLab').onclick = () => {
   sfx.click()
+  pendingAutoTutorial = false
   resetStage('playing', TEST_STAGE.id)
   showToast('🧪 Feel Test Gym — Press ⚙ or Tab to tune physics live!', '#8ef5bd', 3200)
+}
+el('openHelp').onclick = () => { sfx.click(); tutorial.open() }
+el('helpBtn').onclick = () => {
+  sfx.click()
+  if(tutorial.isActive()) tutorial.close()
+  else tutorial.open()
+  el('helpBtn').blur()
 }
 el('retry').onclick = () => { sfx.click(); resetStage('playing', stage.id) }
 el('back').onclick = () => { sfx.click(); resetStage('title', STAGES[0].id) }
@@ -1515,7 +1558,7 @@ function loop(now){
   remaining += Math.min(0.08, (now - previous) / 1000)
   previous = now
   while(remaining >= c.step){
-    if(mode === 'playing' && !rotatePaused) step(c.step, now)
+    if(mode === 'playing' && !rotatePaused && !tutorial?.isActive()) step(c.step, now)
     remaining -= c.step
   }
   const actions = [...held.values()]

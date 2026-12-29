@@ -136,11 +136,29 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 #rotateHint{margin-top:10px;color:#ffd8a8;font-size:12px;line-height:1.5}
 @keyframes tiltPhone{0%,20%{transform:rotate(0deg)}50%,75%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
 @media(prefers-reduced-motion:reduce){.rotate-icon{animation:none}}
+
+/* Guided tutorial overlay (inspired by Amaterasu Learning Runner) */
+.tutorial{position:absolute;inset:0;z-index:8;display:none;padding:16px;background:rgba(10,8,18,.76);pointer-events:auto}
+.tutorial.active{display:block}
+main.tutorial-open #pad{z-index:9}
+.tutorial-panel{position:absolute;z-index:11;top:50%;left:50%;width:calc(100% - 32px);max-width:420px;transform:translate(-50%,-50%);padding:16px;border:4px solid #fff4cd;border-radius:8px;background:#171526;box-shadow:8px 8px 0 #080711;color:#fff;text-align:center}
+.tutorial-panel.has-pointer{top:14%;transform:translateX(-50%)}
+.tutorial-panel h2{margin:10px 0 8px;color:#ffc94a;font-size:20px}
+.tutorial-panel p{min-height:54px;margin:0 0 10px;font-size:14px;line-height:1.55;color:#f3ecff;font-weight:600}
+.tutorial-languages{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.tutorial-language{height:30px;min-height:30px;padding:0 2px;margin:0;border:2px solid #5c4b71;border-radius:5px;background:#27203a;color:#c7bdd4;font-size:11px;box-shadow:none}
+.tutorial-language.active{border-color:#fff4cd;background:#ffc94a;color:#241a35}
+.tutorial-meta{display:flex;justify-content:space-between;align-items:center;margin:6px 0 10px;font-size:11px;color:#aaa0bd}
+.tutorial-skip{padding:2px 8px;margin:0;min-height:24px;font-size:11px;background:transparent;border:1px solid #5c4b71;color:#cfc5e3;box-shadow:none}
+.tutorial-actions{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.tutorial-actions button{min-height:42px;margin:0;font-size:14px}
+.tutorial-focus{position:relative!important;z-index:10!important;box-shadow:0 0 0 5px #ffc94a,0 0 0 10px rgba(255,244,205,.75),0 0 28px #ffc94a!important;border-radius:16px}
 [hidden]{display:none!important}
 </style>
 <main>
 <canvas width="960" height="540"></canvas>
 <div class="top-controls">
+  <button id="helpBtn" type="button" aria-label="How to Play" title="How to Play">?</button>
   <button id="devToggle" type="button" aria-label="Toggle Game Feel Tuner" aria-pressed="false" title="Game Feel Tuner (Tab)">⚙</button>
   <button id="fullscreen" type="button" aria-label="Toggle fullscreen" hidden>⛶</button>
   <button id="mute" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
@@ -166,6 +184,7 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
   <div>
     <button id="play" disabled>Play Stage 1</button>
     <button id="playLab" class="secondary" disabled>🧪 Feel Test Stage</button>
+    <button id="openHelp" class="secondary">How to Play</button>
     <button id="openCol" class="secondary">Collection</button>
   </div>
 </article></section>
@@ -205,6 +224,28 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
   <div id="colGrid" class="col-grid"></div>
   <button id="colClose">Back</button>
 </article></section>
+
+<div id="tutorial" class="tutorial" role="dialog" aria-modal="true" hidden>
+  <div class="tutorial-panel">
+    <div class="tutorial-languages" aria-label="Tutorial language">
+      <button class="tutorial-language" data-language="en" type="button">EN</button>
+      <button class="tutorial-language" data-language="ja" type="button">日本語</button>
+      <button class="tutorial-language" data-language="es" type="button">ES</button>
+      <button class="tutorial-language" data-language="zh" type="button">中文</button>
+      <button class="tutorial-language" data-language="ko" type="button">한국어</button>
+    </div>
+    <h2 id="tutorialTitle">HOW TO PLAY</h2>
+    <p id="tutorialBody"></p>
+    <div class="tutorial-meta">
+      <span id="tutorialProgress">1 / 4</span>
+      <button id="tutorialSkip" class="tutorial-skip" type="button">SKIP</button>
+    </div>
+    <div class="tutorial-actions">
+      <button id="tutorialBack" class="secondary" type="button">BACK</button>
+      <button id="tutorialNext" type="button">NEXT</button>
+    </div>
+  </div>
+</div>
 
 <section id="rotateOverlay" hidden><article>
   <div class="rotate-icon" aria-hidden="true">📱</div>
