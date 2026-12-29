@@ -1158,3 +1158,217 @@ button:disabled {
   min-height: 18px;
   margin-top: 6px;
 }
+
+/* ==================== GUIDED BATTLE TUTORIAL ==================== */
+.tutorial-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(7, 5, 16, 0.72);
+}
+
+.battle-shell.tutorial-open .battle-dock {
+  overflow: visible;
+}
+
+.tutorial-focus {
+  position: relative;
+  z-index: 42 !important;
+  pointer-events: none;
+  border-radius: 10px;
+  outline: 3px solid var(--accent-gold);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 5px rgba(255, 209, 102, 0.28),
+    0 0 26px rgba(255, 209, 102, 0.72);
+  animation: tutorial-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes tutorial-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 4px rgba(255, 209, 102, 0.24),
+      0 0 18px rgba(255, 209, 102, 0.58);
+  }
+  50% {
+    box-shadow:
+      0 0 0 7px rgba(255, 209, 102, 0.42),
+      0 0 32px rgba(255, 209, 102, 0.9);
+  }
+}
+
+.tutorial-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  pointer-events: none;
+}
+
+.tutorial-layer.pos-center {
+  align-items: center;
+}
+
+.tutorial-layer.pos-top {
+  align-items: flex-start;
+  padding-top: max(12px, 6dvh);
+}
+
+.tutorial-layer.pos-bottom {
+  align-items: flex-end;
+  padding-bottom: max(12px, 4dvh);
+}
+
+.tutorial-panel {
+  pointer-events: auto;
+  width: min(500px, 94vw);
+  background: linear-gradient(180deg, #21173b 0%, #160f29 100%);
+  border: 2px solid var(--accent-gold);
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.78),
+    inset 0 0 0 1px rgba(255, 209, 102, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tutorial-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tutorial-lang-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tutorial-lang-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-sub);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.tutorial-lang-btn.active {
+  background: rgba(255, 209, 102, 0.22);
+  border-color: var(--accent-gold);
+  color: #fff5d6;
+}
+
+.tutorial-skip-btn {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-sub);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tutorial-skip-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+.tutorial-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(86, 207, 225, 0.18);
+  border: 1px solid rgba(86, 207, 225, 0.45);
+  color: #8be9fd;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.tutorial-title {
+  margin: 0;
+  font-size: clamp(16px, 2.6vw, 19px);
+  color: #fff6dc;
+  letter-spacing: 0.02em;
+}
+
+.tutorial-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #ebe5f8;
+}
+
+.tutorial-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.tutorial-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  transition: width 0.18s ease, background 0.18s ease;
+}
+
+.tutorial-dot.done {
+  background: rgba(86, 207, 225, 0.7);
+}
+
+.tutorial-dot.active {
+  width: 22px;
+  background: var(--accent-gold);
+}
+
+.tutorial-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.tutorial-progress {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-nav-btn {
+  padding: 8px 16px;
+  font-size: 13.5px;
+  min-width: 96px;
+}
+
+.tutorial-nav-btn:disabled {
+  opacity: 0.35;
+}
+
+@media (max-height: 460px) {
+  .tutorial-panel {
+    padding: 10px 14px;
+    gap: 5px;
+  }
+  .tutorial-body {
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .tutorial-nav-btn {
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+}

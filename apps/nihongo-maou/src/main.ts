@@ -14,6 +14,17 @@ import {
 } from './persistence.js';
 import { getQuestionEpPreview, validateQuestionPool } from './questionAdapter.js';
 import { BattlefieldRenderer } from './renderer.js';
+import {
+  SUPPORTED_TUTORIAL_LANGS,
+  TUTORIAL_COPY,
+  TUTORIAL_LANG_LABELS,
+  detectInitialTutorialLang,
+  hasSeenGuidedTutorial,
+  markGuidedTutorialSeen,
+  saveTutorialLang,
+  type TutorialLang,
+  type TutorialTargetKey,
+} from './tutorial.js';
 import type {
   AllyUnitState,
   AnswerLogEntry,
@@ -85,8 +96,10 @@ class NihongoMaouApp {
 
   private selectedLevel: ReadingLevel = 'N5';
   private setupError: string | null = null;
-  private showTutorialModal = false;
-  private showPreQuestionTutorial = false;
+  private tutorialOpen = false;
+  private tutorialStep = 0;
+  private tutorialLang: TutorialLang = detectInitialTutorialLang();
+  private tutorialPausedBattle = false;
   private showPostQuestionSkillCoach = false;
   private showRetireConfirm = false;
   private portraitTipDismissed = false;
@@ -161,6 +174,32 @@ class NihongoMaouApp {
       window.removeEventListener('pointerdown', unlockOnce);
     };
     window.addEventListener('pointerdown', unlockOnce, { passive: true });
+
+    window.addEventListener('keydown', (ev) => {
+      if (!this.tutorialOpen) return;
+      const stepsLen = TUTORIAL_COPY[this.tutorialLang].steps.length;
+      if (ev.code === 'ArrowRight' || ev.code === 'Enter' || ev.code === 'Space') {
+        ev.preventDefault();
+        this.audio.playSe('click');
+        if (this.tutorialStep < stepsLen - 1) {
+          this.tutorialStep += 1;
+          this.refreshTutorialView();
+        } else {
+          this.closeTutorial();
+        }
+      } else if (ev.code === 'ArrowLeft') {
+        if (this.tutorialStep > 0) {
+          ev.preventDefault();
+          this.audio.playSe('click');
+          this.tutorialStep -= 1;
+          this.refreshTutorialView();
+        }
+      } else if (ev.code === 'Escape') {
+        ev.preventDefault();
+        this.audio.playSe('click');
+        this.closeTutorial();
+      }
+    });
   }
 
   private startLoop(): void {
@@ -211,9 +250,10 @@ class NihongoMaouApp {
       this.audio.playBgm(desiredBgm);
     }
 
-    // Story banter toast on Wave 1 & Wave 3
+    // Story banter toast on Wave 1 & Wave 3 (wait until tutorial/pause ends so it isn't missed)
     if (
       snapshot.phase === 'RUNNING' &&
+      !snapshot.paused &&
       snapshot.waveIndex !== this.lastWaveAnnounced
     ) {
       this.lastWaveAnnounced = snapshot.waveIndex;
@@ -229,20 +269,6 @@ class NihongoMaouApp {
           '六臂言魔「言葉を知らぬ者よ、我が曼荼羅を砕けるか！」 ジェリンネ「いきますよ！」';
         this.storyBannerUntilMs = now + 5000;
       }
-    }
-
-    // Trigger first-time contextual tutorial right before the very first reading question!
-    if (
-      snapshot.phase === 'QUESTION' &&
-      !snapshot.paused &&
-      !this.prefs.tutorialSeen &&
-      !this.showPreQuestionTutorial &&
-      snapshot.defeatTurns === 0
-    ) {
-      this.showPreQuestionTutorial = true;
-      this.engine.pause();
-      this.renderBattleDom(this.engine.getSnapshot());
-      return;
     }
 
     // Play SE on new resolution
@@ -304,8 +330,9 @@ class NihongoMaouApp {
 
     this.setupError = null;
     this.showRetireConfirm = false;
-    this.showTutorialModal = false;
-    this.showPreQuestionTutorial = false;
+    this.tutorialOpen = false;
+    this.tutorialStep = 0;
+    this.tutorialPausedBattle = false;
     this.showPostQuestionSkillCoach = false;
     this.retryDrill = null;
     this.lastWaveAnnounced = -1;
@@ -317,6 +344,13 @@ class NihongoMaouApp {
     this.audio.playSe('click');
 
     this.engine.startBattle(level);
+    // Open the guided battle tutorial immediately before any ATB fills on first play.
+    if (!hasSeenGuidedTutorial()) {
+      this.engine.pause();
+      this.tutorialOpen = true;
+      this.tutorialStep = 0;
+      this.tutorialPausedBattle = true;
+    }
     this.renderFull();
   }
 
@@ -416,7 +450,7 @@ class NihongoMaouApp {
           </div>
         </section>
       </main>
-      ${this.showTutorialModal ? this.tutorialModalHtml() : ''}
+      ${this.tutorialOpen ? this.tutorialOverlayHtml(false) : ''}
     `;
 
     this.bindPortraitTip();
@@ -456,8 +490,7 @@ class NihongoMaouApp {
     if (tutBtn) {
       tutBtn.onclick = () => {
         this.audio.playSe('click');
-        this.showTutorialModal = true;
-        this.renderSetupScreen();
+        this.openTutorial(false);
       };
     }
 
@@ -466,14 +499,8 @@ class NihongoMaouApp {
       startBtn.onclick = () => this.startNewBattle(this.selectedLevel);
     }
 
-    const closeTut = this.root.querySelector<HTMLButtonElement>('#close-tutorial-btn');
-    if (closeTut) {
-      closeTut.onclick = () => {
-        this.audio.playSe('click');
-        this.showTutorialModal = false;
-        this.prefs = saveUserPreferences({ tutorialSeen: true });
-        this.renderSetupScreen();
-      };
+    if (this.tutorialOpen) {
+      this.bindTutorialControls(this.root);
     }
   }
 
@@ -488,6 +515,7 @@ class NihongoMaouApp {
           </div>
           <div class="topbar-right">
             ${canUseFullscreen() ? `<button type="button" class="icon-btn" id="btn-fullscreen" aria-label="横画面フルスクリーン">${document.fullscreenElement ? '✕' : '⛶'}</button>` : ''}
+            <button type="button" class="icon-btn" id="btn-help" aria-label="遊び方">?</button>
             <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇' : '🔊'}</button>
             <button type="button" class="icon-btn" id="btn-pause">⏸</button>
             <button type="button" class="icon-btn danger" id="btn-retire">⚑ 終了</button>
@@ -535,6 +563,12 @@ class NihongoMaouApp {
         fsBtn.textContent = document.fullscreenElement ? '✕' : '⛶';
       };
     }
+
+    this.root.querySelector<HTMLButtonElement>('#btn-help')!.onclick = () => {
+      this.audio.unlock();
+      this.audio.playSe('click');
+      this.openTutorial(true);
+    };
 
     this.root.querySelector<HTMLButtonElement>('#btn-bgm')!.onclick = () => {
       this.audio.unlock();
@@ -664,7 +698,9 @@ class NihongoMaouApp {
       s.phase,
       s.paused,
       this.showRetireConfirm,
-      this.showPreQuestionTutorial,
+      this.tutorialOpen,
+      this.tutorialStep,
+      this.tutorialLang,
       this.showPostQuestionSkillCoach,
       s.waveIndex,
       s.ep,
@@ -879,6 +915,7 @@ class NihongoMaouApp {
 
     // 1. Retire confirmation dialog
     if (this.showRetireConfirm) {
+      this.clearTutorialFocus();
       container.innerHTML = `
         <div class="overlay-backdrop">
           <div class="modal-card modal-narrow">
@@ -906,34 +943,14 @@ class NihongoMaouApp {
       return;
     }
 
-    // 1.5 Pre-question first-run contextual tutorial (pauses question timer cleanly!)
-    if (this.showPreQuestionTutorial) {
-      const qEnemy = snapshot.activeQuestion?.enemyName ?? '敵';
-      container.innerHTML = `
-        <div class="overlay-backdrop">
-          <div class="modal-card modal-narrow">
-            <h3>📜 読解タイム！共有EPをためよう</h3>
-            <ul>
-              <li><strong>📜出題</strong> マークの<strong>${escapeHtml(qEnemy)}</strong>が攻撃する直前に、日本語の読解問題が1問出ます。</li>
-              <li>正解すると <strong>⚡共有EP が +15〜20</strong> たまり（不正解でも +5）、仲間の強力な<strong>特殊技</strong>を使えます！</li>
-              <li>制限時間はありません。早く答えるほど EP ボーナスが高くなります。</li>
-            </ul>
-            <div class="modal-actions">
-              <button type="button" class="btn-primary" id="start-first-question-btn">問題に挑戦する ▶</button>
-            </div>
-          </div>
-        </div>
-      `;
-      container.querySelector<HTMLButtonElement>('#start-first-question-btn')!.onclick = () => {
-        this.audio.playSe('click');
-        this.showPreQuestionTutorial = false;
-        this.showPostQuestionSkillCoach = true;
-        this.prefs = saveUserPreferences({ tutorialSeen: true });
-        this.engine.resume();
-        this.renderBattleDom(this.engine.getSnapshot());
-      };
+    // 1.5 Guided battle tutorial (opens before ATB fills on first play, or anytime via '?')
+    if (this.tutorialOpen) {
+      container.innerHTML = this.tutorialOverlayHtml(true, snapshot);
+      this.applyTutorialFocus(TUTORIAL_COPY[this.tutorialLang].steps[this.tutorialStep]?.target ?? null);
+      this.bindTutorialControls(container);
       return;
     }
+    this.clearTutorialFocus();
 
     // 2. Pause overlay (hides reading passage while paused!)
     if (snapshot.paused) {
@@ -1534,22 +1551,193 @@ class NihongoMaouApp {
     }
   }
 
-  private tutorialModalHtml(): string {
+  private openTutorial(inBattle: boolean): void {
+    this.tutorialOpen = true;
+    this.tutorialStep = 0;
+    if (inBattle) {
+      if (!this.engine.isPaused()) {
+        this.engine.pause();
+        this.tutorialPausedBattle = true;
+      } else {
+        this.tutorialPausedBattle = false;
+      }
+      this.renderBattleDom(this.engine.getSnapshot());
+    } else {
+      this.tutorialPausedBattle = false;
+      this.renderSetupScreen();
+    }
+  }
+
+  private closeTutorial(): void {
+    if (!this.tutorialOpen) return;
+    this.tutorialOpen = false;
+    this.clearTutorialFocus();
+    markGuidedTutorialSeen();
+    this.prefs = saveUserPreferences({ tutorialSeen: true });
+
+    if (this.engine.getPhase() === 'SETUP') {
+      this.renderSetupScreen();
+      return;
+    }
+
+    if (this.tutorialPausedBattle) {
+      this.tutorialPausedBattle = false;
+      if (this.engine.getSnapshot().defeatTurns === 0) {
+        this.showPostQuestionSkillCoach = true;
+      }
+      this.engine.resume();
+    }
+    this.renderBattleDom(this.engine.getSnapshot());
+  }
+
+  private refreshTutorialView(): void {
+    if (this.engine.getPhase() === 'SETUP') {
+      this.renderSetupScreen();
+    } else {
+      this.renderBattleDom(this.engine.getSnapshot());
+    }
+  }
+
+  private clearTutorialFocus(): void {
+    const shell = this.root.querySelector('.battle-shell');
+    shell?.classList.remove('tutorial-open');
+    this.root.querySelectorAll('.tutorial-focus').forEach((el) => {
+      el.classList.remove('tutorial-focus');
+    });
+  }
+
+  private applyTutorialFocus(target: TutorialTargetKey | null): void {
+    this.clearTutorialFocus();
+    const shell = this.root.querySelector('.battle-shell');
+    if (!shell) return;
+    shell.classList.add('tutorial-open');
+    if (!target) return;
+
+    const selectorMap: Record<TutorialTargetKey, string> = {
+      party: '#party-grid',
+      ep: '#ep-banner',
+      command: '#command-panel',
+      stage: '.stage-wrap',
+    };
+    const targetEl = shell.querySelector(selectorMap[target]);
+    if (targetEl) {
+      targetEl.classList.add('tutorial-focus');
+    }
+  }
+
+  private tutorialOverlayHtml(inBattle: boolean, snapshot?: BattleSnapshot): string {
+    const pack = TUTORIAL_COPY[this.tutorialLang];
+    const step = pack.steps[this.tutorialStep] ?? pack.steps[0]!;
+    const isFirst = this.tutorialStep === 0;
+    const isLast = this.tutorialStep === pack.steps.length - 1;
+    const isOpeningBattle =
+      inBattle && Boolean(snapshot && snapshot.battleElapsedMs === 0 && snapshot.defeatTurns === 0);
+
+    const doneLabel = isOpeningBattle
+      ? pack.done
+      : this.tutorialLang === 'ja'
+        ? 'わかった！'
+        : this.tutorialLang === 'es'
+          ? '¡ENTENDIDO!'
+          : this.tutorialLang === 'zh'
+            ? '知道了！'
+            : this.tutorialLang === 'ko'
+              ? '알겠어요!'
+              : 'GOT IT!';
+
+    const posClass = inBattle ? `pos-${step.panelPosition}` : 'pos-center';
+
     return `
-      <div class="overlay-backdrop">
-        <div class="modal-card modal-narrow">
-          <h3>📖 日本語魔王の遊び方</h3>
-          <ul>
-            <li><strong>コマンドは2択</strong>：ゲージが満タンになった味方から<strong>「通常攻撃」</strong>か<strong>「特殊技」</strong>を選ぶだけ！敵の直接タップでも通常攻撃できます。</li>
-            <li><strong>📜 出題と共有EP（最大50）</strong>：出題マークの敵の攻撃直前に1問出題！<strong>正解で+15〜20 EP</strong>（不正解でも+5 EP）を獲得。ジェリンネの<strong>ダークドレイン</strong>でもEPを補給できます。</li>
-            <li><strong>キャラ固有の役割</strong>：回復・妨害・変身・影分身・EP供給はすべて特殊技に集約。約3〜5分（目安5〜8問）で3Wave突破を目指そう！</li>
-          </ul>
-          <div class="modal-actions">
-            <button type="button" class="btn-primary" id="close-tutorial-btn">わかった！</button>
+      <div class="tutorial-scrim" aria-hidden="true"></div>
+      <div class="tutorial-layer ${posClass}" role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+        <div class="tutorial-panel">
+          <div class="tutorial-top-row">
+            <div class="tutorial-lang-row" role="group" aria-label="Tutorial language">
+              ${SUPPORTED_TUTORIAL_LANGS.map(
+                (lang) => `
+                  <button
+                    type="button"
+                    class="tutorial-lang-btn ${lang === this.tutorialLang ? 'active' : ''}"
+                    data-tutorial-lang="${lang}"
+                    aria-pressed="${lang === this.tutorialLang ? 'true' : 'false'}"
+                  >${TUTORIAL_LANG_LABELS[lang]}</button>
+                `,
+              ).join('')}
+            </div>
+            <button type="button" class="tutorial-skip-btn" id="tutorial-skip-btn">${escapeHtml(pack.skip)}</button>
+          </div>
+
+          <div class="tutorial-badge">${escapeHtml(step.badge)}</div>
+          <h3 class="tutorial-title" id="tutorial-title">${escapeHtml(step.title)}</h3>
+          <p class="tutorial-body">${escapeHtml(step.body)}</p>
+
+          <div class="tutorial-dots" aria-hidden="true">
+            ${pack.steps
+              .map(
+                (_, idx) =>
+                  `<span class="tutorial-dot ${idx === this.tutorialStep ? 'active' : idx < this.tutorialStep ? 'done' : ''}"></span>`,
+              )
+              .join('')}
+          </div>
+
+          <div class="tutorial-footer">
+            <button type="button" class="btn-secondary tutorial-nav-btn" id="tutorial-back-btn" ${isFirst ? 'disabled' : ''}>
+              ${escapeHtml(pack.back)}
+            </button>
+            <span class="tutorial-progress">${this.tutorialStep + 1} / ${pack.steps.length}</span>
+            <button type="button" class="btn-primary tutorial-nav-btn" id="tutorial-next-btn">
+              ${escapeHtml(isLast ? doneLabel : pack.next)}
+            </button>
           </div>
         </div>
       </div>
     `;
+  }
+
+  private bindTutorialControls(scope: ParentNode): void {
+    const stepsLen = TUTORIAL_COPY[this.tutorialLang].steps.length;
+
+    scope.querySelectorAll<HTMLButtonElement>('[data-tutorial-lang]').forEach((btn) => {
+      btn.onclick = () => {
+        this.audio.playSe('click');
+        const nextLang = btn.dataset.tutorialLang as TutorialLang;
+        this.tutorialLang = nextLang;
+        saveTutorialLang(nextLang);
+        this.refreshTutorialView();
+      };
+    });
+
+    const skipBtn = scope.querySelector<HTMLButtonElement>('#tutorial-skip-btn');
+    if (skipBtn) {
+      skipBtn.onclick = () => {
+        this.audio.playSe('click');
+        this.closeTutorial();
+      };
+    }
+
+    const backBtn = scope.querySelector<HTMLButtonElement>('#tutorial-back-btn');
+    if (backBtn) {
+      backBtn.onclick = () => {
+        if (this.tutorialStep <= 0) return;
+        this.audio.playSe('click');
+        this.tutorialStep -= 1;
+        this.refreshTutorialView();
+      };
+    }
+
+    const nextBtn = scope.querySelector<HTMLButtonElement>('#tutorial-next-btn');
+    if (nextBtn) {
+      nextBtn.onclick = () => {
+        this.audio.playSe('click');
+        if (this.tutorialStep < stepsLen - 1) {
+          this.tutorialStep += 1;
+          this.refreshTutorialView();
+        } else {
+          this.closeTutorial();
+        }
+      };
+      nextBtn.focus();
+    }
   }
 }
 
