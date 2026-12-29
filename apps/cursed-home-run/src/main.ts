@@ -1,3 +1,4 @@
+import '../../../asset/js/shared-result/game-results';
 import motionData from '../../../asset/charactor/motions.json';
 import { airPose, skyEffects, stageAt, stages, type SkyKind } from './sky.js';
 import { readingQuestions } from './readings.js';
@@ -1520,7 +1521,7 @@ function resumeFlight() {
   raf = requestAnimationFrame(flightLoop);
 }
 
-function result() {
+function result(showDetails = false) {
   clearTimers();
   playSe('land');
   phase = 'RESULT';
@@ -1532,9 +1533,34 @@ function result() {
   root.innerHTML = `<main class="result-screen"><section class="result-card">${languagePicker()}<canvas id="result-character" class="result-character" aria-label="${homeName()}"></canvas><p class="result-kicker">${state.fullyPurified ? tr("Curse lifted!","浄化成功！","¡Maldición rota!","净化成功！","정화 성공!") : tr("Flight complete!","飛行終了！","¡Vuelo terminado!","飞行结束！","비행 종료!")}</p><div class="distance-result"><span>${selectedLevel} · ${tr("Distance","飛距離","Distancia","距离","비거리")}</span><strong>${state.distance.toFixed(1)}<small>m</small></strong></div><div class="result-stats"><b>${tr("Best","自己ベスト","Récord","最佳","최고")} (${selectedLevel}) ${best.toFixed(1)}m</b><b>${tr("Purified","浄化率","Purificado","净化率","정화율")} ${100 - state.curse}%</b><b>${tr("Angle","角度","Ángulo","角度","각도")} ${launchAngle}°</b></div><p class="result-detail">${tr("Charge","チャージ","Carga","蓄力","충전")} ${correct}/${total} · ${tr("Bonus","ボーナス","Extra","奖励","보너스")} ${bonusCorrect}/${bonusTotal} · ${tr("Max combo","最大コンボ","Combo máximo","最高连击","최대 콤보")} ${maxCombo}</p>${study.resultTools()}<div class="study-actions"><button id="again">${labels.again()}</button><button id="back">${labels.menu()}</button></div></section></main>`;
   document.querySelector<HTMLButtonElement>('#again')!.onclick = () => { playSe('click'); countdown(); };
   document.querySelector<HTMLButtonElement>('#back')!.onclick = () => { playSe('click'); menu(); };
-  bindLanguage(result);
+  let languageChangedFromCard = false;
+  bindLanguage(() => result(!languageChangedFromCard));
   study.bindResult(`${homeName()} · ${selectedLevel}\n${state.distance.toFixed(1)}m · ${labels.accuracy()} ${Math.round((correct+bonusCorrect)*100/Math.max(1,total+bonusTotal))}%`);
   void drawResultCharacter();
+  root.querySelectorAll<HTMLElement>('.share-achievement, .share-links, #share-status').forEach(element => { element.remove(); });
+  window.KamiGameResults?.mount(root.querySelector<HTMLElement>('.result-screen')!, {
+    gameId: 'cursed-home-run',
+    gameName: homeName(),
+    backgroundAsset: daytime,
+    gameUrl: location.href.split(/[?#]/)[0]!,
+    language: document.documentElement.lang,
+    primaryMetric: { label: tr('Distance', '飛距離', 'Distancia', '距离', '비거리'), value: `${state.distance.toFixed(1)}m` },
+    secondaryMetrics: [
+      { label: tr('Purified', '浄化率', 'Purificado', '净化率', '정화율'), value: `${100 - state.curse}%` },
+      { label: tr('Max combo', '最大コンボ', 'Combo máximo', '最高连击', '최대 콤보'), value: maxCombo },
+      { label: tr('Best', '自己ベスト', 'Récord', '最佳', '최고'), value: `${best.toFixed(1)}m` },
+    ],
+    achievementMessage: state.fullyPurified
+      ? tr('Curse lifted!', '浄化成功！', '¡Maldición rota!', '净化成功！', '정화 성공!')
+      : tr('Flight complete!', '飛行終了！', '¡Vuelo terminado!', '飞行结束！', '비행 종료!'),
+    retryButton: root.querySelector<HTMLButtonElement>('#again')!,
+    titleButton: root.querySelector<HTMLButtonElement>('#back')!,
+    showDetails,
+    onLanguageChange: (code: string) => {
+      languageChangedFromCard = true;
+      root.querySelector<HTMLButtonElement>(`[data-locale="${code}"]`)?.click();
+    },
+  });
 }
 
 async function drawResultCharacter() {

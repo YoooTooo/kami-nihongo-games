@@ -1,3 +1,4 @@
+import '../../../asset/js/shared-result/game-results';
 import './style.css';
 import {
   createResultPng,
@@ -881,6 +882,23 @@ function showResultScreen(): void {
     },
     { signal },
   );
+  root.querySelector<HTMLElement>('.share-panel')!.remove();
+  window.KamiGameResults?.mount(root.querySelector<HTMLElement>('.result-screen')!, {
+    gameId: 'kana-drop',
+    gameName: C.gameTitle,
+    gameUrl,
+    language: document.documentElement.lang || 'en',
+    primaryMetric: { label: 'SCORE', value: result.score },
+    secondaryMetrics: [
+      { label: 'CORRECT', value: result.correctCount },
+      { label: 'MAX COMBO', value: result.maxCombo },
+      { label: 'ACCURACY', value: totalCatches ? `${accuracy}%` : '—' },
+    ],
+    achievementMessage: commit.isNewBest ? 'NEW BEST!' : isTimeUp ? 'TIME UP!' : 'GAME OVER',
+    retryButton: root.querySelector<HTMLButtonElement>('#retryBtn')!,
+    titleButton: root.querySelector<HTMLButtonElement>('#modeSelectBtn')!,
+  });
+
 }
 
 /* ==================== GLOBAL LIFECYCLE ==================== */

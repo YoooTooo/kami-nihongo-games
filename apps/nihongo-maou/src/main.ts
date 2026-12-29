@@ -1,3 +1,4 @@
+import '../../../asset/js/shared-result/game-results';
 import './style.css';
 import { BattleAudio } from './audio.js';
 import { BattleEngine } from './battleEngine.js';
@@ -112,7 +113,7 @@ class NihongoMaouApp {
     finished: boolean;
   } | null = null;
   private lastCommitOutcome: PersonalBestCommitOutcome | null = null;
-  private shareStatus = '';
+  private returnToResultDetails = false;
 
   private canvas: HTMLCanvasElement | null = null;
   private renderer: BattlefieldRenderer | null = null;
@@ -307,7 +308,6 @@ class NihongoMaouApp {
       this.lastCommittedSessionId = snapshot.sessionId;
       this.lastCommitOutcome = commitBattleResult(snapshot.result);
       this.reviewFilter = snapshot.result.wrongCount > 0 ? 'wrong_first' : 'all';
-      this.shareStatus = '';
       if (snapshot.result.outcome === 'victory') {
         this.audio.playSe('victory');
       }
@@ -339,7 +339,6 @@ class NihongoMaouApp {
     this.lastSeenResolutionActionId = -1;
     this.lastSeenFeedbackId = '';
     this.lastCommitOutcome = null;
-    this.shareStatus = '';
     this.audio.unlock();
     this.audio.playSe('click');
 
@@ -1155,11 +1154,9 @@ class NihongoMaouApp {
           <div class="modal-actions">
             <button type="button" class="btn-primary" id="to-review-btn">📖 復習へ（${res.answerLogs.length}問）</button>
             <button type="button" class="btn-secondary" id="retry-btn">⚔ 再挑戦（${res.level}）</button>
-            <button type="button" class="btn-secondary" id="share-btn">↗ テキスト共有</button>
             <button type="button" class="btn-secondary" id="to-title-btn">タイトルへ</button>
             <a class="btn-link" href="${runnerBackHref()}">ゲーム一覧</a>
           </div>
-          <div class="share-status" id="share-status">${escapeHtml(this.shareStatus)}</div>
         </section>
       </main>
     `;
@@ -1180,32 +1177,23 @@ class NihongoMaouApp {
       this.renderFull();
     };
 
-    this.root.querySelector<HTMLButtonElement>('#share-btn')!.onclick = async () => {
-      this.audio.playSe('click');
-      const statusText = res.outcome === 'victory' ? '討伐成功！' : res.outcome === 'defeat' ? '敗北' : 'リタイア';
-      const shareText = [
-        `【日本語魔王】${res.level} ${statusText}`,
-        `討伐ターン（読解問題数）：${res.defeatTurns}`,
-        `正答：${res.correctCount}/${res.answerLogs.length}（${accuracyText}）｜生存：${res.survivorsCount}/${res.partySize}｜時間：${formatDuration(res.realElapsedMs)}`,
-        'https://kamixnihongo.com/',
-      ].join('\n');
 
-      try {
-        if (navigator.share) {
-          await navigator.share({ title: '日本語魔王 — Kami × Nihongo', text: shareText });
-          this.shareStatus = '共有シートを開きました。';
-        } else if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(shareText);
-          this.shareStatus = '結果テキストをクリップボードにコピーしました！';
-        } else {
-          this.shareStatus = shareText;
-        }
-      } catch {
-        this.shareStatus = '共有をキャンセルしました。';
-      }
-      const el = this.root.querySelector('#share-status');
-      if (el) el.textContent = this.shareStatus;
-    };
+    const detailsElement = this.root.querySelector<HTMLElement>('.result-screen')!;
+    window.KamiGameResults?.mount(detailsElement, {
+      gameName: '日本語魔王',
+      language: 'ja',
+      primaryMetric: { label: '正解', value: res.correctCount },
+      secondaryMetrics: [
+        { label: '正答率', value: accuracyText },
+        { label: '到達Wave', value: `${res.reachedWave}/${res.totalWaves}` },
+        { label: 'レベル', value: res.level },
+      ],
+      achievementMessage: outcomeTitle,
+      retryButton: this.root.querySelector<HTMLButtonElement>('#retry-btn')!,
+      titleButton: this.root.querySelector<HTMLButtonElement>('#to-title-btn')!,
+      showDetails: this.returnToResultDetails,
+    });
+    this.returnToResultDetails = false;
   }
 
   private formatEpPreview(snapshot: BattleSnapshot): { text: string; soon: boolean } {
@@ -1365,6 +1353,7 @@ class NihongoMaouApp {
       this.audio.playSe('click');
       this.retryDrill = null;
       this.engine.closeReview();
+      this.returnToResultDetails = true;
       this.renderFull();
     };
     this.root.querySelector<HTMLButtonElement>('#review-retry-btn')!.onclick = () => {
