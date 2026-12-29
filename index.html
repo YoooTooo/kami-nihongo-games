@@ -284,6 +284,7 @@
       <button id="backToResult1Btn" class="kami-result2-back" type="button">← Back to Result Card</button>
       <button id="retryBtn" class="primary">RUN AGAIN</button>
       <button id="titleBtn" class="secondary">TITLE</button>
+      <button id="reviewHomeBtn" class="secondary" type="button">Home</button>
       </div>
     </div>
   </section>
@@ -453,6 +454,7 @@
   }
   function applyTitleLanguage(language){
     titleLanguage=locales[language]?language:'en';const text=locales[titleLanguage];
+    $('reviewHomeBtn').textContent=window.KamiSocialShareService?.uiCopy(titleLanguage).homeBtn || 'Home';
     const resultLanguage=$('resultLanguage');
     resultLanguage.value=titleLanguage;
     resultLanguage.setAttribute('aria-label',{en:'Language',ja:'言語',es:'Idioma',zh:'语言',ko:'언어'}[titleLanguage]);
@@ -725,6 +727,7 @@
     if(!document.hidden)observer.observe(resultHomeBanner);
   }
 
+  $('reviewHomeBtn').addEventListener('click',()=>location.assign(resultHomeBanner.href));
   resultHomeBanner.addEventListener('click',()=>trackHomeBanner('game_home_banner_click'));
   resultHomeBanner.addEventListener('auxclick',event=>{
     if(event.button===1)trackHomeBanner('game_home_banner_click');
