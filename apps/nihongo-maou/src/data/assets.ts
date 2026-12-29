@@ -54,13 +54,13 @@ function motionFrameList(charKey: string, clipKey: string): readonly SpriteFrame
  */
 export const ALLY_IDLE_ASSETS: Record<string, CharacterSpriteAsset> = {
   jelrinne: {
-    imageUrl: new URL('../../../../asset/charactor/jelrinne/motions/stand-left.webp', import.meta.url).href,
-    frames: motionFrameList('jelrinne', 'stand-left'),
+    imageUrl: new URL('../../../../asset/charactor/jelrinne/motions/battle-ready.webp', import.meta.url).href,
+    frames: motionFrameList('jelrinne', 'battle-ready'),
     naturalFacing: 'left',
   },
   rinne: {
-    imageUrl: new URL('../../../../asset/charactor/rinne/motions/stand-left.webp', import.meta.url).href,
-    frames: motionFrameList('rinne', 'stand-left'),
+    imageUrl: new URL('../../../../asset/charactor/rinne/motions/battle-ready.webp', import.meta.url).href,
+    frames: motionFrameList('rinne', 'battle-ready'),
     naturalFacing: 'left',
     auraColor: '#ff7b9c',
   },
@@ -81,19 +81,19 @@ export const ALLY_IDLE_ASSETS: Record<string, CharacterSpriteAsset> = {
     naturalFacing: 'right',
   },
   kaisei: {
-    imageUrl: new URL('../../../../asset/charactor/kaisei/motions/stand.webp', import.meta.url).href,
-    frames: motionFrameList('kaisei', 'stand'),
+    imageUrl: new URL('../../../../asset/charactor/kaisei/motions/battle-ready.webp', import.meta.url).href,
+    frames: motionFrameList('kaisei', 'battle-ready'),
     naturalFacing: 'right',
   },
   kaisei_god: {
-    imageUrl: new URL('../../../../asset/charactor/kaisei-god/motions/stand.webp', import.meta.url).href,
-    frames: motionFrameList('kaisei-god', 'stand'),
+    imageUrl: new URL('../../../../asset/charactor/kaisei-god/motions/battle-ready.webp', import.meta.url).href,
+    frames: motionFrameList('kaisei-god', 'battle-ready'),
     naturalFacing: 'right',
     auraColor: '#56e8c3',
   },
   kaisei_ninja: {
-    imageUrl: new URL('../../../../asset/charactor/kaisei-ninja/motions/stand.webp', import.meta.url).href,
-    frames: motionFrameList('kaisei-ninja', 'stand'),
+    imageUrl: new URL('../../../../asset/charactor/kaisei-ninja/motions/battle-ready.webp', import.meta.url).href,
+    frames: motionFrameList('kaisei-ninja', 'battle-ready'),
     naturalFacing: 'right',
     auraColor: '#ff5e7d',
   },
