@@ -190,7 +190,7 @@ export class BattlefieldRenderer {
     }
 
     // Draw the front row last so it stays visible when sprites overlap.
-    for (const ally of this.formationOrder(snapshot.allies)) {
+    for (const ally of snapshot.allies) {
       const pos = allyAnchors.get(ally.instanceId);
       if (!pos) continue;
       this.drawAllyUnit(ctx, ally, pos.x, pos.y, snapshot, !enemyOnLeft, nowMs);
@@ -330,13 +330,6 @@ export class BattlefieldRenderer {
     return map;
   }
 
-  private formationOrder<T extends { characterId: string }>(allies: readonly T[]): T[] {
-    return [
-      ...allies.filter(ally => ally.characterId !== 'jelrinne'),
-      ...allies.filter(ally => ally.characterId === 'jelrinne'),
-    ];
-  }
-
   private computeAllyAnchors(
     allies: readonly AllyUnitState[],
     w: number,
@@ -345,10 +338,10 @@ export class BattlefieldRenderer {
   ): Map<string, { x: number; y: number }> {
     const map = new Map<string, { x: number; y: number }>();
     const baseX = onLeft ? w * 0.23 : w * 0.77;
-    const staggerX = onLeft ? [-46, 36, -34, 46] : [46, -36, 34, -46];
+    const staggerX = onLeft ? [-46, 36, -34, 46] : [-46, 36, 46, -34];
     const yRatios = [0.58, 0.69, 0.80, 0.91];
 
-    this.formationOrder(allies).forEach((ally, idx) => {
+    allies.forEach((ally, idx) => {
       map.set(ally.instanceId, {
         x: baseX + (staggerX[idx] ?? 0),
         y: h * (yRatios[idx] ?? 0.75),
@@ -677,7 +670,7 @@ export class BattlefieldRenderer {
       frameIndex = Math.floor((nowMs / 160 + ally.slot) % spriteAsset.frames.length);
     }
 
-    const desiredHeight = ally.characterId === 'jelrinne' ? 132 : 112;
+    const desiredHeight = ally.characterId === 'jelrinne' ? 140 : 112;
     const img = spriteAsset ? requestImage(spriteAsset.imageUrl) : null;
 
     ctx.save();
