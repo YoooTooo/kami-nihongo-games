@@ -16,9 +16,10 @@ import {
 } from './online.js';
 
 describe('online helpers', () => {
-  it('sanitizes and validates 8-character room codes', () => {
+  it('sanitizes and validates 6-digit numeric and legacy 8-character room codes', () => {
+    expect(sanitizeRoomCode('482 910')).toBe('482910');
     expect(sanitizeRoomCode('ab-cd23 4599')).toBe('ABCD2345');
-    expect(sanitizeRoomCode('01ioabcd2345')).toBe('IOABCD23');
+    expect(isValidRoomCode('482910')).toBe(true);
     expect(isValidRoomCode('ABCD2345')).toBe(true);
     expect(isValidRoomCode('ABCD234')).toBe(false);
     expect(isValidRoomCode('ABCD0123')).toBe(false);

@@ -1,5 +1,11 @@
 import {
+  buildInviteUrl,
   ClockSynchronizer,
+  formatRoomCode,
+  isValidRoomCode,
+  parseInviteRoomCode,
+  renderQrSvg,
+  sanitizeRoomCode,
   SignalingClient,
   WebRtcTransport,
   type PlayerRole,
@@ -9,8 +15,9 @@ import {
 import type { Question } from '@kami-nihongo/quiz-engine';
 import type { Answer, BattleResult, MatchState, PlayerId } from './engine.js';
 
+export { buildInviteUrl, formatRoomCode, isValidRoomCode, parseInviteRoomCode, renderQrSvg, sanitizeRoomCode };
+
 export const DEFAULT_SIGNALING_URL = 'https://kami-nihongo-signaling.kamixnihongo.workers.dev';
-export const ROOM_CODE_PATTERN = /^[A-Z2-9]{8}$/;
 
 export type Level = 'N5' | 'N4' | 'N3';
 export type DuelRole = PlayerRole;
@@ -35,6 +42,7 @@ export interface DuelConnectionDetails {
 export type DuelWireMessage =
   | { type: 'ping'; payload: { id: string; clientSentAt: number } }
   | { type: 'pong'; payload: { id: string; clientSentAt: number; hostReceivedAt: number; hostSentAt: number } }
+  | { type: 'lobby-ready'; payload: { ready: boolean; level?: Level } }
   | { type: 'match-start'; payload: { level: Level; matchState: MatchState; stats: Record<PlayerId, StatsSnapshot> } }
   | { type: 'round-intro'; payload: { round: number; matchState: MatchState; roundRemainingMs: number; suddenDeath: boolean; reason: 'round' | 'sudden-death' } }
   | { type: 'wait'; payload: { matchState: MatchState; roundRemainingMs: number; suddenDeath: boolean } }
@@ -103,6 +111,7 @@ export type DuelWireMessage =
 const VALID_TYPES = new Set<DuelWireMessage['type']>([
   'ping',
   'pong',
+  'lobby-ready',
   'match-start',
   'round-intro',
   'wait',
@@ -116,14 +125,6 @@ const VALID_TYPES = new Set<DuelWireMessage['type']>([
   'rematch-ready',
   'leave',
 ]);
-
-export function sanitizeRoomCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z2-9]/g, '').slice(0, 8);
-}
-
-export function isValidRoomCode(code: string): boolean {
-  return ROOM_CODE_PATTERN.test(code);
-}
 
 export function resolveSignalingUrl(options?: {
   search?: string;
@@ -145,30 +146,6 @@ export function resolveSignalingUrl(options?: {
     return configured.trim().replace(/\/$/, '');
   }
   return DEFAULT_SIGNALING_URL;
-}
-
-export function parseInviteRoomCode(search?: string): string {
-  const query = search ?? (typeof location !== 'undefined' ? location.search : '');
-  try {
-    const raw = new URLSearchParams(query).get('room') ?? '';
-    const cleaned = sanitizeRoomCode(raw);
-    return isValidRoomCode(cleaned) ? cleaned : '';
-  } catch {
-    return '';
-  }
-}
-
-export function buildInviteUrl(roomCode: string, href?: string): string {
-  const base = href ?? (typeof location !== 'undefined' ? location.href : '');
-  if (!base) return '';
-  try {
-    const url = new URL(base);
-    url.searchParams.set('room', sanitizeRoomCode(roomCode));
-    url.hash = '';
-    return url.toString();
-  } catch {
-    return '';
-  }
 }
 
 /**
@@ -235,8 +212,7 @@ export class DuelOnlineClient extends EventTarget {
   #transport: Transport | null = null;
   #credentials: RoomCredentials | null = null;
   #pingTimers: number[] = [];
-  #abortWait: (() => void) | null = null;
-  #closed = false;
+  #waitAbort: AbortController | null = null;
 
   constructor(signalingUrl = resolveSignalingUrl()) {
     super();
@@ -262,57 +238,31 @@ export class DuelOnlineClient extends EventTarget {
 
   async createRoom(onCreated?: (credentials: RoomCredentials) => void): Promise<DuelConnectionDetails> {
     this.close(false);
-    this.#closed = false;
     const signaling = new SignalingClient({ baseUrl: this.#signalingUrl });
     this.#signaling = signaling;
+    const abort = new AbortController();
+    this.#waitAbort = abort;
     const credentials = await signaling.createRoom();
-    if (this.#closed) throw new Error('Cancelled');
+    if (abort.signal.aborted) throw new Error('Cancelled');
     this.#credentials = credentials;
     onCreated?.(credentials);
-    await signaling.connect(credentials);
-    if (this.#closed) throw new Error('Cancelled');
-    await new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
-        cleanup();
-        reject(new Error('Timed out waiting for opponent'));
-      }, 10 * 60_000);
-      const stopSignal = signaling.onSignal((signal) => {
-        if (signal.type === 'peer-ready') {
-          cleanup();
-          resolve();
-        }
-      });
-      const onSocketClose = () => {
-        cleanup();
-        reject(new Error('Room closed while waiting'));
-      };
-      signaling.addEventListener('close', onSocketClose, { once: true });
-      const cleanup = () => {
-        window.clearTimeout(timeout);
-        stopSignal();
-        signaling.removeEventListener('close', onSocketClose);
-        this.#abortWait = null;
-      };
-      this.#abortWait = () => {
-        cleanup();
-        reject(new Error('Cancelled'));
-      };
-    });
+    await signaling.waitForPeer(credentials, { signal: abort.signal });
     return this.openTransport(credentials, new WebRtcTransport({ role: credentials.role, signaling }), signaling);
   }
 
-  async joinRoom(roomCode: string): Promise<DuelConnectionDetails> {
+  async joinRoom(roomCode: string, onJoined?: (credentials: RoomCredentials) => void): Promise<DuelConnectionDetails> {
     const cleaned = sanitizeRoomCode(roomCode);
     if (!isValidRoomCode(cleaned)) throw new Error('Invalid room code');
     this.close(false);
-    this.#closed = false;
     const signaling = new SignalingClient({ baseUrl: this.#signalingUrl });
     this.#signaling = signaling;
+    const abort = new AbortController();
+    this.#waitAbort = abort;
     const credentials = await signaling.joinRoom(cleaned);
-    if (this.#closed) throw new Error('Cancelled');
+    if (abort.signal.aborted) throw new Error('Cancelled');
     this.#credentials = credentials;
-    await signaling.connect(credentials);
-    if (this.#closed) throw new Error('Cancelled');
+    onJoined?.(credentials);
+    await signaling.waitForPeer(credentials, { signal: abort.signal });
     return this.openTransport(credentials, new WebRtcTransport({ role: credentials.role, signaling }), signaling);
   }
 
@@ -321,7 +271,6 @@ export class DuelOnlineClient extends EventTarget {
    */
   async attachTransportForTest(credentials: RoomCredentials, transport: Transport): Promise<DuelConnectionDetails> {
     this.close(false);
-    this.#closed = false;
     this.#credentials = credentials;
     return this.openTransport(credentials, transport, null);
   }
@@ -356,11 +305,10 @@ export class DuelOnlineClient extends EventTarget {
   }
 
   close(notifyPeer = false, reason: 'exit' | 'title' = 'title'): void {
-    this.#closed = true;
     const sentLeave = notifyPeer && this.trySend({ type: 'leave', payload: { reason } });
     this.clearPingTimers();
-    this.#abortWait?.();
-    this.#abortWait = null;
+    this.#waitAbort?.abort();
+    this.#waitAbort = null;
     const transport = this.#transport;
     this.#transport = null;
     if (transport) {

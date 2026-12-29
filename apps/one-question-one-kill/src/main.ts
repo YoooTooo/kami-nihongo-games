@@ -11,8 +11,10 @@ import {
   cloneMatchState,
   cloneStatsRecord,
   DuelOnlineClient,
+  formatRoomCode,
   isValidRoomCode,
   parseInviteRoomCode,
+  renderQrSvg,
   resolveSignalingUrl,
   sanitizeRoomCode,
   type DuelRole,
@@ -62,15 +64,19 @@ let exitArmed = false;
 let exitArmTimer = 0;
 
 // Online 2P duel state
+type LobbyView = 'choose' | 'host-wait' | 'join-code' | 'invite-landing' | 'ready';
 let onlineClient: DuelOnlineClient | null = null;
 let onlineRole: DuelRole | null = null;
 let onlineRoomCode = '';
 let lobbyOpen = false;
+let lobbyView: LobbyView = 'choose';
 let lobbyBusy = false;
 let lobbyStatus = '';
 let lobbyStatusError = false;
 let lobbyCopyNote = '';
 let lobbyInputCode = '';
+let lobbyLocalReady = false;
+let lobbyPeerReady = false;
 let hostInputLocked = false;
 let guestLocalExpired = false;
 let remoteFirstCorrectBy: PlayerId | null = null;
@@ -135,11 +141,24 @@ function closeOnlineSession(notifyPeer = false, reason: 'exit' | 'title' = 'titl
   onlineClient = null;
   onlineRole = null;
   onlineRoomCode = '';
+  lobbyLocalReady = false;
+  lobbyPeerReady = false;
   rematchLocalReady = false;
   rematchPeerReady = false;
   peerLeftResult = false;
   disconnectMessage = '';
   if (client) client.close(notifyPeer, reason);
+}
+
+function clearInviteQueryParam() {
+  try {
+    const url = new URL(location.href);
+    if (!url.searchParams.has('room')) return;
+    url.searchParams.delete('room');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  } catch {
+    // Ignore history restrictions
+  }
 }
 
 function sendOnline(msg: DuelWireMessage) {
@@ -731,6 +750,20 @@ function handleOnlineMessage(msg: DuelWireMessage) {
     handlePeerDisconnected(true);
     return;
   }
+  if (msg.type === 'lobby-ready') {
+    if (msg.payload.level && isOnlineGuest()) {
+      selectedLevel = msg.payload.level;
+    }
+    lobbyPeerReady = Boolean(msg.payload.ready);
+    if (phase === 'TITLE' && lobbyOpen && lobbyView === 'ready') {
+      if (lobbyLocalReady && lobbyPeerReady && isOnlineHost()) {
+        startOnlineMatch();
+        return;
+      }
+      render();
+    }
+    return;
+  }
   if (msg.type === 'rematch-ready') {
     rematchPeerReady = Boolean(msg.payload.ready);
     if (phase === 'RESULT') {
@@ -906,10 +939,15 @@ function handlePeerDisconnected(gracefulLeave: boolean) {
     return;
   }
   if (phase === 'TITLE') {
-    if (lobbyOpen && lobbyBusy) {
+    if (lobbyOpen && (lobbyBusy || lobbyView === 'ready')) {
       lobbyBusy = false;
+      lobbyLocalReady = false;
+      lobbyPeerReady = false;
+      lobbyView = 'choose';
       lobbyStatusError = true;
-      lobbyStatus = tr('Connection lost. Please try again.', '接続が切れました。もう一度お試しください。', 'Se perdió la conexión. Inténtalo de nuevo.', '连接已断开，请重试。', '연결이 끊겼습니다. 다시 시도해 주세요.');
+      lobbyStatus = gracefulLeave
+        ? tr('Your friend left the room.', '友達が部屋を閉じました。', 'Tu amigo cerró la sala.', '朋友关闭了房间。', '친구가 방을 나갔습니다.')
+        : tr('Connection lost. Please try again.', '接続が切れました。もう一度お試しください。', 'Se perdió la conexión. Inténtalo de nuevo.', '连接已断开，请重试。', '연결이 끊겼습니다. 다시 시도해 주세요.');
       onlineClient?.close(false);
       onlineClient = null;
       onlineRole = null;
@@ -935,35 +973,28 @@ function openOnlineLobby(prefillCode = '') {
   lobbyBusy = false;
   lobbyStatusError = false;
   lobbyCopyNote = '';
+  lobbyStatus = '';
   if (prefillCode) {
     lobbyInputCode = sanitizeRoomCode(prefillCode);
-    lobbyStatus = tr(
-      'Invite link ready! Tap JOIN to enter the duel.',
-      '招待リンクを読み込みました。「参加する」で対戦開始！',
-      '¡Enlace listo! Pulsa UNIRSE para empezar.',
-      '已读取邀请链接！点击“加入”开始对战。',
-      '초대 링크가 준비되었습니다! 참가를 눌러 시작하세요.',
-    );
+    lobbyView = 'invite-landing';
   } else {
     lobbyInputCode = '';
-    lobbyStatus = tr(
-      'Create a room or enter an 8-character room code.',
-      'ルームを作成するか、8文字のルームコードを入力してください。',
-      'Crea una sala o introduce el código de 8 caracteres.',
-      '创建房间或输入8位房间码。',
-      '방을 만들거나 8자리 방 코드를 입력하세요.',
-    );
+    lobbyView = 'choose';
   }
   render();
 }
 
 function closeOnlineLobby() {
   playSe('click');
-  closeOnlineSession(false);
+  const shouldNotify = Boolean(onlineClient?.connected);
+  closeOnlineSession(shouldNotify, 'title');
+  clearInviteQueryParam();
   mode = 'cpu';
   lobbyOpen = false;
+  lobbyView = 'choose';
   lobbyBusy = false;
   lobbyStatus = '';
+  lobbyStatusError = false;
   lobbyCopyNote = '';
   render();
 }
@@ -985,24 +1016,58 @@ function localizeOnlineError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
   if (/cancelled/i.test(raw)) return '';
   if (/invalid room code/i.test(raw)) {
-    return tr('Enter an 8-character room code.', '8文字のルームコードを入力してください。', 'Introduce un código de 8 caracteres.', '请输入8位房间码。', '8자리 방 코드를 입력하세요.');
+    return tr('Enter the room number from your friend.', '友達からもらった番号を入力してください。', 'Introduce el código de tu amigo.', '请输入朋友发来的房间号。', '친구에게 받은 방 번호를 입력하세요.');
   }
-  if (/404|not found/i.test(raw)) {
-    return tr('Room not found. Check the code and try again.', 'ルームが見つかりません。コードを確認してください。', 'Sala no encontrada. Revisa el código.', '未找到房间，请检查房间码。', '방을 찾을 수 없습니다. 코드를 확인하세요.');
+  if (/404|not found|expired/i.test(raw)) {
+    return tr('Room not found or expired. Ask for a new invite.', '部屋が見つからないか期限切れです。もう一度招待してもらってください。', 'Sala no encontrada o expirada. Pide una nueva invitación.', '房间不存在或已过期，请让朋友重新邀请。', '방을 찾을 수 없거나 만료되었습니다. 다시 초대받아 주세요.');
   }
   if (/full|409/i.test(raw)) {
-    return tr('This room is already full.', 'このルームは満員です。', 'Esta sala ya está llena.', '该房间已满。', '이 방은 이미 가득 찼습니다.');
+    return tr('This room is already full.', 'この部屋はすでに満員です。', 'Esta sala ya está llena.', '该房间已满。', '이 방은 이미 가득 찼습니다.');
   }
   if (/timed out/i.test(raw)) {
     return tr('Connection timed out. Please try again.', '接続がタイムアウトしました。もう一度お試しください。', 'Tiempo de espera agotado. Inténtalo otra vez.', '连接超时，请重试。', '연결 시간이 초과되었습니다. 다시 시도해 주세요.');
   }
   return tr(
-    `Could not connect (${raw})`,
-    `接続できませんでした（${raw}）`,
-    `No se pudo conectar (${raw})`,
-    `连接失败（${raw}）`,
-    `연결하지 못했습니다 (${raw})`,
+    'Could not connect. Please try again.',
+    '接続できませんでした。もう一度お試しください。',
+    'No se pudo conectar. Inténtalo de nuevo.',
+    '无法连接，请重试。',
+    '연결할 수 없습니다. 다시 시도해 주세요.',
   );
+}
+
+function enterReadyScreen(details: { role: DuelRole; roomCode: string }) {
+  onlineRole = details.role;
+  onlineRoomCode = details.roomCode;
+  lobbyBusy = false;
+  lobbyView = 'ready';
+  lobbyLocalReady = false;
+  lobbyPeerReady = false;
+  lobbyStatus = '';
+  lobbyStatusError = false;
+  clearInviteQueryParam();
+  if (details.role === 'host') {
+    sendOnline({ type: 'lobby-ready', payload: { ready: false, level: selectedLevel } });
+  }
+  render();
+}
+
+function toggleLobbyReady() {
+  if (mode !== 'online' || !onlineClient?.connected || lobbyView !== 'ready') return;
+  playSe('click');
+  lobbyLocalReady = !lobbyLocalReady;
+  sendOnline({
+    type: 'lobby-ready',
+    payload: {
+      ready: lobbyLocalReady,
+      ...(isOnlineHost() ? { level: selectedLevel } : {}),
+    },
+  });
+  if (lobbyLocalReady && lobbyPeerReady && isOnlineHost()) {
+    startOnlineMatch();
+    return;
+  }
+  render();
 }
 
 async function createOnlineRoom() {
@@ -1011,38 +1076,34 @@ async function createOnlineRoom() {
   const client = setupOnlineClient();
   mode = 'online';
   onlineRole = 'host';
+  lobbyView = 'host-wait';
   lobbyBusy = true;
   lobbyStatusError = false;
   lobbyCopyNote = '';
-  lobbyStatus = tr('Creating room…', 'ルームを作成しています…', 'Creando sala…', '正在创建房间…', '방 만드는 중…');
+  lobbyStatus = tr('Creating room…', '部屋を用意しています…', 'Creando sala…', '正在准备房间…', '방 만드는 중…');
   render();
   try {
     const details = await client.createRoom((credentials) => {
       if (onlineClient !== client) return;
       onlineRoomCode = credentials.roomCode;
       lobbyStatus = tr(
-        'Share this code with your rival. Waiting for them to join…',
-        'このコードを相手に共有してください。相手の参加を待っています…',
-        'Comparte este código con tu rival. Esperando…',
-        '请将房间码分享给对手，正在等待加入…',
-        '이 코드를 상대에게 공유하세요. 참가를 기다리는 중…',
+        'Waiting for your friend to join…',
+        '友達の参加を待っています…',
+        'Esperando a tu amigo…',
+        '正在等待朋友加入…',
+        '친구의 참가를 기다리는 중…',
       );
       render();
     });
     if (onlineClient !== client) return;
-    onlineRole = details.role;
-    onlineRoomCode = details.roomCode;
-    lobbyStatus = tr('Connected! Starting duel…', '接続完了！ 対戦を開始します…', '¡Conectado! Empezando duelo…', '已连接！正在开始对战…', '연결 완료! 대전을 시작합니다…');
-    render();
-    window.setTimeout(() => {
-      if (onlineClient === client && client.connected) startOnlineMatch();
-    }, 320);
+    enterReadyScreen(details);
   } catch (error) {
     if (onlineClient !== client) return;
     const text = localizeOnlineError(error);
     closeOnlineSession(false);
     mode = 'online';
     lobbyBusy = false;
+    lobbyView = 'choose';
     if (text) {
       lobbyStatusError = true;
       lobbyStatus = text;
@@ -1058,32 +1119,35 @@ async function joinOnlineRoom() {
   if (!isValidRoomCode(code)) {
     playSe('hit');
     lobbyStatusError = true;
-    lobbyStatus = tr('Enter an 8-character room code.', '8文字のルームコードを入力してください。', 'Introduce un código de 8 caracteres.', '请输入8位房间码。', '8자리 방 코드를 입력하세요.');
+    lobbyStatus = tr('Enter the room number from your friend.', '友達からもらった番号を入力してください。', 'Introduce el código de tu amigo.', '请输入朋友发来的房间号。', '친구에게 받은 방 번호를 입력하세요.');
     render();
     return;
   }
   playSe('click');
+  const returnView: LobbyView = lobbyView === 'invite-landing' ? 'invite-landing' : 'join-code';
   const client = setupOnlineClient();
   mode = 'online';
   onlineRole = 'guest';
   lobbyBusy = true;
   lobbyStatusError = false;
   lobbyCopyNote = '';
-  lobbyStatus = tr('Joining room…', 'ルームに参加しています…', 'Uniéndose a la sala…', '正在加入房间…', '방 참가 중…');
+  lobbyStatus = tr('Connecting to your friend…', '友達の部屋に接続しています…', 'Conectando con tu amigo…', '正在连接朋友的房间…', '친구의 방에 연결하는 중…');
   render();
   try {
-    const details = await client.joinRoom(code);
+    const details = await client.joinRoom(code, () => {
+      if (onlineClient !== client) return;
+      lobbyStatus = tr('Room found! Waiting for your friend…', '部屋が見つかりました！友達を待っています…', '¡Sala encontrada! Esperando a tu amigo…', '已找到房间！正在等待朋友…', '방을 찾았습니다! 친구를 기다리는 중…');
+      render();
+    });
     if (onlineClient !== client) return;
-    onlineRole = details.role;
-    onlineRoomCode = details.roomCode;
-    lobbyStatus = tr('Connected! Waiting for host to start…', '接続完了！ ホストの開始を待っています…', '¡Conectado! Esperando al anfitrión…', '已连接！等待房主开始…', '연결 완료! 호스트 시작 대기 중…');
-    render();
+    enterReadyScreen(details);
   } catch (error) {
     if (onlineClient !== client) return;
     const text = localizeOnlineError(error);
     closeOnlineSession(false);
     mode = 'online';
     lobbyBusy = false;
+    lobbyView = returnView;
     if (text) {
       lobbyStatusError = true;
       lobbyStatus = text;
@@ -1107,12 +1171,13 @@ async function copyTextWithFeedback(text: string, successLabel: string) {
 async function shareInviteLink() {
   const url = buildInviteUrl(onlineRoomCode);
   if (!url) return;
+  const formatted = formatRoomCode(onlineRoomCode);
   const shareText = tr(
-    `Join my One Question, One Kill duel! Room code: ${onlineRoomCode}`,
-    `「一問一殺」で対戦しよう！ ルームコード：${onlineRoomCode}`,
-    `¡Únete a mi duelo de japonés! Código: ${onlineRoomCode}`,
-    `来玩《一问一杀》双人对战！房间码：${onlineRoomCode}`,
-    `일문일살 2인 대전에 참가하세요! 방 코드: ${onlineRoomCode}`,
+    `Let's duel in One Question, One Kill! (${selectedLevel}) Room: ${formatted}`,
+    `「一問一殺」で対戦しよう！（${selectedLevel}）番号：${formatted}`,
+    `¡Duelo de japonés conmigo! (${selectedLevel}) Código: ${formatted}`,
+    `来玩《一问一杀》双人对战！（${selectedLevel}）房间号：${formatted}`,
+    `일문일살 2인 대전 같이 해요! (${selectedLevel}) 방 번호: ${formatted}`,
   );
   if (navigator.share) {
     playSe('click');
@@ -1123,7 +1188,7 @@ async function shareInviteLink() {
       if (e instanceof DOMException && e.name === 'AbortError') return;
     }
   }
-  await copyTextWithFeedback(url, tr('Invite link copied!', '招待リンクをコピーしました！', '¡Enlace copiado!', '邀请链接已复制！', '초대 링크를 복사했습니다!'));
+  await copyTextWithFeedback(url, tr('Invite link copied! Send it to your friend.', '招待リンクをコピーしました！友達に送ってください。', '¡Enlace copiado! Envíalo a tu amigo.', '邀请链接已复制！发给朋友吧。', '초대 링크가 복사되었습니다! 친구에게 보내세요.'));
 }
 
 function toggleRematchReady() {
@@ -1261,39 +1326,104 @@ function handleExitClick() {
 
 function onlineLobbyMarkup() {
   if (!lobbyOpen) return '';
-  const waitingRoom = Boolean(onlineRoomCode && onlineRole === 'host' && lobbyBusy);
+
+  if (lobbyView === 'invite-landing') {
+    const formatted = formatRoomCode(lobbyInputCode);
+    return `<div class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+      <section class="lobby-card">
+        <p class="eyebrow">${tr('FRIEND INVITE', '友達からの招待', 'INVITACIÓN', '好友邀请', '친구 초대')}</p>
+        <h2 id="lobby-title">${tr('Join the duel?', '対戦に参加しますか？', '¿Unirte al duelo?', '加入好友对战？', '대전에 참가할까요?')}</h2>
+        <div class="invite-pill"><span>${tr('Room', '部屋番号', 'Sala', '房间号', '방 번호')}</span><strong>${formatted}</strong></div>
+        <button type="button" class="primary" id="join-room" ${lobbyBusy ? 'disabled' : ''}>${lobbyBusy ? tr('Connecting…', '接続中…', 'Conectando…', '连接中…', '연결 중…') : tr('Join duel', '対戦に参加する', 'Unirse al duelo', '加入对战', '대전 참가하기')}</button>
+        ${lobbyStatus ? `<p class="lobby-status ${lobbyStatusError ? 'error' : ''}" role="status" aria-live="polite">${lobbyStatus}</p>` : ''}
+        <button type="button" class="lobby-back" id="close-lobby">${tr('Back to title', 'タイトルへ', 'Volver al menú', '返回主菜单', '타이틀로')}</button>
+      </section>
+    </div>`;
+  }
+
+  if (lobbyView === 'host-wait') {
+    const inviteUrl = onlineRoomCode ? buildInviteUrl(onlineRoomCode) : '';
+    const qrSvg = inviteUrl ? renderQrSvg(inviteUrl, { label: tr('Invite QR code', '招待QRコード', 'Código QR de invitación', '邀请二维码', '초대 QR 코드') }) : '';
+    return `<div class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+      <section class="lobby-card">
+        <p class="eyebrow">${tr('INVITE A FRIEND', '友達を誘う', 'INVITAR A UN AMIGO', '邀请好友', '친구 초대')} · ${selectedLevel}</p>
+        <h2 id="lobby-title">${tr('Send this invite', '友達に招待を送ろう', 'Envía esta invitación', '发送邀请给朋友', '친구에게 초대 보내기')}</h2>
+        ${onlineRoomCode ? `
+          <button type="button" class="primary share-primary" id="share-room-link">↗ ${tr('Send invite link', '招待リンクを送る', 'Enviar enlace', '发送邀请链接', '초대 링크 보내기')}</button>
+          <p class="lobby-copy-note" id="lobby-copy-note" role="status">${lobbyCopyNote}</p>
+          <div class="qr-box">
+            <div class="qr-frame">${qrSvg}</div>
+            <p class="qr-caption">${tr('Or scan with camera', '隣にいる友達はカメラで読み取り', 'O escanea con la cámara', '面对面可直接扫码加入', '옆에 있는 친구는 카메라로 스캔')}</p>
+          </div>
+          <div class="code-strip">
+            <span>${tr('Room #', '番号', 'Código', '房间号', '번호')}</span>
+            <strong class="room-code-inline">${formatRoomCode(onlineRoomCode)}</strong>
+            <button type="button" class="lobby-mini-btn" id="copy-room-code">${labels.copy()}</button>
+          </div>
+        ` : ''}
+        <p class="lobby-status ${lobbyStatusError ? 'error' : ''}" role="status" aria-live="polite">${lobbyStatus}</p>
+        <button type="button" class="lobby-back" id="close-lobby">${tr('Cancel', 'キャンセル', 'Cancelar', '取消', '취소')}</button>
+      </section>
+    </div>`;
+  }
+
+  if (lobbyView === 'join-code') {
+    return `<div class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+      <section class="lobby-card">
+        <p class="eyebrow">${tr('JOIN WITH CODE', 'コードで参加', 'UNIRSE CON CÓDIGO', '输入房间号加入', '코드로 참가')}</p>
+        <h2 id="lobby-title">${tr('Enter room number', '部屋番号を入力', 'Introduce el código', '输入房间号', '방 번호 입력')}</h2>
+        <p class="lobby-hint">${tr('Type the code or paste the invite link.', '友達の画面の番号を入力（招待リンク貼り付けもOK）', 'Escribe el código o pega el enlace.', '输入朋友屏幕上的号码（也可粘贴邀请链接）', '친구의 방 번호를 입력하세요 (초대 링크 붙여넣기 가능)')}</p>
+        <input id="room-code-input" class="code-big-input" type="text" maxlength="120" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="482 910" value="${lobbyInputCode}" ${lobbyBusy ? 'disabled' : ''}>
+        <button type="button" class="primary" id="join-room" ${lobbyBusy ? 'disabled' : ''}>${lobbyBusy ? tr('Connecting…', '接続中…', 'Conectando…', '连接中…', '연결 중…') : tr('Join', '参加する', 'Unirse', '加入', '참가하기')}</button>
+        ${lobbyStatus ? `<p class="lobby-status ${lobbyStatusError ? 'error' : ''}" role="status" aria-live="polite">${lobbyStatus}</p>` : ''}
+        <button type="button" class="lobby-back" id="lobby-to-choose" ${lobbyBusy ? 'disabled' : ''}>${tr('Back', 'もどる', 'Volver', '返回', '뒤로')}</button>
+      </section>
+    </div>`;
+  }
+
+  if (lobbyView === 'ready') {
+    const me = localSlot();
+    const p1Ready = me === 'player' ? lobbyLocalReady : lobbyPeerReady;
+    const p2Ready = me === 'cpu' ? lobbyLocalReady : lobbyPeerReady;
+    const readyText = (ok: boolean) => ok
+      ? tr('Ready ✓', '準備OK ✓', 'Listo ✓', '已准备 ✓', '준비 완료 ✓')
+      : tr('Waiting…', '待機中…', 'Esperando…', '等待中…', '대기 중…');
+    return `<div class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+      <section class="lobby-card">
+        <p class="eyebrow">${tr('CONNECTED!', 'つながりました！', '¡CONECTADO!', '已连接！', '연결 완료!')} · ${selectedLevel}</p>
+        <h2 id="lobby-title">${tr('Ready to duel?', '準備ができたらスタート！', '¿Listos para el duelo?', '准备好开始了吗？', '대전 준비 되셨나요?')}</h2>
+        <div class="ready-roster">
+          <div class="ready-slot ${me === 'player' ? 'me' : ''} ${p1Ready ? 'is-ready' : ''}">
+            <strong>${fighterNames.player}${me === 'player' ? `<em class="you-badge">${tr('YOU', 'あなた', 'TÚ', '你', '나')}</em>` : ''}</strong>
+            <span>${readyText(p1Ready)}</span>
+          </div>
+          <div class="ready-slot ${me === 'cpu' ? 'me' : ''} ${p2Ready ? 'is-ready' : ''}">
+            <strong>${fighterNames.cpu}${me === 'cpu' ? `<em class="you-badge">${tr('YOU', 'あなた', 'TÚ', '你', '나')}</em>` : ''}</strong>
+            <span>${readyText(p2Ready)}</span>
+          </div>
+        </div>
+        <button type="button" class="primary ${lobbyLocalReady ? 'ready-armed' : ''}" id="lobby-ready-btn">${lobbyLocalReady ? tr('Waiting for friend… (Cancel)', '相手を待っています…（取消）', 'Esperando… (Cancelar)', '等待朋友…（取消）', '친구를 기다리는 중… (취소)') : tr('Ready!', '準備OK！', '¡Listo!', '准备好了！', '준비 완료!')}</button>
+        <button type="button" class="lobby-back" id="close-lobby">${tr('Leave room', '部屋を出る', 'Salir de la sala', '离开房间', '방 나가기')}</button>
+      </section>
+    </div>`;
+  }
+
   return `<div class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
     <section class="lobby-card">
-      <p class="eyebrow">2P ONLINE DUEL · WebRTC</p>
-      <h2 id="lobby-title">${tr('2P Online Duel', '2P オンライン対戦', 'Duelo online 2J', '双人联机对战', '2P 온라인 대전')}</h2>
-      <p class="lobby-roles"><span>P1 · ${fighterNames.player} (${tr('Host', 'ホスト', 'Anfitrión', '房主', '호스트')})</span><span>VS</span><span>P2 · ${fighterNames.cpu} (${tr('Guest', 'ゲスト', 'Invitado', '客机', '게스트')})</span></p>
-      ${waitingRoom ? `
-        <div class="room-code-box">
-          <small>${tr('ROOM CODE', 'ルームコード', 'CÓDIGO DE SALA', '房间码', '방 코드')} · ${selectedLevel}</small>
-          <strong class="room-code-value" aria-live="polite">${onlineRoomCode}</strong>
-          <div class="room-share-actions">
-            <button type="button" class="lobby-mini-btn" id="copy-room-code">${labels.copy()}</button>
-            <button type="button" class="lobby-mini-btn accent" id="share-room-link">${tr('Invite link', '招待リンク', 'Enlace', '邀请链接', '초대 링크')}</button>
-          </div>
-          <p class="lobby-copy-note" id="lobby-copy-note" role="status">${lobbyCopyNote}</p>
-        </div>
-      ` : `
-        <div class="lobby-section">
-          <p class="lobby-label">${tr('Host: choose level & create room', 'ホスト側：レベルを選んでルーム作成', 'Anfitrión: elige nivel y crea sala', '房主：选择等级并创建房间', '호스트: 레벨 선택 후 방 만들기')}</p>
-          ${difficultySelector(lobbyBusy)}
-          <button type="button" class="primary" id="create-room" ${lobbyBusy ? 'disabled' : ''}>${tr('Create room (P1)', 'ルームを作る (P1)', 'Crear sala (J1)', '创建房间 (P1)', '방 만들기 (P1)')}</button>
-        </div>
-        <div class="lobby-divider"><span>${tr('OR', 'または', 'O', '或', '또는')}</span></div>
-        <div class="lobby-section">
-          <label class="lobby-label" for="room-code-input">${tr('Guest: enter 8-character room code', 'ゲスト側：8文字のコードを入力', 'Invitado: introduce el código', '客机：输入8位房间码', '게스트: 8자리 코드 입력')}</label>
-          <div class="room-entry">
-            <input id="room-code-input" type="text" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345" value="${lobbyInputCode}" ${lobbyBusy ? 'disabled' : ''}>
-            <button type="button" class="secondary-action" id="join-room" ${lobbyBusy ? 'disabled' : ''}>${tr('Join', '参加', 'Unirse', '加入', '참가')}</button>
-          </div>
-        </div>
-      `}
-      <p class="lobby-status ${lobbyStatusError ? 'error' : ''}" role="status" aria-live="polite">${lobbyStatus}</p>
-      <button type="button" class="lobby-back" id="close-lobby">${waitingRoom ? tr('Cancel room', 'ルームを閉じる', 'Cancelar sala', '取消房间', '방 취소') : tr('Back', 'もどる', 'Volver', '返回', '뒤로')}</button>
+      <p class="eyebrow">${tr('PLAY WITH A FRIEND', '友達と2人対戦', 'JUGAR CON UN AMIGO', '好友双人对战', '친구와 2인 대전')}</p>
+      <h2 id="lobby-title">${tr('How do you want to play?', 'どうやって遊びますか？', '¿Cómo quieres jugar?', '选择加入方式', '어떻게 시작할까요?')}</h2>
+      <div class="lobby-choice-stack">
+        <button type="button" class="lobby-choice primary-choice" id="create-room">
+          <strong>${tr('Invite a friend', '友達を誘う', 'Invitar a un amigo', '邀请朋友', '친구 초대하기')}</strong>
+          <span>${tr(`Create room (${selectedLevel}) · link or QR`, `部屋を作る（${selectedLevel}）・リンクやQRで共有`, `Crear sala (${selectedLevel}) · enlace o QR`, `创建房间（${selectedLevel}）· 链接或二维码`, `방 만들기 (${selectedLevel}) · 링크/QR 공유`)}</span>
+        </button>
+        <button type="button" class="lobby-choice" id="open-join-code">
+          <strong>${tr('Join with code', 'コードで参加する', 'Unirse con código', '输入房间号加入', '코드로 참가하기')}</strong>
+          <span>${tr('Enter the number from your friend', '友達からもらった番号を入力', 'Introduce el número de tu amigo', '输入朋友给的房间号', '친구에게 받은 방 번호 입력')}</span>
+        </button>
+      </div>
+      ${lobbyStatus ? `<p class="lobby-status ${lobbyStatusError ? 'error' : ''}" role="status" aria-live="polite">${lobbyStatus}</p>` : ''}
+      <button type="button" class="lobby-back" id="close-lobby">${tr('Back', 'もどる', 'Volver', '返回', '뒤로')}</button>
     </section>
   </div>`;
 }
@@ -1302,8 +1432,31 @@ function bindLobby() {
   if (!lobbyOpen) return;
   const createBtn = document.querySelector<HTMLButtonElement>('#create-room');
   if (createBtn) createBtn.onclick = () => { void createOnlineRoom(); };
+  const openJoinBtn = document.querySelector<HTMLButtonElement>('#open-join-code');
+  if (openJoinBtn) {
+    openJoinBtn.onclick = () => {
+      playSe('click');
+      lobbyView = 'join-code';
+      lobbyStatus = '';
+      lobbyStatusError = false;
+      render();
+      document.querySelector<HTMLInputElement>('#room-code-input')?.focus();
+    };
+  }
+  const backToChooseBtn = document.querySelector<HTMLButtonElement>('#lobby-to-choose');
+  if (backToChooseBtn) {
+    backToChooseBtn.onclick = () => {
+      playSe('click');
+      lobbyView = 'choose';
+      lobbyStatus = '';
+      lobbyStatusError = false;
+      render();
+    };
+  }
   const joinBtn = document.querySelector<HTMLButtonElement>('#join-room');
   if (joinBtn) joinBtn.onclick = () => { void joinOnlineRoom(); };
+  const readyBtn = document.querySelector<HTMLButtonElement>('#lobby-ready-btn');
+  if (readyBtn) readyBtn.onclick = toggleLobbyReady;
   const input = document.querySelector<HTMLInputElement>('#room-code-input');
   if (input) {
     input.oninput = () => {
@@ -1323,7 +1476,7 @@ function bindLobby() {
     copyCodeBtn.onclick = () => {
       void copyTextWithFeedback(
         onlineRoomCode,
-        tr('Room code copied!', 'ルームコードをコピーしました！', '¡Código copiado!', '房间码已复制！', '방 코드를 복사했습니다!'),
+        tr('Room number copied!', '番号をコピーしました！', '¡Código copiado!', '房间号已复制！', '방 번호를 복사했습니다!'),
       );
     };
   }
@@ -1336,7 +1489,7 @@ function bindLobby() {
 function render() {
   if (phase === 'TITLE') {
     clearMatchAsync();
-    root.innerHTML = `<main class="screen title-screen"><div class="title-sun" aria-hidden="true"></div><section class="title-card">${languagePicker()}<p class="eyebrow">KAMI × NIHONGO · ${selectedLevel}</p><h1>${tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살')}</h1><p class="title-rule">${tr('Answer first to strike. Win two rounds.', '先に正解して攻撃。二本先取で勝利！', 'Acierta primero para atacar. Gana dos rondas.', '先答对就能进攻。先赢两局获胜！', '먼저 맞히면 공격! 두 판을 이기세요.')}</p>${difficultySelector()}<p class="level-hint">${levelHint(selectedLevel)}</p><div class="title-roster"><figure><canvas class="title-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.player}</figcaption></figure><b class="title-vs">VS</b><figure><canvas class="title-sprite" width="256" height="256" data-character="zora" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.cpu}</figcaption></figure></div><div class="title-actions"><button class="primary" id="start">${tr('1P vs CPU', 'CPUと対戦', '1J vs CPU', '单人对战 CPU', '1P vs CPU')}</button><button class="secondary-action online-btn" id="open-online">${tr('2P Online Duel', '2P オンライン対戦', 'Duelo online 2J', '2P 联机对战', '2P 온라인 대전')}</button></div><details><summary>${tr('How to play', '遊び方', 'Cómo jugar', '玩法', '게임 방법')}</summary><p>${tr('Faster answers deal higher damage (S–D). Answer within 2s after your rival to guard and earn a shield (carried across rounds). At 4 shields, your next hit or guard unleashes a Special or Counter!', '早く正解するほど高威力（S〜D）。相手の正解から2秒以内に正解するとガード＆盾＋1（盾は次ラウンドへ引き継ぎ）。盾4つで次の正解が必殺技・必殺カウンターに！', 'Responder más rápido hace más daño (S–D). Acierta en 2 s tras tu rival para bloquear y ganar escudo (se conserva entre rondas). Con 4 escudos activas Especial o Contraataque.', '答得越快伤害越高（S–D）。对手答对后2秒内答对可防御并获得护盾（跨回合保留）。集满4盾下次答对可发动必杀技或反击！', '빠르게 맞힐수록 피해가 커집니다(S–D). 상대 정답 후 2초 안에 맞히면 방어하고 방패를 얻습니다(라운드 유지). 방패 4개면 다음 정답에 필살기나 반격이 발동합니다.')}</p></details><a class="runner-link" href="${runnerHref()}">${labels.runner()}</a></section>${onlineLobbyMarkup()}</main>`;
+    root.innerHTML = `<main class="screen title-screen"><div class="title-sun" aria-hidden="true"></div><section class="title-card">${languagePicker()}<p class="eyebrow">KAMI × NIHONGO · ${selectedLevel}</p><h1>${tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살')}</h1><p class="title-rule">${tr('Answer first to strike. Win two rounds.', '先に正解して攻撃。二本先取で勝利！', 'Acierta primero para atacar. Gana dos rondas.', '先答对就能进攻。先赢两局获胜！', '먼저 맞히면 공격! 두 판을 이기세요.')}</p>${difficultySelector()}<p class="level-hint">${levelHint(selectedLevel)}</p><div class="title-roster"><figure><canvas class="title-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.player}</figcaption></figure><b class="title-vs">VS</b><figure><canvas class="title-sprite" width="256" height="256" data-character="zora" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.cpu}</figcaption></figure></div><div class="title-actions"><button class="primary" id="start">${tr('Play vs CPU', '1人で対戦（CPU）', '1J vs CPU', '单人对战 CPU', '혼자 하기 (CPU)')}</button><button class="secondary-action online-btn" id="open-online">${tr('Play with a friend (2P)', '友達と対戦（2人）', 'Jugar con amigo (2J)', '好友双人对战', '친구와 대전 (2인)')}</button></div><details><summary>${tr('How to play', '遊び方', 'Cómo jugar', '玩法', '게임 방법')}</summary><p>${tr('Faster answers deal higher damage (S–D). Answer within 2s after your rival to guard and earn a shield (carried across rounds). At 4 shields, your next hit or guard unleashes a Special or Counter!', '早く正解するほど高威力（S〜D）。相手の正解から2秒以内に正解するとガード＆盾＋1（盾は次ラウンドへ引き継ぎ）。盾4つで次の正解が必殺技・必殺カウンターに！', 'Responder más rápido hace más daño (S–D). Acierta en 2 s tras tu rival para bloquear y ganar escudo (se conserva entre rondas). Con 4 escudos activas Especial o Contraataque.', '答得越快伤害越高（S–D）。对手答对后2秒内答对可防御并获得护盾（跨回合保留）。集满4盾下次答对可发动必杀技或反击！', '빠르게 맞힐수록 피해가 커집니다(S–D). 상대 정답 후 2초 안에 맞히면 방어하고 방패를 얻습니다(라운드 유지). 방패 4개면 다음 정답에 필살기나 반격이 발동합니다.')}</p></details><a class="runner-link" href="${runnerHref()}">${labels.runner()}</a></section>${onlineLobbyMarkup()}</main>`;
     bindLanguage(render);
     bindDifficulty();
     document.querySelector<HTMLButtonElement>('#start')!.onclick = startCpuMatch;
@@ -1547,13 +1700,7 @@ const initialInviteCode = parseInviteRoomCode();
 if (initialInviteCode) {
   mode = 'online';
   lobbyOpen = true;
+  lobbyView = 'invite-landing';
   lobbyInputCode = initialInviteCode;
-  lobbyStatus = tr(
-    'Invite link ready! Tap JOIN to enter the duel.',
-    '招待リンクを読み込みました。「参加する」で対戦開始！',
-    '¡Enlace listo! Pulsa UNIRSE para empezar.',
-    '已读取邀请链接！点击“加入”开始对战。',
-    '초대 링크가 준비되었습니다! 참가를 눌러 시작하세요.',
-  );
 }
 render();

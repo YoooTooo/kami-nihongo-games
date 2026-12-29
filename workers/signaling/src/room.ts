@@ -95,7 +95,15 @@ export class SignalingRoom extends DurableObject<Env> {
     if (!room) return this.json({ error: "Room not found" }, 404);
     if (room.expires_at <= Date.now()) return this.json({ error: "Room expired" }, 410);
     const existing = this.ctx.storage.sql.exec<SqlParticipant>("SELECT id, role, token FROM participant WHERE role = 'guest'").toArray()[0];
-    if (existing) return this.json({ error: "Room is full" }, 409);
+    if (existing) {
+      const activeGuestSocket = this.ctx.getWebSockets().some((candidate) => {
+        const attachment = candidate.deserializeAttachment() as SocketAttachment | null;
+        return attachment?.authenticated && attachment.role === "guest" && candidate.readyState === WebSocket.OPEN;
+      });
+      if (activeGuestSocket) return this.json({ error: "Room is full" }, 409);
+      // Recover stale guest slot when a previous guest disconnected or retried before connecting.
+      this.ctx.storage.sql.exec("DELETE FROM participant WHERE role = 'guest'");
+    }
     return this.credentials(room.code, this.createParticipant("guest", Date.now()), room.expires_at, 201);
   }
 

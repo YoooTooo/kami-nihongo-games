@@ -100,6 +100,130 @@ export class SignalingClient extends EventTarget {
     this.#socket.send(JSON.stringify(signal));
   }
 
+  /**
+   * Connect to the signaling room and wait until both participants are online (`peer-ready`).
+   * Automatically reconnects with the same credentials if the mobile browser suspends the
+   * WebSocket while the user switches apps (e.g. sharing an invite link in LINE/Messages).
+   */
+  async waitForPeer(
+    credentials: RoomCredentials,
+    options?: { timeoutMs?: number; signal?: AbortSignal },
+  ): Promise<void> {
+    const timeoutMs = options?.timeoutMs ?? 10 * 60_000;
+    const deadline = Math.min(credentials.expiresAt || Number.POSITIVE_INFINITY, Date.now() + timeoutMs);
+    const abortSignal = options?.signal;
+
+    if (abortSignal?.aborted) throw new Error("Cancelled");
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+      let attempt = 0;
+
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(overallTimer);
+        if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+        stopSignal();
+        this.removeEventListener("close", onClose);
+        abortSignal?.removeEventListener("abort", onAbort);
+        if (typeof document !== "undefined") {
+          document.removeEventListener("visibilitychange", onVisibility);
+        }
+        if (error) reject(error);
+        else resolve();
+      };
+
+      const overallTimer = setTimeout(() => {
+        this.close();
+        finish(new Error("Timed out waiting for opponent"));
+      }, Math.max(1_000, deadline - Date.now()));
+
+      const onAbort = () => {
+        this.close();
+        finish(new Error("Cancelled"));
+      };
+      abortSignal?.addEventListener("abort", onAbort, { once: true });
+
+      const stopSignal = this.onSignal((signal) => {
+        if (signal.type === "peer-ready") {
+          finish();
+        }
+      });
+
+      const scheduleReconnect = () => {
+        if (settled) return;
+        if (Date.now() >= deadline) {
+          finish(new Error("Room expired"));
+          return;
+        }
+        if (typeof document !== "undefined" && document.hidden) {
+          // Wait until user returns to the browser tab so we don't burn retries while suspended.
+          return;
+        }
+        const delay = Math.min(3_000, 800 * Math.pow(1.5, attempt++));
+        if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          void attemptConnect();
+        }, delay);
+      };
+
+      const onVisibility = () => {
+        if (settled || (typeof document !== "undefined" && document.hidden)) return;
+        if (!this.#socket || this.#socket.readyState !== WebSocket.OPEN) {
+          if (reconnectTimer !== null) {
+            clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
+          attempt = 0;
+          void attemptConnect();
+        }
+      };
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", onVisibility);
+      }
+
+      const onClose = (event: Event) => {
+        if (settled) return;
+        const detail = (event as CustomEvent<{ code?: number; reason?: string }>).detail;
+        const code = detail?.code ?? 0;
+        if (code === 4003 || code === 4004) {
+          finish(new Error(detail?.reason || "Room expired"));
+          return;
+        }
+        if (code === 4005) {
+          finish(new Error("Replaced by another connection"));
+          return;
+        }
+        scheduleReconnect();
+      };
+      this.addEventListener("close", onClose);
+
+      const attemptConnect = async () => {
+        if (settled) return;
+        if (this.#socket && (this.#socket.readyState === WebSocket.OPEN || this.#socket.readyState === WebSocket.CONNECTING)) {
+          return;
+        }
+        try {
+          await this.connect(credentials);
+          attempt = 0;
+        } catch (error) {
+          if (settled) return;
+          const message = error instanceof Error ? error.message : String(error);
+          if (/not found|expired|invalid credentials|authentication/i.test(message)) {
+            finish(error instanceof Error ? error : new Error(message));
+            return;
+          }
+          scheduleReconnect();
+        }
+      };
+
+      void attemptConnect();
+    });
+  }
+
   onSignal(listener: (signal: SignalPayload) => void): () => void {
     const wrapped = (event: Event) => listener((event as CustomEvent<SignalPayload>).detail);
     this.addEventListener("signal", wrapped);

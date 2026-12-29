@@ -1,4 +1,15 @@
-import { SignalingClient, WebRtcTransport, type PlayerRole, type RoomCredentials } from "@kami-nihongo/multiplayer";
+import {
+  buildInviteUrl,
+  formatRoomCode,
+  isValidRoomCode,
+  parseInviteRoomCode,
+  renderQrSvg,
+  sanitizeRoomCode,
+  SignalingClient,
+  WebRtcTransport,
+  type PlayerRole,
+  type RoomCredentials,
+} from "@kami-nihongo/multiplayer";
 
 export interface RunnerConnectionDetails {
   roomCode: string;
@@ -12,10 +23,18 @@ export interface RunnerWireMessage<T = unknown> {
 }
 
 export class RunnerMultiplayerBridge extends EventTarget {
+  static readonly renderQrSvg = renderQrSvg;
+  static readonly sanitizeRoomCode = sanitizeRoomCode;
+  static readonly isValidRoomCode = isValidRoomCode;
+  static readonly formatRoomCode = formatRoomCode;
+  static readonly buildInviteUrl = buildInviteUrl;
+  static readonly parseInviteRoomCode = parseInviteRoomCode;
+
   readonly #signalingUrl: string;
   #signaling: SignalingClient | null = null;
   #transport: WebRtcTransport | null = null;
   #credentials: RoomCredentials | null = null;
+  #waitAbort: AbortController | null = null;
 
   constructor(signalingUrl: string) {
     super();
@@ -37,28 +56,27 @@ export class RunnerMultiplayerBridge extends EventTarget {
 
   async createRoom(onCreated?: (credentials: RoomCredentials) => void): Promise<RunnerConnectionDetails> {
     const signaling = this.createSignaling();
+    const abort = new AbortController();
+    this.#waitAbort = abort;
     const credentials = await signaling.createRoom();
+    if (abort.signal.aborted) throw new Error("Cancelled");
     this.#credentials = credentials;
     onCreated?.(credentials);
-    await signaling.connect(credentials);
-    await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error("Timed out waiting for the second player")), 10 * 60_000);
-      const stop = signaling.onSignal((signal) => {
-        if (signal.type === "peer-ready") {
-          clearTimeout(timeout);
-          stop();
-          resolve();
-        }
-      });
-    });
+    await signaling.waitForPeer(credentials, { signal: abort.signal });
     return this.openDataChannel(credentials, signaling);
   }
 
-  async joinRoom(roomCode: string): Promise<RunnerConnectionDetails> {
+  async joinRoom(roomCode: string, onJoined?: (credentials: RoomCredentials) => void): Promise<RunnerConnectionDetails> {
+    const cleaned = sanitizeRoomCode(roomCode);
+    if (!isValidRoomCode(cleaned)) throw new Error("Invalid room code");
     const signaling = this.createSignaling();
-    const credentials = await signaling.joinRoom(roomCode);
+    const abort = new AbortController();
+    this.#waitAbort = abort;
+    const credentials = await signaling.joinRoom(cleaned);
+    if (abort.signal.aborted) throw new Error("Cancelled");
     this.#credentials = credentials;
-    await signaling.connect(credentials);
+    onJoined?.(credentials);
+    await signaling.waitForPeer(credentials, { signal: abort.signal });
     return this.openDataChannel(credentials, signaling);
   }
 
@@ -74,6 +92,8 @@ export class RunnerMultiplayerBridge extends EventTarget {
   }
 
   close(): void {
+    this.#waitAbort?.abort();
+    this.#waitAbort = null;
     this.#transport?.close(1000, "runner left");
     this.#signaling?.close();
     this.#transport = null;

@@ -4,7 +4,8 @@ import type { Env } from "./types.js";
 
 export { SignalingRoom, ShareCardStore };
 
-const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const ROOM_CODE_ALPHABET = "0123456789";
+const ROOM_CODE_LENGTH = 6;
 const SHARE_ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const DEFAULT_GAME_URL = "https://yoootooo.github.io/kami-nihongo-games/";
 const FALLBACK_IMAGE_URL = "https://yoootooo.github.io/kami-nihongo-games/asset/banner/sakuramiya-preview.webp";
@@ -51,15 +52,15 @@ export default {
     }
 
     if (request.method === "POST" && url.pathname === "/v1/rooms") {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const roomCode = randomCode(8, ROOM_CODE_ALPHABET);
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const roomCode = randomCode(ROOM_CODE_LENGTH, ROOM_CODE_ALPHABET);
         const response = await env.ROOMS.getByName(roomCode).fetch(new Request("https://room.internal/create", { method: "POST" }));
         if (response.status !== 409) return withHeaders(response, cors);
       }
       return json({ error: "Could not allocate a room code" }, 503, cors);
     }
 
-    const match = url.pathname.match(/^\/v1\/rooms\/([A-Z2-9]{8})\/(join|connect)$/i);
+    const match = url.pathname.match(/^\/v1\/rooms\/(\d{6}|[A-Z2-9]{8})\/(join|connect)$/i);
     if (!match) return json({ error: "Not found" }, 404, cors);
     const roomCode = match[1]!.toUpperCase();
     const action = match[2]!.toLowerCase();
