@@ -42,6 +42,34 @@ function formatSecOneDecimal(ms: number): string {
   return `${(Math.max(0, ms) / 1000).toFixed(1)}秒`;
 }
 
+function canUseFullscreen(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    Boolean(document.fullscreenEnabled) &&
+    typeof document.documentElement?.requestFullscreen === 'function'
+  );
+}
+
+async function toggleLandscapeFullscreen(): Promise<boolean> {
+  if (!canUseFullscreen()) return false;
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return true;
+    }
+    await document.documentElement.requestFullscreen();
+    const orientation = screen.orientation as ScreenOrientation & {
+      lock?: (mode: string) => Promise<void>;
+    };
+    if (orientation?.lock) {
+      await orientation.lock('landscape').catch(() => {});
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function runnerBackHref(): string {
   if (typeof location !== 'undefined' && location.pathname.includes('/dist/')) {
     return '../../../index.html';
@@ -437,6 +465,7 @@ class NihongoMaouApp {
             <span class="hud-pill" id="hud-turns"></span>
           </div>
           <div class="topbar-right">
+            ${canUseFullscreen() ? `<button type="button" class="icon-btn" id="btn-fullscreen" aria-label="横画面フルスクリーン">${document.fullscreenElement ? '✕' : '⛶'}</button>` : ''}
             <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇' : '🔊'}</button>
             <button type="button" class="icon-btn" id="btn-pause">⏸</button>
             <button type="button" class="icon-btn danger" id="btn-retire">⚑ 終了</button>
@@ -474,6 +503,15 @@ class NihongoMaouApp {
         this.audio.unlock();
         this.handleCanvasTap(ev.clientX, ev.clientY);
       });
+    }
+
+    const fsBtn = this.root.querySelector<HTMLButtonElement>('#btn-fullscreen');
+    if (fsBtn) {
+      fsBtn.onclick = async () => {
+        this.audio.playSe('click');
+        await toggleLandscapeFullscreen();
+        fsBtn.textContent = document.fullscreenElement ? '✕' : '⛶';
+      };
     }
 
     this.root.querySelector<HTMLButtonElement>('#btn-bgm')!.onclick = () => {
@@ -1228,13 +1266,27 @@ class NihongoMaouApp {
   private portraitTipHtml(): string {
     return `
       <div class="portrait-tip ${this.portraitTipDismissed ? 'dismissed' : ''}" id="portrait-tip">
-        <span>📱 横画面（ランドスケープ）でのプレイがおすすめです</span>
-        <button type="button" id="dismiss-portrait-tip">閉じる</button>
+        <span>📱 横画面でのプレイがおすすめです</span>
+        <div class="portrait-tip-actions">
+          ${canUseFullscreen() ? '<button type="button" class="portrait-landscape-btn" id="portrait-landscape-btn">横画面にする</button>' : ''}
+          <button type="button" id="dismiss-portrait-tip">閉じる</button>
+        </div>
       </div>
     `;
   }
 
   private bindPortraitTip(): void {
+    const landBtn = this.root.querySelector<HTMLButtonElement>('#portrait-landscape-btn');
+    if (landBtn) {
+      landBtn.onclick = async () => {
+        this.audio.unlock();
+        this.audio.playSe('click');
+        const ok = await toggleLandscapeFullscreen();
+        if (!ok) {
+          landBtn.textContent = '端末を横向きに';
+        }
+      };
+    }
     const btn = this.root.querySelector<HTMLButtonElement>('#dismiss-portrait-tip');
     if (btn) {
       btn.onclick = () => {

@@ -928,24 +928,49 @@ el('portraitDismiss').onclick = () => {
   syncRotateOverlay()
 }
 
-// Fullscreen toggle (shown only where supported; gracefully hidden on iOS Safari)
+// Fullscreen toggle & 1-tap landscape switch (shown only where supported; gracefully hidden on iOS Safari)
 const fsBtn = el('fullscreen')
+const rotateLandscapeBtn = el('rotateLandscape')
+const rotateHintEl = el('rotateHint')
 if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
   fsBtn.hidden = false
+  if(rotateLandscapeBtn) rotateLandscapeBtn.hidden = false
   const syncFsIcon = () => { fsBtn.textContent = document.fullscreenElement ? '✕' : '⛶' }
+  const enterLandscapeFullscreen = async () => {
+    if(!document.fullscreenElement){
+      await document.documentElement.requestFullscreen()
+    }
+    if(isCoarsePointer.matches && screen.orientation?.lock){
+      await screen.orientation.lock('landscape')
+    }
+  }
   fsBtn.onclick = async () => {
     sfx.click()
     try{
       if(document.fullscreenElement){
         await document.exitFullscreen()
       }else{
-        await document.documentElement.requestFullscreen()
-        if(isCoarsePointer.matches){
-          await screen.orientation?.lock?.('landscape').catch(()=>{})
-        }
+        await enterLandscapeFullscreen()
       }
     }catch{}
     fsBtn.blur()
+  }
+  if(rotateLandscapeBtn){
+    rotateLandscapeBtn.onclick = async () => {
+      sfx.click()
+      if(rotateHintEl) rotateHintEl.hidden = true
+      try{
+        await enterLandscapeFullscreen()
+        resize()
+        syncRotateOverlay()
+      }catch{
+        if(rotateHintEl){
+          rotateHintEl.textContent = '自動切替できないブラウザです。端末の自動回転をONにして横向きにするか、このまま縦で遊べます。'
+          rotateHintEl.hidden = false
+        }
+      }
+      rotateLandscapeBtn.blur()
+    }
   }
   document.addEventListener('fullscreenchange', () => { syncFsIcon(); resize(); syncRotateOverlay() })
   syncFsIcon()

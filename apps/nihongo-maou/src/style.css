@@ -74,12 +74,26 @@ button:disabled {
   }
 }
 
+.portrait-tip-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .portrait-tip button {
-  padding: 2px 8px;
+  padding: 4px 9px;
   border: 1px solid var(--border-soft);
   border-radius: 6px;
   font-size: 11px;
+  font-weight: 700;
   color: var(--text-main);
+}
+
+.portrait-tip button.portrait-landscape-btn {
+  background: linear-gradient(180deg, #f35b67, #c72e45);
+  border-color: var(--accent-gold);
+  color: #fff;
 }
 
 /* ==================== TITLE / SETUP SCREEN ==================== */

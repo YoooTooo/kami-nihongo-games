@@ -110,6 +110,9 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 /* Portrait rotate recommendation overlay (Option A) */
 #rotateOverlay{z-index:10;background:#120f1ef2}
 .rotate-icon{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 10px;border-radius:16px;border:3px solid #ffe0a2;background:#231f3a;font-size:32px;animation:tiltPhone 2.2s ease-in-out infinite}
+.rotate-actions{display:flex;flex-direction:column;gap:10px;align-items:stretch;margin-top:12px}
+.rotate-actions button{margin:0;width:100%}
+#rotateHint{margin-top:10px;color:#ffd8a8;font-size:12px;line-height:1.5}
 @keyframes tiltPhone{0%,20%{transform:rotate(0deg)}50%,75%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
 @media(prefers-reduced-motion:reduce){.rotate-icon{animation:none}}
 [hidden]{display:none!important}
@@ -184,9 +187,11 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
   <h2>Rotate to Landscape</h2>
   <p>横画面にすると広く見渡せて、両手で快適に操作できます！</p>
   <p class="sub">Turn your device sideways for the best side-scrolling experience.</p>
-  <div>
+  <div class="rotate-actions">
+    <button id="rotateLandscape" hidden>横画面にする / Landscape</button>
     <button id="portraitDismiss" class="secondary">このまま縦で遊ぶ / Play in portrait</button>
   </div>
+  <p id="rotateHint" class="sub" hidden></p>
 </article></section>
 </main>
 
