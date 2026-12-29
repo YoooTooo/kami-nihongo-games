@@ -64,8 +64,8 @@
         <div class="kami-result1-shell">
           <div class="kami-result1-top">
             <span class="kami-result1-brand">${escapeHtml(data.gameName || 'Kami × Nihongo')}</span>
-            <select class="kami-result1-lang" data-role="lang" aria-label="Language">
-              ${LANGUAGES.map(([code, name, htmlLang]) => `<option value="${code}" lang="${htmlLang}" ${code === data.language ? 'selected' : ''}>${name}</option>`).join('')}
+            <select class="kami-result1-lang" data-role="lang" aria-label="${escapeHtml(data.languageLabel || 'Language')}">
+              ${data.languageOptions || LANGUAGES.map(([code, name, htmlLang]) => `<option value="${code}" lang="${htmlLang}" ${code === data.language ? 'selected' : ''}>${name}</option>`).join('')}
             </select>
           </div>
           <div class="kami-result1-badges">${badges}</div>
@@ -116,9 +116,9 @@
               <p class="kami-result1-status" data-role="status" aria-live="polite" aria-atomic="true"></p>
             </div>
             <div class="kami-result1-nav">
-              <button type="button" class="kami-result1-btn-details" data-action="details">${escapeHtml(copy.detailsBtn)}</button>
-              ${data.hideRetry ? '' : `<button type="button" class="kami-result1-btn-retry" data-action="retry">${escapeHtml(copy.retryBtn)}</button>`}
               ${data.homeBanner ? '<div data-role="home-banner"></div>' : `<button type="button" class="kami-result1-btn-home" data-action="home">${escapeHtml(copy.homeBtn)}</button>`}
+              ${data.hideRetry ? '' : `<button type="button" class="kami-result1-btn-retry" data-action="retry">${escapeHtml(copy.retryBtn)}</button>`}
+              <button type="button" class="kami-result1-btn-details" data-action="details">${escapeHtml(copy.detailsBtn)}</button>
             </div>
           </div>
         </div>
@@ -134,6 +134,7 @@
       };
 
       const langSelect = container.querySelector('[data-role="lang"]');
+      if (langSelect) langSelect.value = data.language;
       langSelect?.addEventListener('change', event => {
         callbacks.onLanguageChange?.(event.target.value);
       });

@@ -243,9 +243,11 @@
   touch-action: manipulation;
   box-shadow: 0 0 0 2px #171526, 4px 4px 0 #080711;
 }
-.kami-result1-btn-details {
-  background: #3a2d54;
-  color: #fff4cd;
+.kami-result1-nav .kami-result1-btn-details {
+  min-height: 54px;
+  background: #ffd564;
+  color: #231831;
+  font-size: 17px;
 }
 .kami-result1-btn-retry {
   min-height: 54px !important;

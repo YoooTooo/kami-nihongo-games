@@ -16,7 +16,7 @@
   <meta name="twitter:title" content="Amaterasu Learning Runner — Kami × Nihongo">
   <meta name="twitter:description" content="Learn Japanese Hiragana and Katakana while playing!">
   <meta name="twitter:image" content="https://yoootooo.github.io/kami-nihongo-games/asset/banner/sakuramiya-preview.webp">
-  <link rel="stylesheet" href="asset/js/shared-result/shared-result.css">
+  <link rel="stylesheet" href="asset/js/shared-result/shared-result.css?v=20261230">
   <script src="asset/js/google-analytics.js"></script>
   <style>
     @font-face{font-family:"BR Wakaisho";src:url('asset/fonts/BRWakaisho-Medium-kana.ttf') format('truetype');font-weight:500;font-style:normal;font-display:swap}
@@ -90,7 +90,7 @@
     #resultHomeSpeech{white-space:pre-line}
     .result-home-character{position:absolute;z-index:-1;top:0;left:-22px;width:clamp(168px,50%,192px);aspect-ratio:13/7;background-size:200% 100%;background-position:left top;background-repeat:no-repeat}
     .result-language-row{display:flex;justify-content:flex-end}
-    .result-language-row select{max-width:100%;min-height:36px;padding:4px 8px;border:1px solid #5c4b71;border-radius:5px;background:#fff4cd;color:#27203a;font:inherit;font-size:13px}
+    .result-language-row select,#result1Screen .kami-result1-lang{max-width:100%;min-height:36px;padding:4px 8px;border:1px solid #5c4b71;border-radius:5px;background:#fff4cd;color:#27203a;font:inherit;font-size:13px}
     :is(.result,.kami-result1-screen).active .result-home-character{background-image:url('asset/banner/amaterasu-home-portrait.webp');animation:result-home-portrait 1.2s steps(1,end) infinite}
     @keyframes result-home-portrait{50%{background-position:right top}}
     .result-home-speech{grid-column:2;justify-self:start;position:relative;max-width:185px;padding:4px 7px;border:2px solid #332642;border-radius:12px;background:#fff4cd;color:#27203a;font-size:clamp(11px,3.1vw,13px);font-weight:900;line-height:1.25}
@@ -261,7 +261,6 @@
   <section id="resultScreen" class="screen result">
     <div class="result-card">
       <div class="result-card-inner">
-      <button id="backToResult1Btn" class="kami-result2-back" type="button">← Back to Result Card</button>
       <div class="result-language-row">
         <select id="resultLanguage" aria-label="Language">
           <option value="en" lang="en">English</option>
@@ -280,6 +279,15 @@
         <div class="stat"><small id="maxComboLabel">MAX COMBO</small><strong id="resultCombo">0</strong></div>
         <div class="stat"><small id="accuracyLabel">ACCURACY</small><strong id="resultAccuracy">0%</strong></div>
       </div>
+      <div class="learned"><h3><span id="practicedLabel">PRACTICED KANA</span> <span id="resultAnswered"></span></h3><p id="resultReviewHint" class="review-hint">TAP A CARD TO HEAR IT AGAIN</p><div class="review-legend"><span><i class="legend-dot correct"></i><b id="reviewCorrectLabel">CORRECT</b></span><span><i class="legend-dot wrong"></i><b id="reviewWrongLabel">WRONG</b></span></div><div id="kanaList" class="kana-list"></div></div>
+      <p id="learningTip" class="tip"></p>
+      <button id="backToResult1Btn" class="kami-result2-back" type="button">← Back to Result Card</button>
+      <button id="retryBtn" class="primary">RUN AGAIN</button>
+      <button id="titleBtn" class="secondary">TITLE</button>
+      </div>
+    </div>
+  </section>
+  <div hidden>
       <div class="result-share-actions">
         <button id="resultShareBtn" class="result-share-main" type="button">
           <svg class="share-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/><path d="m8 11 8-4M8 13l8 4"/></svg>
@@ -328,13 +336,7 @@
         <span class="result-home-cta"><span id="resultHomeLabel">Visit Kami × Nihongo</span><span aria-hidden="true">›</span></span>
       </a>
       </div>
-      <div class="learned"><h3><span id="practicedLabel">PRACTICED KANA</span> <span id="resultAnswered"></span></h3><p id="resultReviewHint" class="review-hint">TAP A CARD TO HEAR IT AGAIN</p><div class="review-legend"><span><i class="legend-dot correct"></i><b id="reviewCorrectLabel">CORRECT</b></span><span><i class="legend-dot wrong"></i><b id="reviewWrongLabel">WRONG</b></span></div><div id="kanaList" class="kana-list"></div></div>
-      <p id="learningTip" class="tip"></p>
-      <button id="retryBtn" class="primary">RUN AGAIN</button>
-      <button id="titleBtn" class="secondary">TITLE</button>
-      </div>
-    </div>
-  </section>
+  </div>
 </main>
 
 <script>window.KAMI_SIGNALING_URL='https://kami-nihongo-signaling.kamixnihongo.workers.dev';</script>
@@ -342,7 +344,7 @@
 <script src="asset/js/runner-achievements.js"></script>
 <script src="asset/js/shared-result/share-card-renderer.js"></script>
 <script src="asset/js/shared-result/social-share-service.js"></script>
-<script src="asset/js/shared-result/shared-result-ui.js"></script>
+<script src="asset/js/shared-result/shared-result-ui.js?v=20261230"></script>
 <script>
 (() => {
   'use strict';
@@ -731,11 +733,7 @@
     stopHomeBannerObservation?.();
     [ui.title,ui.game,ui.result1,ui.result].forEach(screen=>screen.classList.remove('active'));
     ui[which].classList.add('active');
-    if(which==='result' || which==='result1'){
-      const slot=which==='result1' ? ui.result1.querySelector('[data-role="home-banner"]') : $('resultHomeSlot');
-      slot.append(resultHomeBanner);
-      observeHomeBanner();
-    }
+    if(which==='result1')observeHomeBanner();
   }
   function makeMusic(src,volume){const audio=new Audio();audio.preload='none';audio.loop=true;audio.normalVolume=volume;audio.volume=volume;audio.src=src;return audio}
   function getStageMusic(index){return bgmTracks[index]||(bgmTracks[index]=makeMusic(`asset/audio/BGM/${bgmSources[index]}`,index===4?.4:.10))}
@@ -1463,6 +1461,8 @@
       gameUrl:GAME_SHARE_URL,
       hideRetry:true,
       homeBanner:resultHomeBanner,
+      languageLabel:$('resultLanguage').getAttribute('aria-label'),
+      languageOptions:$('resultLanguage').innerHTML,
       displayUrl:'kamixnihongo.com',
       language:lang,
       brandLogoSrc:'asset/brand/kamixnihongo.png',
