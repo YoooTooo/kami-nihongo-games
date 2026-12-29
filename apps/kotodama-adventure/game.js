@@ -83,7 +83,15 @@ function setScreen(next){
 }
 
 function rebuildSolids(){
-  const terrainSolids = stage.terrain.map(([x, y, w, h]) => ({ x, y, w, h, kind: 'terrain' }))
+  const terrainSolids = stage.terrain.map(([x, y, w, h, style = 'stone']) => ({
+    x,
+    y,
+    w,
+    h,
+    kind: 'terrain',
+    style,
+    oneWay: style === 'wood' || style === 'cloud',
+  }))
   const activeBreakables = breakables.filter(b => !b.broken)
   solids = [...terrainSolids, ...blocks, ...activeBreakables]
 }
@@ -925,10 +933,11 @@ function step(dt, now){
     spawnDust(p.x + p.w / 2 - Math.sign(p.vx) * 10, p.y + p.h, 1, 35, 22, '#ebe0c9')
   }
 
-  // Apply horizontal displacement & solid collision
+  // Apply horizontal displacement & solid collision (one-way platforms don't block sides)
   const dx = p.vx * dt
   p.x = Math.max(0, Math.min(stage.length - p.w, p.x + dx))
   for(const s of solids){
+    if(s.oneWay) continue
     if(overlap(p, s)){
       p.x = dx >= 0 ? s.x - p.w : s.x + s.w
       p.vx = 0
@@ -947,11 +956,24 @@ function step(dt, now){
   }
   p.vy = Math.min(p.vy, physics.maxFallSpeed)
   const preLandVy = p.vy
+  const prevBottom = p.y + p.h
   p.y += p.vy * dt
   p.standing = false
 
   for(const s of solids){
     if(!overlap(p, s)) continue
+    if(s.oneWay){
+      // Pass freely upward/through from below; land only when descending from at/above top surface
+      if(p.vy < 0 || prevBottom > s.y + 4) continue
+      p.y = s.y - p.h
+      p.vy = 0
+      p.standing = true
+      p.flying = false
+      p.canFlyThisAir = false
+      p.jumpedThisAir = false
+      p.flightGauge = Math.min(form.flightCapacity, p.flightGauge + form.flightCapacity * 2.4 * dt)
+      break
+    }
     const rising = p.vy < 0
     p.y = rising ? s.y + s.h : s.y - p.h
     p.vy = 0
