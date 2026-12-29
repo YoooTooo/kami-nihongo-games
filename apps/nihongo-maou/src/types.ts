@@ -123,6 +123,8 @@ export interface WaveEnemySlot {
   readonly slot: number;
   readonly enemyId: string;
   readonly questionPriority: number;
+  /** Optional starting ATB (0-99) when this wave begins, e.g. to trigger Wave 1's opening question early. */
+  readonly initialAtb?: number;
 }
 
 export interface WaveDefinition {

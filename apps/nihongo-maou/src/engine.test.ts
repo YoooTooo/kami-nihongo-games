@@ -10,6 +10,7 @@ import {
 } from './persistence.js';
 import {
   calculateQuestionEp,
+  getQuestionEpPreview,
   QuestionAdapter,
   validateQuestionPool,
 } from './questionAdapter.js';
@@ -143,13 +144,49 @@ describe('QuestionAdapter & Question Datasets', () => {
     expect(calculateQuestionEp('N5', false, 1000, 20, 50, cfg)).toEqual({ rawEPReward: 5, actualEPGain: 5 });
     expect(calculateQuestionEp('N5', true, 12000, 44, 50, cfg)).toEqual({ rawEPReward: 18, actualEPGain: 6 });
     expect(calculateQuestionEp('N5', true, 1000, 50, 50, cfg)).toEqual({ rawEPReward: 20, actualEPGain: 0 });
+
+    // EP Preview matches exact actualEPGain and reports countdown to next tier drop
+    const p1 = getQuestionEpPreview('N5', 2500, 15, 50, cfg);
+    expect(p1.actualEPGain).toBe(20);
+    expect(p1.msUntilNextDrop).toBe(3500);
+    expect(p1.nextActualEPGain).toBe(19);
+
+    const pCapped = getQuestionEpPreview('N5', 1000, 40, 50, cfg);
+    expect(pCapped.rawEPReward).toBe(20);
+    expect(pCapped.actualEPGain).toBe(10);
+
+    const pFloor = getQuestionEpPreview('N5', 35000, 15, 50, cfg);
+    expect(pFloor.actualEPGain).toBe(15);
+    expect(pFloor.msUntilNextDrop).toBeNull();
   });
 });
 
 describe('BattleEngine ATB, Queue, HELD, and State Machine', () => {
+  const zeroStartWave1 = {
+    ...WAVE_DEFINITIONS[0]!,
+    enemySlots: WAVE_DEFINITIONS[0]!.enemySlots.map((slot) => ({ ...slot, initialAtb: 0 })),
+  };
+
+  it('triggers Wave 1 opening question early (~1.7s) before allies fill ATB so skills can be used right away', () => {
+    const engine = new BattleEngine({ questionSeed: 1, config: { resolveDurationMs: 0, feedbackDurationMs: 0 } });
+    engine.startBattle('N5');
+    expect(advanceUntil(engine, () => engine.getPhase() === 'QUESTION')).toBe(true);
+    const s = engine.getSnapshot();
+    expect(s.battleElapsedMs).toBeLessThanOrEqual(2000);
+    expect(s.activeQuestion?.enemyInstanceId).toContain('ko_oni');
+  });
+
   it('advances ATB identically regardless of frame step size and freezes in stopped/paused states', () => {
-    const e50 = new BattleEngine({ questionSeed: 1, config: { resolveDurationMs: 0 } });
-    const e100 = new BattleEngine({ questionSeed: 1, config: { resolveDurationMs: 0 } });
+    const e50 = new BattleEngine({
+      questionSeed: 1,
+      waves: [zeroStartWave1],
+      config: { resolveDurationMs: 0 },
+    });
+    const e100 = new BattleEngine({
+      questionSeed: 1,
+      waves: [zeroStartWave1],
+      config: { resolveDurationMs: 0 },
+    });
     e50.startBattle('N5');
     e100.startBattle('N5');
 
@@ -172,7 +209,7 @@ describe('BattleEngine ATB, Queue, HELD, and State Machine', () => {
     expect(duringPause.realElapsedMs).toBe(beforePause.realElapsedMs);
     expect(duringPause.allies.map((a) => a.atb)).toEqual(beforePause.allies.map((a) => a.atb));
 
-    // Advance until Zora reaches COMMAND (SPD5 -> 5s total); verify ATB stops during COMMAND
+    // Advance until Zora reaches COMMAND; verify ATB stops during COMMAND
     e50.resume();
     expect(advanceUntil(e50, () => e50.getPhase() === 'COMMAND')).toBe(true);
     const atCmd = e50.getSnapshot();
@@ -184,15 +221,16 @@ describe('BattleEngine ATB, Queue, HELD, and State Machine', () => {
   });
 
   it('orders simultaneous ATB arrivals with enemy priority then slot order and prevents duplicate queuing', () => {
-    // Custom wave with enemy SPD=5 (same as Zora SPD=5 -> both hit 100 at 5000ms)
     const fastEnemy = { ...ENEMY_DEFINITIONS.ko_oni!, spd: 5 };
-    // Wave 1 has ko_oni(spd 3), karakasa(spd 4), hitodama(spd 4); karakasa(slot 1) & hitodama(slot 2) tie at 6.25s,
-    // and ko_oni(slot 0, spd 3) ties with jelrinne(slot 0, spd 3), amaterasu(slot 1, spd 3), kaisei(slot 3, spd 3) at 8.333s!
     expect(fastEnemy.spd).toBe(5);
-    const engine = new BattleEngine({ questionSeed: 7, config: { resolveDurationMs: 0, feedbackDurationMs: 0 } });
+    const engine = new BattleEngine({
+      questionSeed: 7,
+      waves: [zeroStartWave1],
+      config: { resolveDurationMs: 0, feedbackDurationMs: 0 },
+    });
     engine.startBattle('N5');
 
-    // At 3.33s Zora arrives alone -> normal attack hitodama (non-host) so ko_oni stays alive
+    // Zora arrives alone -> normal attack hitodama (non-host) so ko_oni stays alive
     expect(advanceUntil(engine, () => engine.getPhase() === 'COMMAND')).toBe(true);
     expect(engine.getSnapshot().activeActorId).toContain('zora');
     engine.chooseNormalAttack(engine.getSnapshot().enemies[2]!.instanceId);
@@ -211,7 +249,11 @@ describe('BattleEngine ATB, Queue, HELD, and State Machine', () => {
   });
 
   it('cancels target selection back to COMMAND without consuming EP or ATB', () => {
-    const engine = new BattleEngine({ questionSeed: 2, config: { resolveDurationMs: 0, feedbackDurationMs: 0 } });
+    const engine = new BattleEngine({
+      questionSeed: 2,
+      waves: [zeroStartWave1],
+      config: { resolveDurationMs: 0, feedbackDurationMs: 0 },
+    });
     engine.startBattle('N5');
 
     expect(advanceUntil(engine, () => engine.getPhase() === 'COMMAND')).toBe(true);
@@ -280,6 +322,7 @@ describe('BattleEngine ATB, Queue, HELD, and State Machine', () => {
   it('recovers from RESOLVING deterministically via step() without animation callbacks and allows EP 0 play', () => {
     const engine = new BattleEngine({
       questionSeed: 3,
+      waves: [zeroStartWave1],
       config: { initialEp: 0, resolveDurationMs: 400 },
     });
     engine.startBattle('N5');

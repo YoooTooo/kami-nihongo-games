@@ -185,7 +185,7 @@ export const WAVE_DEFINITIONS: readonly WaveDefinition[] = [
     backgroundKey: 'wave1',
     bgmKey: 'wave1',
     enemySlots: [
-      { slot: 0, enemyId: 'ko_oni', questionPriority: 1 },
+      { slot: 0, enemyId: 'ko_oni', questionPriority: 1, initialAtb: 70 },
       { slot: 1, enemyId: 'karakasa', questionPriority: 2 },
       { slot: 2, enemyId: 'hitodama', questionPriority: 3 },
     ],

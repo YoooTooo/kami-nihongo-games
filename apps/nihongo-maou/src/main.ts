@@ -12,7 +12,7 @@ import {
   type PersonalBestCommitOutcome,
   type UserPreferences,
 } from './persistence.js';
-import { calculateQuestionEp, validateQuestionPool } from './questionAdapter.js';
+import { getQuestionEpPreview, validateQuestionPool } from './questionAdapter.js';
 import { BattlefieldRenderer } from './renderer.js';
 import type {
   AllyUnitState,
@@ -86,9 +86,18 @@ class NihongoMaouApp {
   private selectedLevel: ReadingLevel = 'N5';
   private setupError: string | null = null;
   private showTutorialModal = false;
+  private showPreQuestionTutorial = false;
+  private showPostQuestionSkillCoach = false;
   private showRetireConfirm = false;
   private portraitTipDismissed = false;
   private reviewFilter: 'wrong_first' | 'all' = 'wrong_first';
+  private retryDrill: {
+    entries: AnswerLogEntry[];
+    index: number;
+    selectedChoiceId: string | null;
+    correctCount: number;
+    finished: boolean;
+  } | null = null;
   private lastCommitOutcome: PersonalBestCommitOutcome | null = null;
   private shareStatus = '';
 
@@ -116,10 +125,6 @@ class NihongoMaouApp {
       seMuted: this.prefs.seMuted,
     });
     this.engine = new BattleEngine({ level: this.selectedLevel });
-
-    if (!this.prefs.tutorialSeen) {
-      this.showTutorialModal = true;
-    }
 
     this.bindGlobalListeners();
     this.renderFull();
@@ -226,6 +231,20 @@ class NihongoMaouApp {
       }
     }
 
+    // Trigger first-time contextual tutorial right before the very first reading question!
+    if (
+      snapshot.phase === 'QUESTION' &&
+      !snapshot.paused &&
+      !this.prefs.tutorialSeen &&
+      !this.showPreQuestionTutorial &&
+      snapshot.defeatTurns === 0
+    ) {
+      this.showPreQuestionTutorial = true;
+      this.engine.pause();
+      this.renderBattleDom(this.engine.getSnapshot());
+      return;
+    }
+
     // Play SE on new resolution
     if (
       snapshot.activeResolution &&
@@ -286,6 +305,9 @@ class NihongoMaouApp {
     this.setupError = null;
     this.showRetireConfirm = false;
     this.showTutorialModal = false;
+    this.showPreQuestionTutorial = false;
+    this.showPostQuestionSkillCoach = false;
+    this.retryDrill = null;
     this.lastWaveAnnounced = -1;
     this.lastSeenResolutionActionId = -1;
     this.lastSeenFeedbackId = '';
@@ -602,19 +624,13 @@ class NihongoMaouApp {
       if (visible) toastEl.textContent = this.storyBannerText;
     }
 
-    // Update live answer EP preview while question is open
+    // Update live answer EP preview while question is open (always showing exact actualEPGain + countdown)
     if (snapshot.phase === 'QUESTION' && snapshot.activeQuestion && !snapshot.paused) {
-      const bonusEl = this.root.querySelector('#question-ep-preview');
+      const bonusEl = this.root.querySelector<HTMLElement>('#question-ep-preview');
       if (bonusEl) {
-        const preview = calculateQuestionEp(
-          snapshot.level,
-          true,
-          snapshot.activeQuestion.elapsedAnswerMs,
-          snapshot.ep,
-          snapshot.maxEp,
-          this.engine.config.questionReward,
-        );
-        bonusEl.textContent = `正解で +${preview.rawEPReward} EP（制限時間なし）`;
+        const { text, soon } = this.formatEpPreview(snapshot);
+        bonusEl.textContent = text;
+        bonusEl.classList.toggle('soon', soon);
       }
     }
 
@@ -648,6 +664,8 @@ class NihongoMaouApp {
       s.phase,
       s.paused,
       this.showRetireConfirm,
+      this.showPreQuestionTutorial,
+      this.showPostQuestionSkillCoach,
       s.waveIndex,
       s.ep,
       s.defeatTurns,
@@ -801,7 +819,9 @@ class NihongoMaouApp {
       const form = getFormDefinition(activeAlly.formId);
       const skills = this.engine.getAllySkillUsability(activeAlly.instanceId);
 
+      const showCoach = this.showPostQuestionSkillCoach && snapshot.defeatTurns >= 1;
       panel.innerHTML = `
+        ${showCoach ? '<div class="coach-hint">✨ EPがたまった！下の特殊技をタップして大技を使ってみよう！</div>' : ''}
         <div class="cmd-header">
           <span class="cmd-actor-name">▶ ${escapeHtml(form.displayName)}</span>
           <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃（EP 0）</button>
@@ -833,6 +853,7 @@ class NihongoMaouApp {
       panel.querySelectorAll<HTMLButtonElement>('[data-skill-id]').forEach((btn) => {
         btn.onclick = () => {
           this.audio.playSe('click');
+          this.showPostQuestionSkillCoach = false;
           this.engine.chooseSkill(btn.dataset.skillId!);
           this.renderBattleDom(this.engine.getSnapshot());
         };
@@ -885,6 +906,35 @@ class NihongoMaouApp {
       return;
     }
 
+    // 1.5 Pre-question first-run contextual tutorial (pauses question timer cleanly!)
+    if (this.showPreQuestionTutorial) {
+      const qEnemy = snapshot.activeQuestion?.enemyName ?? '敵';
+      container.innerHTML = `
+        <div class="overlay-backdrop">
+          <div class="modal-card modal-narrow">
+            <h3>📜 読解タイム！共有EPをためよう</h3>
+            <ul>
+              <li><strong>📜出題</strong> マークの<strong>${escapeHtml(qEnemy)}</strong>が攻撃する直前に、日本語の読解問題が1問出ます。</li>
+              <li>正解すると <strong>⚡共有EP が +15〜20</strong> たまり（不正解でも +5）、仲間の強力な<strong>特殊技</strong>を使えます！</li>
+              <li>制限時間はありません。早く答えるほど EP ボーナスが高くなります。</li>
+            </ul>
+            <div class="modal-actions">
+              <button type="button" class="btn-primary" id="start-first-question-btn">問題に挑戦する ▶</button>
+            </div>
+          </div>
+        </div>
+      `;
+      container.querySelector<HTMLButtonElement>('#start-first-question-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        this.showPreQuestionTutorial = false;
+        this.showPostQuestionSkillCoach = true;
+        this.prefs = saveUserPreferences({ tutorialSeen: true });
+        this.engine.resume();
+        this.renderBattleDom(this.engine.getSnapshot());
+      };
+      return;
+    }
+
     // 2. Pause overlay (hides reading passage while paused!)
     if (snapshot.paused) {
       container.innerHTML = `
@@ -916,14 +966,7 @@ class NihongoMaouApp {
     if ((snapshot.phase === 'QUESTION' || snapshot.phase === 'FEEDBACK') && snapshot.activeQuestion) {
       const q = snapshot.activeQuestion;
       const fb = snapshot.activeFeedback;
-      const preview = calculateQuestionEp(
-        snapshot.level,
-        true,
-        q.elapsedAnswerMs,
-        snapshot.ep,
-        snapshot.maxEp,
-        this.engine.config.questionReward,
-      );
+      const epPreview = this.formatEpPreview(snapshot);
 
       container.innerHTML = `
         <div class="overlay-backdrop">
@@ -932,9 +975,11 @@ class NihongoMaouApp {
               <div class="question-meta">
                 <span class="hud-pill wave">${snapshot.level} 読解</span>
                 <span>📜 ${escapeHtml(q.enemyName)} の「${escapeHtml(q.intendedActionName)}」直前！</span>
-                <span id="question-ep-preview" style="color:var(--accent-cyan);font-size:12px;">
-                  ${fb ? '' : `正解で +${preview.rawEPReward} EP（制限時間なし）`}
-                </span>
+                ${
+                  fb
+                    ? ''
+                    : `<span id="question-ep-preview" class="ep-preview-pill ${epPreview.soon ? 'soon' : ''}">${escapeHtml(epPreview.text)}</span>`
+                }
               </div>
               <div style="display:flex;gap:6px;">
                 <button type="button" class="icon-btn" id="q-pause-btn">⏸ 停止</button>
@@ -1146,12 +1191,43 @@ class NihongoMaouApp {
     };
   }
 
+  private formatEpPreview(snapshot: BattleSnapshot): { text: string; soon: boolean } {
+    if (!snapshot.activeQuestion) return { text: '', soon: false };
+    const p = getQuestionEpPreview(
+      snapshot.level,
+      snapshot.activeQuestion.elapsedAnswerMs,
+      snapshot.ep,
+      snapshot.maxEp,
+      this.engine.config.questionReward,
+    );
+    if (p.actualEPGain === 0) {
+      return { text: 'EP上限（50/50）', soon: false };
+    }
+    if (p.actualEPGain < p.rawEPReward) {
+      return { text: `正解で +${p.actualEPGain} EP（上限到達）`, soon: false };
+    }
+    if (p.msUntilNextDrop !== null && p.nextActualEPGain !== null) {
+      const secLeft = Math.max(1, Math.ceil(p.msUntilNextDrop / 1000));
+      return {
+        text: `正解で +${p.actualEPGain} EP（あと${secLeft}秒で+${p.nextActualEPGain}）`,
+        soon: p.msUntilNextDrop <= 2000,
+      };
+    }
+    return { text: `正解で +${p.actualEPGain} EP（時間制限なし）`, soon: false };
+  }
+
   private renderResult2Screen(snapshot: BattleSnapshot): void {
     const res = snapshot.result;
     if (!res) return;
 
     const logs = res.answerLogs;
     const wrongLogs = logs.filter((l) => !l.isCorrect);
+
+    if (this.retryDrill) {
+      this.renderWrongRetryDrill(snapshot, res.level);
+      return;
+    }
+
     const orderedLogs: readonly AnswerLogEntry[] =
       this.reviewFilter === 'wrong_first'
         ? [...wrongLogs, ...logs.filter((l) => l.isCorrect)]
@@ -1179,6 +1255,11 @@ class NihongoMaouApp {
             <button type="button" class="chip-btn ${this.reviewFilter === 'all' ? 'active' : ''}" data-filter="all">
               出題順で全問表示（${logs.length}問）
             </button>
+            ${
+              wrongLogs.length > 0
+                ? `<button type="button" class="btn-primary" style="padding:6px 14px;font-size:13px;" id="start-wrong-retry-btn">🔁 間違えた問題だけ解き直す（${wrongLogs.length}問）</button>`
+                : ''
+            }
           </div>
 
           ${emptyMessage}
@@ -1240,6 +1321,21 @@ class NihongoMaouApp {
       </main>
     `;
 
+    const wrongRetryBtn = this.root.querySelector<HTMLButtonElement>('#start-wrong-retry-btn');
+    if (wrongRetryBtn) {
+      wrongRetryBtn.onclick = () => {
+        this.audio.playSe('click');
+        this.retryDrill = {
+          entries: [...wrongLogs],
+          index: 0,
+          selectedChoiceId: null,
+          correctCount: 0,
+          finished: false,
+        };
+        this.renderResult2Screen(snapshot);
+      };
+    }
+
     this.root.querySelectorAll<HTMLButtonElement>('[data-filter]').forEach((btn) => {
       btn.onclick = () => {
         this.audio.playSe('click');
@@ -1250,6 +1346,7 @@ class NihongoMaouApp {
 
     this.root.querySelector<HTMLButtonElement>('#back-result1-btn')!.onclick = () => {
       this.audio.playSe('click');
+      this.retryDrill = null;
       this.engine.closeReview();
       this.renderFull();
     };
@@ -1258,9 +1355,149 @@ class NihongoMaouApp {
     };
     this.root.querySelector<HTMLButtonElement>('#review-title-btn')!.onclick = () => {
       this.audio.playSe('click');
+      this.retryDrill = null;
       this.engine.resetToSetup();
       this.renderFull();
     };
+  }
+
+  private renderWrongRetryDrill(snapshot: BattleSnapshot, level: ReadingLevel): void {
+    const drill = this.retryDrill;
+    if (!drill) return;
+
+    if (drill.finished) {
+      const total = drill.entries.length;
+      const allCleared = drill.correctCount === total;
+      this.root.innerHTML = `
+        <main class="result-screen">
+          <section class="result-card">
+            <div class="result-banner ${allCleared ? 'victory' : 'retire'}">
+              <h2>${allCleared ? '🎉 間違えた問題をすべて克服！' : '📖 解き直し完了！'}</h2>
+              <p style="margin:6px 0 0;font-size:15px;">正解数：<strong>${drill.correctCount} / ${total} 問</strong></p>
+            </div>
+            <div class="modal-actions">
+              ${
+                !allCleared
+                  ? '<button type="button" class="btn-primary" id="drill-again-btn">🔁 もう一度解き直す</button>'
+                  : ''
+              }
+              <button type="button" class="btn-secondary" id="drill-back-list-btn">📖 復習一覧へ戻る</button>
+              <button type="button" class="btn-secondary" id="drill-new-battle-btn">⚔ 再挑戦（${level}）</button>
+            </div>
+          </section>
+        </main>
+      `;
+      const againBtn = this.root.querySelector<HTMLButtonElement>('#drill-again-btn');
+      if (againBtn) {
+        againBtn.onclick = () => {
+          this.audio.playSe('click');
+          this.retryDrill = {
+            entries: [...drill.entries],
+            index: 0,
+            selectedChoiceId: null,
+            correctCount: 0,
+            finished: false,
+          };
+          this.renderResult2Screen(snapshot);
+        };
+      }
+      this.root.querySelector<HTMLButtonElement>('#drill-back-list-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        this.retryDrill = null;
+        this.renderResult2Screen(snapshot);
+      };
+      this.root.querySelector<HTMLButtonElement>('#drill-new-battle-btn')!.onclick = () => {
+        this.startNewBattle(level);
+      };
+      return;
+    }
+
+    const entry = drill.entries[drill.index]!;
+    const snap = entry.questionSnapshot;
+    const answered = drill.selectedChoiceId !== null;
+    const isCorrect = drill.selectedChoiceId === snap.correctChoiceId;
+    const orderedChoices = entry.displayedChoiceIds
+      .map((cid) => snap.choices.find((c) => c.id === cid))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+    this.root.innerHTML = `
+      <main class="result-screen">
+        <section class="result-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h2 style="margin:0;">🔁 誤答の解き直し（${drill.index + 1} / ${drill.entries.length}）</h2>
+            <button type="button" class="chip-btn" id="drill-exit-btn">復習一覧へ戻る</button>
+          </div>
+
+          <div class="retry-drill-card">
+            <div class="question-passage" style="margin-top:0;">${escapeHtml(snap.passage)}</div>
+            <div class="question-prompt">Q. ${escapeHtml(snap.prompt)}</div>
+            <div class="choice-grid">
+              ${orderedChoices
+                .map((c, idx) => {
+                  let cls = 'choice-btn';
+                  if (answered) {
+                    if (c.id === snap.correctChoiceId) cls += ' correct';
+                    else if (c.id === drill.selectedChoiceId) cls += ' wrong';
+                  }
+                  return `<button type="button" class="${cls}" data-drill-choice="${c.id}" ${answered ? 'disabled' : ''}>${idx + 1}. ${escapeHtml(c.text)}</button>`;
+                })
+                .join('')}
+            </div>
+
+            ${
+              answered
+                ? `
+                  <div class="feedback-strip ${isCorrect ? 'ok' : 'ng'}">
+                    <div>
+                      <strong>${isCorrect ? '⭕ 正解！バッチリ覚えました！' : '✕ 惜しい！解説を確認しよう'}</strong>
+                      <div style="font-size:12.5px;font-weight:500;margin-top:4px;">💡 ${escapeHtml(snap.explanation)}</div>
+                      ${
+                        snap.optionalTranslation
+                          ? `<div style="font-size:11.5px;font-weight:400;opacity:0.85;margin-top:3px;">EN: ${escapeHtml(snap.optionalTranslation)}</div>`
+                          : ''
+                      }
+                    </div>
+                    <button type="button" class="btn-primary" style="padding:8px 16px;font-size:13px;" id="drill-next-btn">
+                      ${drill.index + 1 < drill.entries.length ? '次の問題 ▶' : '結果を見る ▶'}
+                    </button>
+                  </div>
+                `
+                : ''
+            }
+          </div>
+        </section>
+      </main>
+    `;
+
+    this.root.querySelector<HTMLButtonElement>('#drill-exit-btn')!.onclick = () => {
+      this.audio.playSe('click');
+      this.retryDrill = null;
+      this.renderResult2Screen(snapshot);
+    };
+
+    if (!answered) {
+      this.root.querySelectorAll<HTMLButtonElement>('[data-drill-choice]').forEach((btn) => {
+        btn.onclick = () => {
+          const picked = btn.dataset.drillChoice!;
+          const ok = picked === snap.correctChoiceId;
+          this.audio.playSe(ok ? 'correct' : 'hit');
+          drill.selectedChoiceId = picked;
+          if (ok) drill.correctCount += 1;
+          this.renderWrongRetryDrill(snapshot, level);
+        };
+      });
+    } else {
+      this.root.querySelector<HTMLButtonElement>('#drill-next-btn')!.onclick = () => {
+        this.audio.playSe('click');
+        if (drill.index + 1 < drill.entries.length) {
+          drill.index += 1;
+          drill.selectedChoiceId = null;
+        } else {
+          drill.finished = true;
+        }
+        this.renderWrongRetryDrill(snapshot, level);
+      };
+    }
   }
 
   private portraitTipHtml(): string {

@@ -1113,6 +1113,44 @@ button:disabled {
   font-style: italic;
 }
 
+.coach-hint {
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.22), rgba(86, 207, 225, 0.16));
+  border: 1px solid var(--accent-gold);
+  color: #fff6d6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ep-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(86, 207, 225, 0.16);
+  border: 1px solid rgba(86, 207, 225, 0.45);
+  color: #9beeff;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ep-preview-pill.soon {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+
+.retry-drill-card {
+  background: var(--bg-card);
+  border: 2px solid var(--accent-cyan);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 0;
+}
+
 .share-status {
   text-align: center;
   font-size: 12px;

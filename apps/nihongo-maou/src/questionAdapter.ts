@@ -116,6 +116,35 @@ export function calculateQuestionEp(
   return { rawEPReward, actualEPGain };
 }
 
+export interface EpPreviewResult extends EpCalculationResult {
+  readonly msUntilNextDrop: number | null;
+  readonly nextActualEPGain: number | null;
+}
+
+export function getQuestionEpPreview(
+  level: ReadingLevel,
+  answerMs: number,
+  currentEp: number,
+  maxEp: number,
+  rewardConfig: QuestionRewardConfig,
+): EpPreviewResult {
+  const safeAnswerMs = Math.max(0, Number.isFinite(answerMs) ? answerMs : 0);
+  const current = calculateQuestionEp(level, true, safeAnswerMs, currentEp, maxEp, rewardConfig);
+  const baseSec = level === 'N4' ? rewardConfig.n4BaseSec : rewardConfig.n5BaseSec;
+  const stepMs = (baseSec / 5) * 1000;
+  const penalty = Math.floor(safeAnswerMs / stepMs);
+
+  if (current.rawEPReward <= rewardConfig.minCorrectEp) {
+    return { ...current, msUntilNextDrop: null, nextActualEPGain: null };
+  }
+
+  const nextThresholdMs = (penalty + 1) * stepMs;
+  const msUntilNextDrop = Math.max(0, nextThresholdMs - safeAnswerMs);
+  const nextRaw = Math.max(rewardConfig.minCorrectEp, current.rawEPReward - 1);
+  const nextActualEPGain = Math.min(nextRaw, Math.max(0, maxEp - currentEp));
+  return { ...current, msUntilNextDrop, nextActualEPGain };
+}
+
 /**
  * Independent question deck and grading adapter.
  * Uses its own SeededRandom instance decoupled from combat logic.

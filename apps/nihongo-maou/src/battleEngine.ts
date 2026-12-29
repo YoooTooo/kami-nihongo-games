@@ -1447,7 +1447,7 @@ export class BattleEngine {
         questionPriority: slotDef.questionPriority,
         hp: def.maxHp,
         maxHp: def.maxHp,
-        atb: 0,
+        atb: Math.max(0, Math.min(99, slotDef.initialAtb ?? 0)),
         readyState: 'CHARGING',
         alive: true,
         statuses: [],
