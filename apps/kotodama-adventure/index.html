@@ -23,8 +23,29 @@ button{font:inherit;background:#ffc94a;color:#241a35;border:2px solid #fff4cd;bo
 button:active{transform:translateY(.25cqw)}
 button:disabled{cursor:default;opacity:.55}
 button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
-.top-controls{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:4;display:flex;gap:8px}
+.top-controls{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:6;display:flex;gap:8px}
 .top-controls button{width:42px;height:42px;min-height:42px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:#123446e6;color:#fff8df;border:2px solid #fff4cd;box-shadow:0 3px #080711;font-size:18px}
+.top-controls button.active{background:#ffc94a;color:#171526}
+
+/* Non-blocking real-time Developer Tuning Panel */
+#devPanel{position:absolute;top:max(58px,calc(env(safe-area-inset-top) + 48px));right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));width:min(310px,86vw);z-index:7;background:#131122ee;border:2px solid #ffe08a;border-radius:10px;box-shadow:0 8px 28px #05040d;display:flex;flex-direction:column;font-size:12px;text-align:left;overflow:hidden;backdrop-filter:blur(6px)}
+.dev-head{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#201b38;border-bottom:1px solid #594d7c;color:#ffe08a}
+.dev-head-actions{display:flex;gap:4px}
+.dev-mini,.dev-chip{margin:0;padding:3px 7px;min-height:24px;font-size:11px;border-radius:5px;border:1px solid #7c6ea3;background:#2a2447;color:#fff4cd;box-shadow:none}
+.dev-chip.preset{border-color:#ffe08a88;background:#352b54}
+.dev-telemetry{padding:5px 10px;background:#0c0a18;color:#8ef5bd;font:600 10.5px ui-monospace,monospace;border-bottom:1px solid #352d52;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-tools{padding:7px 10px;display:grid;gap:6px;border-bottom:1px solid #3d345c;background:#19152d}
+.dev-stage-bar{font-size:11px;color:#cfc5e3}
+.dev-btn-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.dev-inline-label{font-size:10.5px;color:#bfb5d8;margin-right:2px}
+.dev-body{flex:1;overflow-y:auto;padding:6px 10px 12px}
+.dev-body details{margin-bottom:6px;border:1px solid #3c335c;border-radius:6px;background:#1b1730}
+.dev-body summary{padding:5px 8px;cursor:pointer;color:#ffe49e;font-size:11.5px;list-style:none}
+.dev-body summary::-webkit-details-marker{display:none}
+.dev-slider-row{display:block;padding:4px 8px 6px;border-top:1px solid #2b2447}
+.dev-slider-top{display:flex;justify-content:space-between;font-size:11px;color:#e7dff8;margin-bottom:2px}
+.dev-slider-val{color:#8be9fd;font-family:ui-monospace,monospace}
+.dev-slider-row input[type="range"]{width:100%;margin:0;accent-color:#ffc94a;cursor:pointer}
 .puz-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8cqw;margin:1cqw 0}
 .puz-grid-4{grid-template-columns:repeat(4,1fr)}
 .puz-btn{background:#fff7df;color:#241a35;font-size:2.1cqw;padding:1cqw}
@@ -120,9 +141,11 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 <main>
 <canvas width="960" height="540"></canvas>
 <div class="top-controls">
+  <button id="devToggle" type="button" aria-label="Toggle Game Feel Tuner" aria-pressed="false" title="Game Feel Tuner (Tab)">⚙</button>
   <button id="fullscreen" type="button" aria-label="Toggle fullscreen" hidden>⛶</button>
   <button id="mute" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
 </div>
+<aside id="devPanel" hidden aria-label="Developer Game Feel Tuning Panel"></aside>
 <div id="pad">
   <div class="pad-group">
     <button type="button" data-action="left">◀</button>
@@ -142,6 +165,7 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
   <p id="help" class="sub">Move ← → / A D · Jump Space / W (Hold in air to Fly) · Attack J (Hold or K for Power) · E / ↑ Interact</p>
   <div>
     <button id="play" disabled>Play Stage 1</button>
+    <button id="playLab" class="secondary" disabled>🧪 Feel Test Stage</button>
     <button id="openCol" class="secondary">Collection</button>
   </div>
 </article></section>

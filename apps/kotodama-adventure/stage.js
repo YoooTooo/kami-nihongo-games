@@ -207,6 +207,122 @@ export const STAGES = [
   },
 ]
 
+export const TEST_STAGE = {
+  id: 'stage-feel-lab',
+  isTestStage: true,
+  name: 'Game Feel Test Gym',
+  jaName: '操作感テストステージ',
+  subtitle: 'Test accel, skid brake, variable jump, coyote/buffer, air control & combat feel',
+  length: 4240,
+  minY: -220,
+  maxY: 700,
+  pitY: 690,
+  spawn: { x: 80, y: 444 },
+  goal: { x: 4060, y: 444 },
+  checkpoints: [
+    { id: 'lab-cp-start', x: 80, y: 444 },
+    { id: 'lab-cp-jump', x: 1020, y: 444 },
+    { id: 'lab-cp-coyote', x: 1730, y: 444 },
+    { id: 'lab-cp-combat', x: 3160, y: 444 },
+  ],
+  // [x, top, width, height, style?]
+  terrain: [
+    // Zone 1: Flat Accel / Decel / Turn-Brake Runway
+    [0, 444, 960, 180, 'stone'],
+    // Zone 2: Variable Jump Height Staircase (+56, +100, +144)
+    [960, 444, 740, 180, 'stone'],
+    [1080, 388, 120, 22, 'wood'],
+    [1250, 344, 130, 22, 'wood'],
+    [1430, 300, 150, 22, 'wood'],
+    // High drop platform to test heavy landing squash & dust
+    [1480, 190, 130, 22, 'wood'],
+    // Zone 3: Coyote Time & Jump Buffer Gap Gauntlet (with safe recovery floor below)
+    [1700, 444, 160, 180, 'stone'],
+    [1980, 444, 140, 36, 'wood'],
+    [2255, 444, 140, 36, 'wood'],
+    [2545, 444, 160, 180, 'stone'],
+    [1860, 560, 685, 80, 'stone'],
+    [2475, 502, 70, 20, 'wood'],
+    // Zone 4: Air Control & Flight Pillar Course
+    [2705, 444, 420, 180, 'stone'],
+    [2770, 336, 110, 22, 'wood'],
+    [2930, 244, 120, 22, 'wood'],
+    [2770, 144, 130, 22, 'cloud'],
+    [2960, 56, 180, 24, 'cloud'],
+    // Zone 5: Combat Feel Arena (Hitstop / Knockback / Screen Shake / All Forms)
+    [3125, 444, 1115, 180, 'stone'],
+    [3250, 352, 130, 22, 'wood'],
+    [3450, 352, 130, 22, 'wood'],
+  ],
+  decor: [
+    ['andon', 200, 444, 72],
+    ['andon', 400, 444, 72],
+    ['andon', 600, 444, 72],
+    ['andon', 800, 444, 72],
+    ['sakura', 1620, 444, 180],
+    ['kasa-cloud', 2840, 146, 84],
+    ['balloon', 3050, 58, 86],
+    ['andon', 3200, 444, 76],
+    ['andon', 3920, 444, 76],
+  ],
+  hints: [
+    {
+      id: 'lab-hint-run',
+      x: 150,
+      y: 444,
+      title: '1. 移動・慣性・急停止ブレーキ',
+      ja: '左右に走って急反転してみよう！加速・減速・切り返しブレーキと砂埃を確認。',
+      en: 'Run & reverse quickly to feel acceleration, deceleration inertia, skid braking, and dust!',
+    },
+    {
+      id: 'lab-hint-jump',
+      x: 1020,
+      y: 444,
+      title: '2. 可変ジャンプ・着地演出',
+      ja: '短押し小ジャンプと長押し大ジャンプを打ち分けよう！高所着地の伸縮も確認。',
+      en: 'Compare short tap vs full hold jump heights, apex hang-time, and squash/stretch landings!',
+    },
+    {
+      id: 'lab-hint-coyote',
+      x: 1780,
+      y: 444,
+      title: '3. コヨーテタイム & 先行入力',
+      ja: '足場の端を飛び出した直後のジャンプと、着地直前の先行入力を試そう！',
+      en: 'Test jumping just after leaving a ledge (coyote time) and pressing Jump just before landing (buffer)!',
+    },
+    {
+      id: 'lab-hint-combat',
+      x: 3180,
+      y: 444,
+      title: '4. 戦闘手応えアリーナ',
+      ja: '攻撃でヒットストップ・ノックバック・画面振動を確認！上の足場で覚醒形態も試せます。',
+      en: 'Test hitstop, enemy knockback, and screen shake! Grab relics above or open ⚙ Tune to switch forms & respawn enemies.',
+    },
+  ],
+  riddles: [],
+  breakables: [
+    { id: 'lab-brk-crate', kind: 'crate', x: 3680, y: 396, w: 48, h: 48, requiredBreakPower: 1, requiredHint: 'Attack (J / ATK)' },
+    { id: 'lab-brk-rock', kind: 'rock', x: 3760, y: 384, w: 52, h: 60, requiredBreakPower: 2, requiredHint: 'Amaterasu or higher' },
+    { id: 'lab-brk-seal', kind: 'seal', x: 3845, y: 378, w: 54, h: 66, requiredBreakPower: 3, requiredHint: 'Goddess Amaterasu' },
+  ],
+  blocks: [],
+  // Relics placed on low platforms for instant form testing (no collectibles so save isn't polluted)
+  collections: [],
+  testPickups: [
+    { id: 'lab-pk-mirror', itemId: 'relic-mirror', x: 3315, y: 314 },
+    { id: 'lab-pk-magatama', itemId: 'relic-magatama', x: 3515, y: 314 },
+    { id: 'lab-pk-dango', itemId: 'heal-dango', x: 3220, y: 406 },
+  ],
+  enemies: [
+    { id: 'lab-en-oni-1', enemyTypeId: 'oni', x: 3340, y: 444, minX: 3230, maxX: 3540 },
+    { id: 'lab-en-flame-1', enemyTypeId: 'kegare-flame', x: 3480, y: 444, minX: 3320, maxX: 3640 },
+    { id: 'lab-en-kara-1', enemyTypeId: 'karakasa', x: 3560, y: 444, minX: 3420, maxX: 3660 },
+    { id: 'lab-en-horn-1', enemyTypeId: 'kegare-horn', x: 3610, y: 444, minX: 3350, maxX: 3670 },
+    { id: 'lab-en-hito-1', enemyTypeId: 'hitodama', x: 3460, y: 260, minX: 3280, maxX: 3660 },
+  ],
+}
+
+export const ALL_STAGES = [...STAGES, TEST_STAGE]
 export const stage = STAGES[0]
 
 export function validateStage(st, questionsMap){

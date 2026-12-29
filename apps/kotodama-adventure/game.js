@@ -1,20 +1,25 @@
 import { ALL_ITEMS, COLLECTIBLE_CATALOG, COLLECTIBLE_IDS, ENEMY_TYPES, FORMS } from './data.js'
-import { config as c, STAGES, validateStage } from './stage.js'
+import { ALL_STAGES, config as c, STAGES, TEST_STAGE, validateStage } from './stage.js'
 import { draw, getItemIconDataUrl } from './render.js'
 import { sfx } from './audio.js'
 import { createSaveStore } from './save.js'
 import { renderPuzzleModal } from './puzzles.js'
+import { createPhysicsState } from './physics.js'
+import { createDevPanel } from './devpanel.js'
 
 const el = id => document.getElementById(id)
 const canvas = document.querySelector('canvas')
 const held = new Map()
 const questions = new Map()
-const stage = STAGES[0]
+const physics = createPhysicsState()
+let stage = STAGES[0]
 
 let mode = 'title' // title | playing | impact | quiz | hint | clear | collection
 let previousMode = 'title'
-let player, blocks, breakables, pickups, enemies, projectiles, effects, solids
-let camera = { x: 0, y: 0 }
+let player, blocks, breakables, pickups, enemies, projectiles, effects, particles, solids
+let camera = { x: 0, y: 0, lookX: 0, focusY: 0, shakeX: 0, shakeY: 0 }
+let shakeState = { remaining: 0, duration: 0, mag: 0 }
+let hitstopRemaining = 0
 let checkpoint = stage.checkpoints[0]
 let activatedCheckpoints = new Set([stage.checkpoints[0].id])
 let collectedPlacements = new Set()
@@ -30,8 +35,12 @@ let attackHeldSince = 0
 let attackCooldownUntil = 0
 let impactTimer = 0
 let respawnFlash = 0
+let lastSkidSfx = 0
+let lastSkidDust = 0
+let lastFootDust = 0
 let toast = null
 let activeContext = null // { type: 'hint'|'goal', data, label }
+let devPanel = null
 
 function showToast(text, color = '#ffe27a', durationMs = 2200){
   toast = { text, color, until: performance.now() + durationMs }
@@ -79,9 +88,163 @@ function rebuildSolids(){
   solids = [...terrainSolids, ...blocks, ...activeBreakables]
 }
 
-function resetStage(targetMode = 'playing'){
+function approach(current, target, maxDelta){
+  if(current < target) return Math.min(target, current + maxDelta)
+  if(current > target) return Math.max(target, current - maxDelta)
+  return target
+}
+
+function triggerHitstop(ms){
+  if(!ms || ms <= 0) return
+  hitstopRemaining = Math.max(hitstopRemaining, ms / 1000)
+}
+
+function triggerShake(mag, durationMs = physics.shakeDurationMs){
+  if(!mag || mag <= 0 || !durationMs || durationMs <= 0) return
+  if(mag >= shakeState.mag || shakeState.remaining <= 0){
+    shakeState.mag = mag
+    shakeState.duration = durationMs / 1000
+    shakeState.remaining = durationMs / 1000
+  }
+}
+
+function applySquash(sx, sy){
+  if(!player) return
+  const strength = physics.squashStretch
+  if(strength <= 0) return
+  player.scaleX = 1 + (sx - 1) * strength
+  player.scaleY = 1 + (sy - 1) * strength
+}
+
+function spawnDust(x, y, count, spreadVx, upVy, color = '#f2e8d2'){
+  const mult = physics.dustIntensity
+  if(mult <= 0) return
+  const n = Math.max(1, Math.round(count * mult))
+  for(let i = 0; i < n; i++){
+    if(particles.length > 140) particles.shift()
+    const life = 0.22 + Math.random() * 0.2
+    particles.push({
+      kind: 'dust',
+      x: x + (Math.random() - 0.5) * 14,
+      y: y - Math.random() * 4,
+      vx: (Math.random() - 0.5) * spreadVx,
+      vy: -Math.random() * upVy - 14,
+      gravity: 160,
+      drag: 4.5,
+      size: 3.5 + Math.random() * 3.5,
+      color,
+      life,
+      maxLife: life,
+      alpha: 0.72,
+    })
+  }
+}
+
+function spawnLandingDust(x, y, strength){
+  const mult = physics.dustIntensity
+  if(mult <= 0) return
+  const pairs = Math.max(1, Math.round((2 + strength * 4) * mult))
+  for(let i = 0; i < pairs; i++){
+    for(const side of [-1, 1]){
+      if(particles.length > 140) particles.shift()
+      const life = 0.22 + Math.random() * 0.2
+      particles.push({
+        kind: 'dust',
+        x: x + side * (4 + Math.random() * 8),
+        y: y - 2,
+        vx: side * (55 + Math.random() * 95) * (0.6 + strength * 0.65),
+        vy: -(20 + Math.random() * 55) * (0.5 + strength * 0.7),
+        gravity: 200,
+        drag: 5.5,
+        size: 3.5 + strength * 3 + Math.random() * 2,
+        color: '#f5ecd8',
+        life,
+        maxLife: life,
+        alpha: 0.78,
+      })
+    }
+  }
+}
+
+function spawnHitSparks(x, y, dir = 1, color = '#ffe885', count = 8){
+  for(let i = 0; i < count; i++){
+    if(particles.length > 140) particles.shift()
+    const angle = (Math.random() - 0.5) * 1.6 + (dir >= 0 ? 0 : Math.PI)
+    const speed = 150 + Math.random() * 240
+    const life = 0.14 + Math.random() * 0.14
+    particles.push({
+      kind: 'spark',
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 35,
+      gravity: 340,
+      drag: 4,
+      size: 2.5 + Math.random() * 2,
+      color: i % 2 ? '#ffffff' : color,
+      life,
+      maxLife: life,
+      alpha: 1,
+    })
+  }
+}
+
+function spawnDebris(x, y, colorA = '#c9935b', colorB = '#6a5f78', count = 10){
+  for(let i = 0; i < count; i++){
+    if(particles.length > 140) particles.shift()
+    const life = 0.35 + Math.random() * 0.3
+    particles.push({
+      kind: 'debris',
+      x: x + (Math.random() - 0.5) * 24,
+      y: y + (Math.random() - 0.5) * 24,
+      vx: (Math.random() - 0.5) * 260,
+      vy: -120 - Math.random() * 220,
+      gravity: 980,
+      drag: 1.2,
+      size: 5 + Math.random() * 5,
+      color: i % 2 ? colorA : colorB,
+      life,
+      maxLife: life,
+      alpha: 0.95,
+    })
+  }
+}
+
+function spawnStageEnemies(){
+  enemies = stage.enemies.map((e, i) => {
+    const spec = ENEMY_TYPES[e.enemyTypeId]
+    return {
+      ...e,
+      w: spec.w,
+      h: spec.h,
+      x: e.x,
+      y: spec.behavior === 'float' ? e.y : e.y - spec.h,
+      baseY: e.y,
+      vy: 0,
+      kbVx: 0,
+      kbVy: 0,
+      dir: i % 2 ? -1 : 1,
+      hp: spec.hp,
+      purified: false,
+      purifyStart: 0,
+      purifyDuration: 540,
+      hitUntil: 0,
+      hopTimer: spec.hopDelay || 0.8,
+      chargeState: 'patrol',
+      chargeTimer: 0,
+      seed: i * 1.37,
+    }
+  })
+}
+
+function resetStage(targetMode = 'playing', stageId = stage.id){
+  const foundStage = ALL_STAGES.find(s => s.id === stageId)
+  if(foundStage) stage = foundStage
+
   clearTimeout(impactTimer)
   impactTimer = 0
+  hitstopRemaining = 0
+  shakeState = { remaining: 0, duration: 0, mag: 0 }
   const lux = FORMS.lux
   player = {
     x: stage.spawn.x,
@@ -93,6 +256,12 @@ function resetStage(targetMode = 'playing'){
     right: true,
     standing: true,
     walk: false,
+    skidding: false,
+    jumpedThisAir: false,
+    moveState: 'GROUND',
+    scaleX: 1,
+    scaleY: 1,
+    lean: 0,
     form: 'lux',
     hearts: c.maxHearts,
     flightGauge: lux.flightCapacity,
@@ -113,38 +282,28 @@ function resetStage(targetMode = 'playing'){
     hit: undefined,
   }))
   breakables = stage.breakables.map(b => ({ ...b, broken: false, shakeUntil: 0 }))
-  pickups = stage.collections.map(col => ({
-    id: col.placementId,
-    placementId: col.placementId,
-    itemId: col.itemId,
-    x: col.x,
-    y: col.y,
-    taken: false,
-  }))
-  enemies = stage.enemies.map((e, i) => {
-    const spec = ENEMY_TYPES[e.enemyTypeId]
-    return {
-      ...e,
-      w: spec.w,
-      h: spec.h,
-      x: e.x,
-      y: spec.behavior === 'float' ? e.y : e.y - spec.h,
-      baseY: e.y,
-      vy: 0,
-      dir: i % 2 ? -1 : 1,
-      hp: spec.hp,
-      purified: false,
-      purifyStart: 0,
-      purifyDuration: 540,
-      hitUntil: 0,
-      hopTimer: spec.hopDelay || 0.8,
-      chargeState: 'patrol',
-      chargeTimer: 0,
-      seed: i * 1.37,
-    }
-  })
+  pickups = [
+    ...stage.collections.map(col => ({
+      id: col.placementId,
+      placementId: col.placementId,
+      itemId: col.itemId,
+      x: col.x,
+      y: col.y,
+      taken: false,
+    })),
+    ...(stage.testPickups || []).map(tp => ({
+      id: tp.id,
+      placementId: null,
+      itemId: tp.itemId,
+      x: tp.x,
+      y: tp.y,
+      taken: false,
+    })),
+  ]
+  spawnStageEnemies()
   projectiles = []
   effects = []
+  particles = []
   checkpoint = stage.checkpoints[0]
   activatedCheckpoints = new Set([checkpoint.id])
   collectedPlacements = new Set()
@@ -155,22 +314,24 @@ function resetStage(targetMode = 'playing'){
   activeBlock = null
   activePuzzle = null
   coyote = jumpBuffer = attackCooldownUntil = respawnFlash = 0
+  lastSkidSfx = lastSkidDust = lastFootDust = 0
   toast = null
   activeContext = null
   rebuildSolids()
-  updateCamera(true)
+  updateCamera(0, true)
   setScreen(targetMode)
 }
 
 function renderTitleStageList(){
-  const rec = saveStore.getStageRecord(stage.id)
+  const mainStage = STAGES[0]
+  const rec = saveStore.getStageRecord(mainStage.id)
   const snap = saveStore.getSnapshot()
   const status = rec.perfect
     ? '<span class="badge perfect">★ PERFECT</span>'
     : rec.cleared
       ? '<span class="badge cleared">CLEAR</span>'
       : '<span class="badge">NEW</span>'
-  el('stageMeta').innerHTML = `${stage.name} (${stage.jaName}) ${status} · Best ${rec.bestCollected}/${stage.collections.length} · Collection ${snap.discoveredItemIds.length}/${COLLECTIBLE_IDS.length}`
+  el('stageMeta').innerHTML = `${mainStage.name} (${mainStage.jaName}) ${status} · Best ${rec.bestCollected}/${mainStage.collections.length} · Collection ${snap.discoveredItemIds.length}/${COLLECTIBLE_IDS.length}`
 }
 
 function renderCollectionModal(){
@@ -346,6 +507,14 @@ function openHint(h){
 
 function finishStage(){
   sfx.clear()
+  if(stage.isTestStage){
+    el('clearHeading').textContent = '🧪 TEST GYM COMPLETE!'
+    el('score').textContent = `Final Form: ${FORMS[player.form].name} · Stage 1 save data is untouched`
+    el('clearIcons').replaceChildren()
+    setScreen('clear')
+    return
+  }
+
   const collectedIds = [...collectedPlacements]
   const total = stage.collections.length
   const perfect = collectedIds.length >= total
@@ -386,6 +555,7 @@ function startAttack(kind, now){
   const form = FORMS[player.form]
   const skill = form.skills[kind] || form.skills.normal
   player.attack = {
+    kind,
     skill,
     start: now,
     end: now + skill.duration * 1000,
@@ -393,7 +563,13 @@ function startAttack(kind, now){
     firedProjectile: false,
   }
   attackCooldownUntil = now + skill.cooldown * 1000
-  if(skill.dashSpeed) player.vx = (player.right ? 1 : -1) * skill.dashSpeed
+  if(skill.dashSpeed){
+    player.vx = (player.right ? 1 : -1) * skill.dashSpeed * physics.moveSpeedScale
+    applySquash(1.16, 0.88)
+    spawnDust(player.x + player.w / 2, player.y + player.h, 5, 90, 45, '#ffe89e')
+  }else{
+    applySquash(1.08, 0.94)
+  }
   if(kind === 'special') sfx.special()
   else sfx.attack()
 }
@@ -411,7 +587,11 @@ function hurtPlayer(sourceX, now){
   player.hurtUntil = now + 260
   player.flying = false
   player.vy = -340
-  player.vx = (player.x + player.w / 2 < sourceX ? -1 : 1) * 240
+  player.vx = (player.x + player.w / 2 < sourceX ? -1 : 1) * 260
+  applySquash(0.84, 1.18)
+  triggerHitstop(Math.max(40, physics.hitstopMs * 1.1))
+  triggerShake(physics.shakeIntensity * 1.35, physics.shakeDurationMs * 1.2)
+  spawnHitSparks(player.x + player.w / 2, player.y + player.h / 2, player.vx >= 0 ? 1 : -1, '#ff7b89', 9)
   sfx.hurt()
 
   if(player.hearts <= 0){
@@ -429,6 +609,11 @@ function respawnAtCheckpoint(now, message){
     vy: 0,
     standing: true,
     walk: false,
+    skidding: false,
+    jumpedThisAir: false,
+    scaleX: 1,
+    scaleY: 1,
+    lean: 0,
     flying: false,
     canFlyThisAir: false,
     hearts: c.maxHearts,
@@ -444,47 +629,135 @@ function respawnAtCheckpoint(now, message){
 
 function hitBreakable(br, power, now){
   if(br.broken) return
+  const cx = br.x + br.w / 2
+  const cy = br.y + br.h / 2
   if(power >= br.requiredBreakPower){
     br.broken = true
     rebuildSolids()
     sfx.breakObj()
-    addEffect(br.x + br.w / 2, br.y + br.h / 2, '#ffd166', '#c4a8ff', 420)
+    triggerHitstop(physics.hitstopMs * 1.35)
+    triggerShake(physics.shakeIntensity * 1.35, physics.shakeDurationMs * 1.25)
+    addEffect(cx, cy, '#ffd166', '#c4a8ff', 420)
+    spawnDebris(cx, cy, br.kind === 'crate' ? '#c9884f' : '#8d819e', br.kind === 'seal' ? '#ffe478' : '#4a4359', 12)
     showToast('Path opened!', '#8ef5bd', 1400)
   }else{
     br.shakeUntil = now + 260
+    triggerShake(Math.min(4, physics.shakeIntensity * 0.45), 90)
     sfx.lock()
     showToast(br.requiredHint, '#ffcf86', 2200)
   }
 }
 
-function damageEnemy(en, damage, now){
+function damageEnemy(en, damage, now, opts = {}){
   if(en.purified) return
   en.hp -= damage
   en.hitUntil = now + 260
-  if(en.hp <= 0){
+
+  const cx = en.x + en.w / 2
+  const cy = en.y + en.h / 2
+  const knockDir = opts.dir ?? (cx >= player.x + player.w / 2 ? 1 : -1)
+  const knockScale = opts.knockScale ?? 1
+  const spec = ENEMY_TYPES[en.enemyTypeId]
+
+  // Apply knockback velocity to enemy
+  en.kbVx = knockDir * physics.enemyKnockbackX * knockScale
+  if(spec.behavior !== 'float'){
+    en.kbVy = physics.enemyKnockbackY * knockScale
+  }
+  if(en.chargeState === 'windup'){
+    en.chargeState = 'patrol'
+    en.chargeTimer = 0
+  }
+
+  // Subtle melee recoil on attacker for crisp contact weight
+  if(opts.melee && physics.attackerRecoilX > 0){
+    player.vx = -knockDir * physics.attackerRecoilX
+  }
+
+  const killed = en.hp <= 0
+  triggerHitstop(physics.hitstopMs * (killed ? 1.4 : 1.0))
+  triggerShake(
+    physics.shakeIntensity * (killed ? 1.25 : opts.heavy ? 1.25 : 1.0),
+    physics.shakeDurationMs * (killed ? 1.15 : 1.0),
+  )
+  spawnHitSparks(cx, cy, knockDir, killed ? '#8ef5bd' : '#ffe885', killed ? 12 : 8)
+
+  if(killed){
     en.purified = true
     en.purifyStart = now
     sfx.purify()
-    addEffect(en.x + en.w / 2, en.y + en.h / 2, '#8ef5bd', '#ffe89e', 420)
+    addEffect(cx, cy, '#8ef5bd', '#ffe89e', 420)
   }else{
+    sfx.hitImpact()
     sfx.stomp()
   }
 }
 
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
 
-function updateCamera(snap = false){
-  const anchorX = canvas.width < 640 ? 0.30 : 0.40
-  const targetX = Math.max(0, Math.min(stage.length - canvas.width, player.x - canvas.width * anchorX))
+function updateShake(dt){
+  if(shakeState.remaining > 0){
+    shakeState.remaining = Math.max(0, shakeState.remaining - dt)
+    const decay = shakeState.duration > 0 ? shakeState.remaining / shakeState.duration : 0
+    const amp = shakeState.mag * decay * decay
+    camera.shakeX = (Math.random() * 2 - 1) * amp
+    camera.shakeY = (Math.random() * 2 - 1) * amp
+  }else{
+    camera.shakeX = 0
+    camera.shakeY = 0
+  }
+}
+
+function updateParticles(dt){
+  for(let i = particles.length - 1; i >= 0; i--){
+    const pt = particles[i]
+    pt.life -= dt
+    if(pt.life <= 0){
+      particles.splice(i, 1)
+      continue
+    }
+    pt.vx *= Math.exp(-(pt.drag || 0) * dt)
+    pt.vy += (pt.gravity || 0) * dt
+    pt.x += pt.vx * dt
+    pt.y += pt.vy * dt
+  }
+}
+
+function updateCamera(dt = 1 / 60, snap = false){
+  const anchorX = canvas.width < 640 ? 0.34 : 0.42
+  const desiredLook = (player.right ? 1 : -1) * physics.camLookaheadX
+  if(snap){
+    camera.lookX = desiredLook
+  }else{
+    const lookAlpha = 1 - Math.exp(-physics.camLookaheadSmooth * dt)
+    camera.lookX += (desiredLook - camera.lookX) * lookAlpha
+  }
+
+  const rawTargetX = player.x + player.w / 2 + camera.lookX - canvas.width * anchorX
+  const targetX = Math.max(0, Math.min(Math.max(0, stage.length - canvas.width), rawTargetX))
+
   const anchorY = 0.62
   const maxCamY = Math.max(stage.minY, stage.maxY - canvas.height)
-  const targetY = Math.max(stage.minY, Math.min(maxCamY, player.y - canvas.height * anchorY))
+  const playerFocusY = player.y - canvas.height * anchorY
+  if(snap){
+    camera.focusY = playerFocusY
+  }else{
+    const dy = playerFocusY - camera.focusY
+    const dz = physics.camDeadzoneY
+    if(Math.abs(dy) > dz){
+      camera.focusY += dy > 0 ? dy - dz : dy + dz
+    }
+  }
+  const targetY = Math.max(stage.minY, Math.min(maxCamY, camera.focusY))
+
   if(snap){
     camera.x = targetX
     camera.y = targetY
   }else{
-    camera.x += (targetX - camera.x) * 0.16
-    camera.y += (targetY - camera.y) * 0.14
+    const alphaX = 1 - Math.exp(-physics.camSmoothX * dt)
+    const alphaY = 1 - Math.exp(-physics.camSmoothY * dt)
+    camera.x += (targetX - camera.x) * alphaX
+    camera.y += (targetY - camera.y) * alphaY
   }
 }
 
@@ -513,6 +786,16 @@ function checkJumpRiddles(now){
 }
 
 function step(dt, now){
+  updateShake(dt)
+  updateParticles(dt)
+
+  // Hitstop freezes world physics briefly while keeping shake & sparks vibrant
+  if(hitstopRemaining > 0){
+    hitstopRemaining = Math.max(0, hitstopRemaining - dt)
+    updateCamera(dt, false)
+    return
+  }
+
   const p = player
   const form = FORMS[p.form]
   const wasStanding = p.standing
@@ -520,17 +803,30 @@ function step(dt, now){
   const dir = Number(actions.includes('right')) - Number(actions.includes('left'))
   const holdingJump = actions.includes('jump')
 
-  // Track coyote & jump buffer
-  coyote = p.standing ? c.coyoteTime : Math.max(0, coyote - dt)
+  // Spring squash & stretch smoothly back to 1.0
+  const spring = 1 - Math.exp(-16 * dt)
+  p.scaleX += (1 - p.scaleX) * spring
+  p.scaleY += (1 - p.scaleY) * spring
+
+  // Track coyote & jump buffer (coyote never triggers after already jumping)
+  if(p.standing){
+    coyote = physics.coyoteTime
+    p.jumpedThisAir = false
+  }else{
+    coyote = Math.max(0, coyote - dt)
+  }
   jumpBuffer = Math.max(0, jumpBuffer - dt)
 
-  // Ground jump
-  if(jumpBuffer > 0 && coyote > 0){
-    p.vy = -form.jump
+  // Ground / Coyote / Buffered Jump
+  if(jumpBuffer > 0 && coyote > 0 && !p.jumpedThisAir){
+    p.vy = -form.jump * physics.jumpScale
     p.standing = false
+    p.jumpedThisAir = true
     p.canFlyThisAir = false
     coyote = 0
     jumpBuffer = 0
+    applySquash(0.84, 1.18)
+    spawnDust(p.x + p.w / 2, p.y + p.h, 5, 110, 48)
     sfx.jump()
     checkJumpRiddles(now)
   }
@@ -539,22 +835,98 @@ function step(dt, now){
   if(!p.standing && holdingJump && p.canFlyThisAir && p.flightGauge > 0){
     p.flying = true
     p.flightGauge = Math.max(0, p.flightGauge - dt)
-    p.vy = Math.max(-form.flightRise, p.vy - (c.gravity + form.flightRise * 3.8) * dt)
+    p.vy = Math.max(-form.flightRise, p.vy - (physics.gravity + form.flightRise * 3.8) * dt)
     if(p.flightGauge <= 0) p.flying = false
   }else{
     p.flying = false
   }
 
-  // Horizontal movement (smoothly decays dash/knockback velocity)
-  if(Math.abs(p.vx) > 20){
-    p.vx *= Math.pow(0.06, dt)
+  // Horizontal movement: acceleration, deceleration inertia, turnaround brake, ground vs air control
+  const maxSpeed = (p.flying ? form.flightSpeed : form.speed) * physics.moveSpeedScale
+  const inHurt = p.hurtUntil > now
+  const inDash = Boolean(p.attack && p.attack.skill.dashSpeed && (now - p.attack.start) < p.attack.skill.duration * 620)
+  p.skidding = false
+
+  if(inHurt){
+    // Hurt knockback smoothly bleeds off
+    p.vx = approach(p.vx, 0, 900 * dt)
+  }else if(inDash){
+    // Preserve dash burst momentum with light drag
+    p.vx = approach(p.vx, (p.right ? 1 : -1) * maxSpeed, 650 * dt)
+  }else if(p.standing){
+    if(dir !== 0){
+      const reversing = dir * p.vx < 0 && Math.abs(p.vx) > 25
+      if(reversing){
+        if(Math.abs(p.vx) >= physics.skidThreshold){
+          p.skidding = true
+          if(now - lastSkidDust > 48){
+            lastSkidDust = now
+            spawnDust(p.x + p.w / 2 + (p.vx > 0 ? 8 : -8), p.y + p.h, 2, 70, 36, '#fff0c8')
+          }
+          if(now - lastSkidSfx > 190){
+            lastSkidSfx = now
+            sfx.skid()
+          }
+        }
+        p.vx = approach(p.vx, dir * maxSpeed, physics.turnBrakeDecel * dt)
+      }else{
+        const target = dir * maxSpeed
+        // If exceeding maxSpeed (e.g. post-dash), decelerate gently rather than hard clamping
+        if(Math.abs(p.vx) > maxSpeed && Math.sign(p.vx) === dir){
+          p.vx = approach(p.vx, target, physics.groundDecel * dt)
+        }else{
+          p.vx = approach(p.vx, target, physics.groundAccel * dt)
+        }
+      }
+    }else{
+      if(Math.abs(p.vx) >= physics.skidThreshold && now - lastSkidDust > 60){
+        lastSkidDust = now
+        spawnDust(p.x + p.w / 2, p.y + p.h, 1, 55, 25, '#eee4cc')
+      }
+      p.vx = approach(p.vx, 0, physics.groundDecel * dt)
+    }
+  }else if(p.flying){
+    if(dir !== 0){
+      p.vx = approach(p.vx, dir * maxSpeed, physics.airAccel * 1.45 * dt)
+    }else{
+      p.vx = approach(p.vx, 0, physics.airDecel * 1.4 * dt)
+    }
   }else{
-    p.vx = 0
+    // Airborne movement: distinct air accel / decel / air turnaround
+    const airMax = maxSpeed * physics.airMaxSpeedScale
+    if(dir !== 0){
+      const reversing = dir * p.vx < 0 && Math.abs(p.vx) > 20
+      const accel = reversing ? physics.airTurnDecel : physics.airAccel
+      if(Math.abs(p.vx) > airMax && Math.sign(p.vx) === dir){
+        p.vx = approach(p.vx, dir * airMax, physics.airDecel * dt)
+      }else{
+        p.vx = approach(p.vx, dir * airMax, accel * dt)
+      }
+    }else{
+      p.vx = approach(p.vx, 0, physics.airDecel * dt)
+    }
   }
-  const moveSpeed = p.flying ? form.flightSpeed : form.speed
-  p.walk = dir !== 0
-  if(dir && !(p.hurtUntil > now)) p.right = dir > 0
-  const dx = (dir * moveSpeed + p.vx) * dt
+
+  p.walk = Math.abs(p.vx) > 22
+  if(dir && !inHurt && !inDash) p.right = dir > 0
+
+  // Subtle lean on sprint / turnaround skid
+  let targetLean = 0
+  if(p.skidding){
+    targetLean = p.vx > 0 ? -0.13 : 0.13
+  }else if(p.standing && Math.abs(p.vx) > maxSpeed * 0.65){
+    targetLean = (p.vx > 0 ? 1 : -1) * 0.045
+  }
+  p.lean += (targetLean - p.lean) * (1 - Math.exp(-14 * dt))
+
+  // Subtle running footstep dust at high ground speed
+  if(p.standing && !p.skidding && Math.abs(p.vx) > maxSpeed * 0.78 && now - lastFootDust > 170){
+    lastFootDust = now
+    spawnDust(p.x + p.w / 2 - Math.sign(p.vx) * 10, p.y + p.h, 1, 35, 22, '#ebe0c9')
+  }
+
+  // Apply horizontal displacement & solid collision
+  const dx = p.vx * dt
   p.x = Math.max(0, Math.min(stage.length - p.w, p.x + dx))
   for(const s of solids){
     if(overlap(p, s)){
@@ -563,9 +935,18 @@ function step(dt, now){
     }
   }
 
-  // Vertical physics
-  if(!p.flying) p.vy += c.gravity * dt
-  p.vy = Math.min(p.vy, 760)
+  // Vertical physics with apex hang-time & faster fall gravity
+  if(!p.flying){
+    let grav = physics.gravity
+    if(Math.abs(p.vy) < physics.apexVyThreshold){
+      grav *= physics.apexGravityMult
+    }else if(p.vy > 0){
+      grav *= physics.fallGravityMult
+    }
+    p.vy += grav * dt
+  }
+  p.vy = Math.min(p.vy, physics.maxFallSpeed)
+  const preLandVy = p.vy
   p.y += p.vy * dt
   p.standing = false
 
@@ -579,6 +960,7 @@ function step(dt, now){
       p.standing = true
       p.flying = false
       p.canFlyThisAir = false
+      p.jumpedThisAir = false
       p.flightGauge = Math.min(form.flightCapacity, p.flightGauge + form.flightCapacity * 2.4 * dt)
     }else if(s.kind === 'block'){
       triggerBlock(s, now)
@@ -587,10 +969,26 @@ function step(dt, now){
     break
   }
 
+  // Landing feedback: impact-scaled squash, radial dust puffs, heavy-drop thump
   if(!wasStanding && p.standing){
+    const impact = Math.min(1, Math.max(0.18, preLandVy / 650))
     p.landUntil = now + 95
-    sfx.land()
+    applySquash(1 + 0.24 * impact, 1 - 0.22 * impact)
+    spawnLandingDust(p.x + p.w / 2, p.y + p.h, impact)
+    if(preLandVy > 540){
+      triggerShake(Math.min(3.5, physics.shakeIntensity * 0.45), 95)
+      sfx.landHard()
+    }else{
+      sfx.land()
+    }
   }
+
+  // Track telemetry state label
+  if(p.flying) p.moveState = 'FLY'
+  else if(!p.standing) p.moveState = Math.abs(p.vy) < physics.apexVyThreshold ? 'APEX' : p.vy < 0 ? 'RISE' : 'FALL'
+  else if(p.skidding) p.moveState = 'SKID'
+  else if(p.walk) p.moveState = 'RUN'
+  else p.moveState = 'IDLE'
 
   // Recharge gauge smoothly while standing on safe ground
   if(p.standing && p.flightGauge < form.flightCapacity){
@@ -613,7 +1011,12 @@ function step(dt, now){
           if(!ENEMY_TYPES[en.enemyTypeId].harmful) continue
           if(overlap(box, en)){
             p.attack.hitIds.add(en.id)
-            damageEnemy(en, sk.damage, now)
+            damageEnemy(en, sk.damage, now, {
+              dir: p.right ? 1 : -1,
+              melee: true,
+              heavy: p.attack.kind !== 'normal',
+              knockScale: p.attack.kind === 'special' ? 1.25 : p.attack.kind === 'dash' ? 1.15 : 1.0,
+            })
           }
         }
         for(const br of breakables){
@@ -653,7 +1056,12 @@ function step(dt, now){
       if(en.purified || pr.hitIds.has(en.id) || !ENEMY_TYPES[en.enemyTypeId].harmful) continue
       if(overlap(pBox, en)){
         pr.hitIds.add(en.id)
-        damageEnemy(en, pr.damage, now)
+        damageEnemy(en, pr.damage, now, {
+          dir: pr.vx >= 0 ? 1 : -1,
+          melee: false,
+          heavy: true,
+          knockScale: 1.15,
+        })
         if(!pr.pierce){ remove = true; break }
       }
     }
@@ -671,12 +1079,25 @@ function step(dt, now){
     if(remove) projectiles.splice(i, 1)
   }
 
-  // Update enemies & player/enemy interactions (stomp vs contact damage)
+  // Update enemies & player/enemy interactions (stomp vs contact damage + knockback physics)
   for(const en of enemies){
     if(en.purified) continue
     const spec = ENEMY_TYPES[en.enemyTypeId]
 
-    if(spec.behavior === 'float'){
+    // Knockback slide & hop decay
+    const hasKb = Math.abs(en.kbVx) > 8 || Math.abs(en.kbVy) > 8
+    if(hasKb){
+      en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x + en.kbVx * dt))
+      en.kbVx = approach(en.kbVx, 0, 1200 * dt)
+      if(spec.behavior !== 'float'){
+        en.kbVy += physics.gravity * dt
+        en.y += en.kbVy * dt
+        if(en.y + en.h >= en.baseY){
+          en.y = en.baseY - en.h
+          en.kbVy = 0
+        }
+      }
+    }else if(spec.behavior === 'float'){
       en.x += en.dir * spec.speed * dt
       if(en.x <= en.minX){ en.x = en.minX; en.dir = 1 }
       if(en.x + en.w >= en.maxX){ en.x = en.maxX - en.w; en.dir = -1 }
@@ -713,7 +1134,7 @@ function step(dt, now){
       if(en.x <= en.minX){ en.x = en.minX; en.dir = 1 }
       if(en.x + en.w >= en.maxX){ en.x = en.maxX - en.w; en.dir = -1 }
       if(spec.behavior === 'hop'){
-        en.vy += c.gravity * dt
+        en.vy += physics.gravity * dt
         en.y += en.vy * dt
         if(en.y + en.h >= en.baseY){
           en.y = en.baseY - en.h
@@ -735,7 +1156,8 @@ function step(dt, now){
         p.vy = -440
         p.standing = false
         p.canFlyThisAir = true
-        damageEnemy(en, 1, now)
+        applySquash(0.84, 1.18)
+        damageEnemy(en, 1, now, { knockScale: 0.6 })
       }else{
         hurtPlayer(en.x + en.w / 2, now)
       }
@@ -785,7 +1207,7 @@ function step(dt, now){
     if(now - effects[i].start >= effects[i].duration) effects.splice(i, 1)
   }
 
-  updateCamera(false)
+  updateCamera(dt, false)
 }
 
 // Input handling (Keyboard + multi-touch Pointer Events)
@@ -794,9 +1216,9 @@ function pressAction(key, action){
   held.set(key, action)
   const now = performance.now()
   if(action === 'jump'){
-    if(player.standing || coyote > 0){
-      jumpBuffer = c.jumpBuffer
-    }else if(player.flightGauge > 0){
+    // Always buffer jump on press so pressing just before landing triggers immediately!
+    jumpBuffer = physics.jumpBuffer
+    if(!player.standing && coyote <= 0 && player.flightGauge > 0){
       player.canFlyThisAir = true
     }
   }else if(action === 'attack'){
@@ -814,7 +1236,8 @@ function releaseAction(key, action){
     if(mode === 'playing'){
       if(!player.standing) player.canFlyThisAir = true
       player.flying = false
-      if(player.vy < -FORMS[player.form].jump * 0.45) player.vy *= 0.55
+      // Variable jump height: releasing early while ascending trims upward velocity cleanly
+      if(player.vy < -120) player.vy *= physics.jumpCutMult
     }
   }else if(action === 'attack' && held.get(key) === 'attack'){
     const now = performance.now()
@@ -847,6 +1270,10 @@ const KEY_MAP = {
 
 onkeydown = e => {
   if(e.repeat) return
+  if(e.code === 'Tab' || e.code === 'Backquote'){
+    if(devPanel){ e.preventDefault(); devPanel.toggle() }
+    return
+  }
   if(mode === 'title'){
     if(e.code === 'Enter' || e.code === 'Space'){
       if(!el('play').disabled){ e.preventDefault(); el('play').click() }
@@ -976,9 +1403,56 @@ if(document.fullscreenEnabled && document.documentElement.requestFullscreen){
   syncFsIcon()
 }
 
+// Developer Tuning Panel wiring (real-time physics tweaking & Test Gym helpers)
+devPanel = createDevPanel({
+  panelEl: el('devPanel'),
+  toggleBtn: el('devToggle'),
+  physics,
+  actions: {
+    notify: msg => showToast(msg, '#8ef5bd', 1800),
+    selectStage: stageId => {
+      sfx.click()
+      resetStage('playing', stageId)
+      showToast(stage.isTestStage ? '🧪 Feel Test Gym loaded!' : `▶ ${stage.name}`, '#ffe27a', 2000)
+    },
+    respawnEnemies: () => {
+      sfx.click()
+      spawnStageEnemies()
+      breakables = stage.breakables.map(b => ({ ...b, broken: false, shakeUntil: 0 }))
+      rebuildSolids()
+      showToast('Training enemies & breakables respawned!', '#8ef5bd', 1600)
+    },
+    warpCombatArena: () => {
+      sfx.click()
+      if(!stage.isTestStage) resetStage('playing', TEST_STAGE.id)
+      Object.assign(player, { x: 3180, y: 444 - c.bodyHeight, vx: 0, vy: 0, standing: true })
+      updateCamera(0, true)
+      showToast('⚔ Warped to Combat Feel Arena!', '#ffe27a', 1600)
+    },
+    setTestForm: formId => {
+      if(!FORMS[formId]) return
+      if(!stage.isTestStage){
+        showToast('Switch to 🧪 Test Gym to freely swap forms!', '#ffcf86', 2200)
+        return
+      }
+      sfx.awaken()
+      awakenedForms.add(formId)
+      player.form = formId
+      player.flightGauge = FORMS[formId].flightCapacity
+      showToast(`Form: ${FORMS[formId].name}`, '#ffe478', 1500)
+    },
+  },
+})
+
 // Button wiring
-el('play').onclick = el('retry').onclick = () => { sfx.click(); resetStage('playing') }
-el('back').onclick = () => { sfx.click(); resetStage('title') }
+el('play').onclick = () => { sfx.click(); resetStage('playing', STAGES[0].id) }
+el('playLab').onclick = () => {
+  sfx.click()
+  resetStage('playing', TEST_STAGE.id)
+  showToast('🧪 Feel Test Gym — Press ⚙ or Tab to tune physics live!', '#8ef5bd', 3200)
+}
+el('retry').onclick = () => { sfx.click(); resetStage('playing', stage.id) }
+el('back').onclick = () => { sfx.click(); resetStage('title', STAGES[0].id) }
 el('openCol').onclick = el('clearCol').onclick = openCollection
 el('colClose').onclick = () => { sfx.click(); setScreen(previousMode) }
 el('next').onclick = () => { sfx.click(); closeQuiz() }
@@ -992,18 +1466,21 @@ el('mute').onclick = () => {
 }
 
 if(matchMedia('(any-pointer:coarse)').matches){
-  el('help').textContent = 'Hold ◀▶ Move · Tap JUMP (Hold in air to Fly) · Tap/Hold ATK · Tap ACT at Signs & Goal'
+  el('help').textContent = 'Hold ◀▶ Move · Tap/Hold JUMP (Variable Height & Fly) · Tap/Hold ATK · Tap ACT at Signs & Goal'
 }
 
 // Load & validate questions + stage data
-resetStage('title')
+resetStage('title', STAGES[0].id)
 fetch('questions.json')
   .then(r => r.json())
   .then(list => {
     for(const q of list) questions.set(q.id, q)
-    const errs = validateStage(stage, questions)
-    if(errs.length) throw Error(errs.join('; '))
+    for(const st of ALL_STAGES){
+      const errs = validateStage(st, questions)
+      if(errs.length) throw Error(`${st.id}: ${errs.join('; ')}`)
+    }
     el('play').disabled = false
+    el('playLab').disabled = false
   })
   .catch(err => {
     console.error(err)
@@ -1023,6 +1500,15 @@ function loop(now){
   for(const button of el('pad').querySelectorAll('button')){
     button.classList.toggle('pressed', actions.includes(button.dataset.action))
   }
+  devPanel?.updateTelemetry({
+    vx: player.vx,
+    vy: player.vy,
+    state: player.moveState || 'IDLE',
+    coyote,
+    jumpBuffer,
+    stageName: stage.name,
+    form: FORMS[player.form]?.name || player.form,
+  })
   draw({
     stage,
     player,
@@ -1032,6 +1518,7 @@ function loop(now){
     enemies,
     projectiles,
     effects,
+    particles,
     camera,
     prompt: mode === 'playing' ? activeContext?.label : null,
     hud: {

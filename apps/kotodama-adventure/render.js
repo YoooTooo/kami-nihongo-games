@@ -293,6 +293,7 @@ function drawEnemy(en, time){
         if(t > 0.72) ctx.globalAlpha = Math.max(0, (1 - t) / 0.28)
       }else if(en.hitUntil > time){
         frame = 4
+        if(en.hitUntil - time > 170) ctx.filter = 'brightness(2.2)'
       }else{
         const rate = en.chargeState === 'dash' ? 90 : en.chargeState === 'windup' ? 120 : 165
         frame = Math.floor(time / rate + en.seed) % (spec.frames || 4)
@@ -383,6 +384,32 @@ function drawBurst(x, y, t, colorA = '#ffe05b', colorB = '#fffbea'){
   ctx.restore()
 }
 
+function drawParticles(particles){
+  if(!particles || !particles.length) return
+  ctx.save()
+  for(const pt of particles){
+    const t = Math.max(0, Math.min(1, 1 - pt.life / pt.maxLife))
+    ctx.globalAlpha = Math.max(0, (1 - t) * (pt.alpha ?? 0.9))
+    if(pt.kind === 'spark'){
+      ctx.strokeStyle = pt.color
+      ctx.lineWidth = Math.max(1.5, pt.size * (1 - t * 0.5))
+      ctx.beginPath()
+      ctx.moveTo(pt.x, pt.y)
+      ctx.lineTo(pt.x - pt.vx * 0.035, pt.y - pt.vy * 0.035)
+      ctx.stroke()
+    }else if(pt.kind === 'debris'){
+      const s = pt.size * (1 - t * 0.35)
+      ctx.fillStyle = pt.color
+      ctx.fillRect(Math.round(pt.x - s / 2), Math.round(pt.y - s / 2), Math.round(s), Math.round(s))
+    }else{
+      // Dust puff (takeoff, landing, skid, footstep)
+      const r = pt.size * (0.65 + t * 0.85)
+      disc(ctx, pt.x, pt.y, r, pt.color)
+    }
+  }
+  ctx.restore()
+}
+
 function drawPlayer(p, time){
   const form = FORMS[p.form] || FORMS.lux
   const baseImg = loadAsset(form.sprite)
@@ -409,7 +436,12 @@ function drawPlayer(p, time){
     ctx.restore()
   }
 
-  ctx.scale(p.right ? 1 : -1, 1)
+  // Subtle lean on sprint / turnaround skid + squash & stretch
+  const lean = p.lean || 0
+  if(Math.abs(lean) > 0.002) ctx.rotate(lean)
+  const sx = (p.scaleX || 1) * (p.right ? 1 : -1)
+  const sy = p.scaleY || 1
+  ctx.scale(sx, sy)
 
   // Attack animation: use real Amaterasu combat motion sheets for Amaterasu/Goddess
   if(p.attack && time < p.attack.end){
@@ -458,12 +490,14 @@ function drawPlayer(p, time){
 }
 
 export function draw(world, time){
-  const { stage, player, blocks, breakables, pickups, enemies, projectiles, effects, camera, hud, prompt } = world
+  const { stage, player, blocks, breakables, pickups, enemies, projectiles, effects, particles, camera, hud, prompt } = world
   const width = ctx.canvas.width
   const height = ctx.canvas.height
   ctx.imageSmoothingEnabled = false
 
   // Sky-to-earth gradient backdrop matching background/1.webp top sky (#438acd) seamlessly
+  const shakeX = Math.round(camera.shakeX || 0)
+  const shakeY = Math.round(camera.shakeY || 0)
   const bgY = Math.round(-camera.y * 0.65)
   const bg = ctx.createLinearGradient(0, 0, 0, Math.max(120, bgY + 12))
   bg.addColorStop(0, '#2a639c')
@@ -499,15 +533,40 @@ export function draw(world, time){
     }
   }
 
-  // World-space draw
+  // World-space draw (includes damped screen shake offset)
   ctx.save()
-  ctx.translate(-Math.round(camera.x), -Math.round(camera.y))
+  ctx.translate(-Math.round(camera.x) + shakeX, -Math.round(camera.y) + shakeY)
 
-  // Underground cellar cozy dark-stone wall framing
-  rect(ctx, 1740, 482, 820, 184, '#1b162a')
-  ctx.strokeStyle = '#473c63'
-  ctx.lineWidth = 4
-  ctx.strokeRect(1744, 484, 812, 178)
+  // Underground cellar cozy dark-stone wall framing (Stage 1 only)
+  if(stage.id === 'stage-001'){
+    rect(ctx, 1740, 482, 820, 184, '#1b162a')
+    ctx.strokeStyle = '#473c63'
+    ctx.lineWidth = 4
+    ctx.strokeRect(1744, 484, 812, 178)
+  }
+
+  // Test Gym distance ruler & zone markers
+  if(stage.isTestStage){
+    ctx.save()
+    for(let mx = 100; mx < stage.length; mx += 100){
+      if(mx < camera.x - 40 || mx > camera.x + width + 40) continue
+      ctx.fillStyle = mx % 500 === 0 ? '#ffe08a88' : '#ffffff33'
+      ctx.fillRect(mx, 434, 2, 10)
+      if(mx % 200 === 0) label(ctx, `${mx}`, mx, 430, 10, '#fff4cd99')
+    }
+    const zones = [
+      [380, 260, 'ZONE 1 · 加速 / 慣性 / 切り返しブレーキ'],
+      [1300, 162, 'ZONE 2 · 可変ジャンプ / 頂点滞空 / 着地演出'],
+      [2120, 290, 'ZONE 3 · コヨーテタイム & 先行入力'],
+      [2880, 24, 'ZONE 4 · 空中制御 & 飛行'],
+      [3520, 220, 'ZONE 5 · 戦闘手応えアリーナ（ヒットストップ / ノックバック / 振動）'],
+    ]
+    for(const [zx, zy, zt] of zones){
+      if(zx + 260 < camera.x || zx - 260 > camera.x + width) continue
+      label(ctx, zt, zx, zy, 13, '#ffe89ecc')
+    }
+    ctx.restore()
+  }
 
   // Terrain tiles
   for(const t of getTerrainTiles(stage)){
@@ -590,6 +649,9 @@ export function draw(world, time){
   // Goal Torii front pillar (frame 1 in front of player!)
   drawObj('torii', stage.goal.x, stage.goal.y + 16, 260, 1)
 
+  // World-space particles (dust puffs, hit sparks, breakable debris)
+  drawParticles(particles)
+
   // Transient particle effects
   for(const fx of effects){
     const t = Math.min(1, (time - fx.start) / fx.duration)
@@ -627,9 +689,13 @@ export function draw(world, time){
   rect(ctx, 118, 21, 134, 24, form.badgeColor, 12)
   label(ctx, form.name.replace(' Amaterasu', ''), 185, 38, 13, '#171526')
 
-  label(ctx, `✦ ${hud.collectedCount}/${hud.totalCollectibles}`, 296, 40, 17, '#ffe08a')
-  if(hud.keys > 0){
-    label(ctx, `🔑×${hud.keys}`, 376, 40, 16, '#ffd166')
+  if(stage.isTestStage){
+    label(ctx, 'TEST GYM', 312, 40, 13, '#8ef5bd')
+  }else{
+    label(ctx, `✦ ${hud.collectedCount}/${hud.totalCollectibles}`, 296, 40, 17, '#ffe08a')
+    if(hud.keys > 0){
+      label(ctx, `🔑×${hud.keys}`, 376, 40, 16, '#ffd166')
+    }
   }
 
   // Row 2: Flight Gauge
