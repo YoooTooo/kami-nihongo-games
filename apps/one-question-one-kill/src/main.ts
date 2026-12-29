@@ -1,166 +1,1559 @@
 import { StudyLog, bindLanguage, labels, languagePicker, levelHint, playSe, runnerHref, tr } from '../../learning-ui/learning.js';
-const study = new StudyLog();
 import './style.css';
-import {SeededRandom} from '@kami-nihongo/game-core';
-import {QUESTIONS_BY_LEVEL,QuestionDeck,readingBonusMs,type Question} from '@kami-nihongo/quiz-engine';
-import {CPU_CONFIG,GAME_CONFIG as C} from './config.js';
-import {MatchEngine,resolveBattle,type Answer,type BattleResult,type PlayerId} from './engine.js';
-import {drawBeamEffect,drawFighterMotion,prepareDuel,impactMs,type FighterMotion} from './motions.js';
+import { SeededRandom } from '@kami-nihongo/game-core';
+import { QUESTIONS_BY_LEVEL, QuestionDeck, readingBonusMs, type Question } from '@kami-nihongo/quiz-engine';
+import { CPU_CONFIG, GAME_CONFIG as C } from './config.js';
+import { MatchEngine, resolveBattle, type Answer, type BattleResult, type MatchState, type PlayerId } from './engine.js';
+import { drawBeamEffect, drawFighterMotion, prepareDuel, impactMs, type FighterMotion } from './motions.js';
+import {
+  buildInviteUrl,
+  clampGuestElapsedMs,
+  cloneMatchState,
+  cloneStatsRecord,
+  DuelOnlineClient,
+  isValidRoomCode,
+  parseInviteRoomCode,
+  resolveSignalingUrl,
+  sanitizeRoomCode,
+  type DuelRole,
+  type DuelWireMessage,
+  type Level,
+  type StatsSnapshot,
+} from './online.js';
 
-type Stats={correct:number;wrong:number;unanswered:number;times:number[];attacks:number;guards:number;dodges:number;specials:number;counters:number};
-const emptyStats=():Stats=>({correct:0,wrong:0,unanswered:0,times:[],attacks:0,guards:0,dodges:0,specials:0,counters:0});
-const root=document.querySelector<HTMLDivElement>('#app')!;
-const match=new MatchEngine();
-type Level='N5'|'N4'|'N3';
-let selectedLevel:Level='N5';
-let rng=new SeededRandom(Date.now()),deck=new QuestionDeck(QUESTIONS_BY_LEVEL[selectedLevel],rng),question:Question|null=null,answers:Partial<Record<PlayerId,Answer>>={};
-let phase:'TITLE'|'INTRO'|'WAIT'|'QUESTION'|'BATTLE'|'ROUND_END'|'RESULT'='TITLE';
-let questionStarted=0,questionDeadline=0,resolveDeadline=0,roundRemainingMs:number=C.roundTimeMs,lastTickAt=0,roundExpired=false,suddenDeath=false,token=0;
-let timer=0,cpuTimer=0,raf=0,battleRaf=0,battleImpactTimer=0,battleStartedAt=0,battleImpactVisible=false,lastBattle:BattleResult|null=null,message='',stats={player:emptyStats(),cpu:emptyStats()};
-let cpuPlan:{willAnswer:boolean;choiceId:string}|null=null;
-let advanceAfterBattle:(()=>void)|null=null;
-let exitArmed=false,exitArmTimer=0;
-const fighterNames={
-  get player(){return tr('Amaterasu','アマテラス','Amaterasu','天照','아마테라스')},
-  get cpu(){return tr('Zora','ゾラ','Zora','佐拉','조라')},
+const study = new StudyLog();
+type Stats = StatsSnapshot;
+const emptyStats = (): Stats => ({ correct: 0, wrong: 0, unanswered: 0, times: [], attacks: 0, guards: 0, dodges: 0, specials: 0, counters: 0 });
+const root = document.querySelector<HTMLDivElement>('#app')!;
+const match = new MatchEngine();
+
+let mode: 'cpu' | 'online' = 'cpu';
+let selectedLevel: Level = 'N5';
+let rng = new SeededRandom(Date.now());
+let deck = new QuestionDeck(QUESTIONS_BY_LEVEL[selectedLevel], rng);
+let question: Question | null = null;
+let answers: Partial<Record<PlayerId, Answer>> = {};
+let phase: 'TITLE' | 'INTRO' | 'WAIT' | 'QUESTION' | 'BATTLE' | 'ROUND_END' | 'RESULT' = 'TITLE';
+let questionStarted = 0;
+let questionDeadline = 0;
+let resolveDeadline = 0;
+let roundRemainingMs: number = C.roundTimeMs;
+let lastTickAt = 0;
+let roundExpired = false;
+let suddenDeath = false;
+let token = 0;
+let timer = 0;
+let previewTimer = 0;
+let cpuTimer = 0;
+let revealTimer = 0;
+let guestGraceTimer = 0;
+let suddenDeathTimer = 0;
+let raf = 0;
+let battleRaf = 0;
+let battleImpactTimer = 0;
+let battleStartedAt = 0;
+let battleImpactVisible = false;
+let lastBattle: BattleResult | null = null;
+let message = '';
+let stats: Record<PlayerId, Stats> = { player: emptyStats(), cpu: emptyStats() };
+let cpuPlan: { willAnswer: boolean; choiceId: string } | null = null;
+let advanceAfterBattle: (() => void) | null = null;
+let exitArmed = false;
+let exitArmTimer = 0;
+
+// Online 2P duel state
+let onlineClient: DuelOnlineClient | null = null;
+let onlineRole: DuelRole | null = null;
+let onlineRoomCode = '';
+let lobbyOpen = false;
+let lobbyBusy = false;
+let lobbyStatus = '';
+let lobbyStatusError = false;
+let lobbyCopyNote = '';
+let lobbyInputCode = '';
+let hostInputLocked = false;
+let guestLocalExpired = false;
+let remoteFirstCorrectBy: PlayerId | null = null;
+let pendingGuestAnswer: { token: number; choiceId: string; elapsedMs: number } | null = null;
+let disconnectMessage = '';
+let rematchLocalReady = false;
+let rematchPeerReady = false;
+let peerLeftResult = false;
+
+const fighterNames = {
+  get player() { return tr('Amaterasu', 'アマテラス', 'Amaterasu', '天照', '아마테라스'); },
+  get cpu() { return tr('Zora', 'ゾラ', 'Zora', '佐拉', '조라'); },
 };
 
-function clearAsync(){clearTimeout(timer);clearTimeout(cpuTimer);clearTimeout(battleImpactTimer);clearTimeout(exitArmTimer);cancelAnimationFrame(raf);cancelAnimationFrame(battleRaf);advanceAfterBattle=null;exitArmed=false}
-function roundLabel(round:number){
-  if(round===3)return tr('Final round','最終戦','Ronda final','决胜局','결승전');
-  return tr(`Round ${round}`,`第${round}回戦`,`Ronda ${round}`,`第${round}回合`,`라운드 ${round}`);
+function localSlot(): PlayerId {
+  return mode === 'online' && onlineRole === 'guest' ? 'cpu' : 'player';
 }
-function startMatch(){playSe('click');study.reset();clearAsync();prepareDuel();match.reset();stats={player:emptyStats(),cpu:emptyStats()};rng=new SeededRandom(Date.now());deck=new QuestionDeck(QUESTIONS_BY_LEVEL[selectedLevel],rng);lastBattle=null;suddenDeath=false;startRound()}
-function startRound(){phase='INTRO';roundRemainingMs=C.roundTimeMs;roundExpired=false;suddenDeath=false;message=roundLabel(match.state.round);render();timer=window.setTimeout(()=>{queueQuestion()},C.animationMs.betweenRounds)}
-function queueQuestion(){if(match.state.finished)return showResult();if(roundExpired)return finishRoundByTime();phase='WAIT';question=null;answers={};cpuPlan=null;advanceAfterBattle=null;message=tr("Ready…","見合い…","Prepárate…","准备…","준비…");render();const wait=C.preQuestionMinMs+rng.next()*(C.preQuestionMaxMs-C.preQuestionMinMs);timer=window.setTimeout(beginQuestion,wait)}
-function beginQuestion(){if(!suddenDeath&&roundRemainingMs<=0){roundExpired=true;finishRoundByTime();return}token++;phase='QUESTION';question=deck.next();answers={};cpuPlan=null;message=suddenDeath?tr("First correct wins!","先に正解で★","¡Gana el primero en acertar!","先答对者获胜！","먼저 맞히면 승리!"):tr("Answer first to attack!","先に正解して攻撃！","¡Acierta primero para atacar!","先答对，先攻击！","먼저 맞혀 공격하세요!");questionStarted=performance.now();lastTickAt=questionStarted;questionDeadline=questionStarted+C.firstAnswerMs+readingBonusMs(question);resolveDeadline=questionDeadline;planCpu(token);render();tick()}
-function planCpu(currentToken:number){const roll=rng.next();if(roll<CPU_CONFIG.noAnswerRate){cpuPlan={willAnswer:false,choiceId:''};return}const correct=roll<CPU_CONFIG.noAnswerRate+CPU_CONFIG.accuracy;const delay=CPU_CONFIG.minAnswerMs+rng.next()*(CPU_CONFIG.maxAnswerMs-CPU_CONFIG.minAnswerMs)+readingBonusMs(question!)*0.5;const id=correct?question!.correctChoiceId:question!.choices.find(c=>c.id!==question!.correctChoiceId)!.id;cpuPlan={willAnswer:true,choiceId:id};cpuTimer=window.setTimeout(()=>currentToken===token&&submitAnswer('cpu',id),delay)}
-function submitAnswer(playerId:PlayerId,choiceId:string){if(phase!=='QUESTION'||!question||answers[playerId])return;const now=performance.now();if(now>resolveDeadline)return;const correct=choiceId===question.correctChoiceId;if(playerId==='player'){study.add(question,choiceId);playSe(correct?'correct':'hit')}answers[playerId]={playerId,atMs:now,correct,choiceId};const s=stats[playerId];if(correct){s.correct++;s.times.push(now-questionStarted)}else s.wrong++;
-  if(suddenDeath&&correct){clearAsync();playSe('land');match.winSuddenDeath(playerId);message=`${fighterNames[playerId]} ★`;phase='ROUND_END';render();timer=window.setTimeout(()=>match.state.finished?showResult():startRound(),C.animationMs.betweenRounds);return}
-  if(correct&&resolveDeadline===questionDeadline)resolveDeadline=now+C.defenseWindowMs;
-  if(playerId==='player'&&!correct&&!answers.cpu){
-    clearTimeout(cpuTimer);
-    if(cpuPlan?.willAnswer){const currentToken=token;const id=cpuPlan.choiceId;cpuTimer=window.setTimeout(()=>currentToken===token&&submitAnswer('cpu',id),550)}
-    else{resolveDeadline=Math.min(resolveDeadline,now+550)}
-  }
-  if((answers.player&&answers.cpu)||(correct&&answers[other(playerId)]&&!answers[other(playerId)]!.correct))finishQuestion();else render()}
-function other(id:PlayerId):PlayerId{return id==='player'?'cpu':'player'}
-function tick(){if(phase!=='QUESTION')return;const now=performance.now();if(!suddenDeath){roundRemainingMs=Math.max(0,roundRemainingMs-Math.min(100,Math.max(0,now-lastTickAt)));if(roundRemainingMs<=0)roundExpired=true}lastTickAt=now;if(now>=resolveDeadline){finishQuestion();return}renderTimer(now);raf=requestAnimationFrame(tick)}
-function finishQuestion(){if(phase!=='QUESTION'||!question)return;if(!answers.player)study.add(question);clearTimeout(cpuTimer);cancelAnimationFrame(raf);for(const id of ['player','cpu'] as const)if(!answers[id])stats[id].unanswered++;
-  if(suddenDeath){lastBattle=null;message=tr("Try again!","仕切り直し！","¡Otra vez!","再来一次！","다시 도전!");phase='BATTLE';render();timer=window.setTimeout(queueQuestion,C.animationMs.questionResult);return}
-  const rankGrace=Math.min(900,Math.round(readingBonusMs(question)*0.45));
-  const result=resolveBattle(match.state.fighters,answers,questionStarted+rankGrace);lastBattle=result;recordBattle(result);phase='BATTLE';battleStartedAt=performance.now();battleImpactVisible=false;message=result.attackerId?`${fighterNames[result.attackerId]} · ⚔` : battleMessage(result);if(!result.attackerId){match.apply(result);battleImpactVisible=true}render();if(result.attackerId)battleImpactTimer=window.setTimeout(()=>{if(phase!=='BATTLE'||lastBattle!==result)return;match.apply(result);battleImpactVisible=true;message=battleMessage(result);if(result.isKnockout)playSe('land');else if(result.isSpecialCounter||result.defenseRank==='DODGE'||result.defenseRank==='JUST'||result.defenseRank==='STRONG'||result.defenseRank==='NORMAL')playSe('jump');else if(result.finalDamage>0)playSe('hit');render()},impactMs);const delay=result.isKnockout?C.animationMs.ko:C.animationMs.battle+C.animationMs.questionResult;
-  const reviewTime = answers.player?.correct ? 0 : 2500 + readingBonusMs(question)/2;
-  const proceed=()=>{
-    if(phase!=='BATTLE'||lastBattle!==result)return;
-    clearTimeout(timer);advanceAfterBattle=null;
-    if(result.isKnockout){phase='ROUND_END';message=`${fighterNames[result.hpAfter.player===0?'cpu':'player']} ★`;render();timer=window.setTimeout(()=>match.state.finished?showResult():startRound(),C.animationMs.betweenRounds)}
-    else queueQuestion();
-  };
-  advanceAfterBattle=proceed;
-  timer=window.setTimeout(proceed,Math.max(delay,reviewTime))}
-function recordBattle(r:BattleResult){if(!r.attackerId||!r.defenderId)return;stats[r.attackerId].attacks++;if(r.defenseRank&&['DODGE','JUST','STRONG','NORMAL'].includes(r.defenseRank))stats[r.defenderId].guards++;if(r.defenseRank==='DODGE')stats[r.defenderId].dodges++;if(r.isSpecialAttack)stats[r.attackerId].specials++;if(r.isSpecialCounter)stats[r.defenderId].counters++}
-function battleMessage(r:BattleResult){
-  if(r.tie)return tr('Draw','引き分け','Empate','平局','무승부');
-  if(!r.attackerId)return tr('No hit','仕切り直し','Sin ataque','无人命中','공격 없음');
-  if(r.isSpecialCounter)return fighterNames[r.defenderId!]+' · '+tr('Counter','必殺カウンター','Contraataque','反击','반격')+' −'+r.counterDamage;
-  const attack=r.isSpecialAttack?tr('Special','必殺技','Especial','必杀技','필살기'):r.attackRank+' ⚔';
-  return [fighterNames[r.attackerId],attack,r.defenseRank?defenseLabel(r.defenseRank):'', '−'+r.finalDamage].filter(Boolean).join(' · ');
+function other(id: PlayerId): PlayerId {
+  return id === 'player' ? 'cpu' : 'player';
 }
-function defenseLabel(rank:string){
-  const names:Record<string,string>={
-    JUST:tr('Perfect guard','ジャストガード','Bloqueo perfecto','完美防御','저스트 가드'),
-    STRONG:tr('Strong guard','強ガード','Bloqueo fuerte','强防御','강한 방어'),
-    NORMAL:tr('Guard','通常ガード','Bloqueo','防御','일반 방어'),
-    DODGE:tr('Dodge','完全回避','Esquiva','闪避','회피'),
-    FAILED:tr('Missed guard','ガード失敗','Sin defensa','防御失败','방어 실패'),
-    BREAK:tr('Guard break','ガードブレイク','Guardia rota','破防','가드 브레이크'),
-  };
-  return names[rank]??rank;
+function isOnlineHost(): boolean {
+  return mode === 'online' && onlineRole === 'host';
 }
-function finishRoundByTime(){const winner=match.timeUp();if(!winner){suddenDeath=true;roundExpired=false;message=tr('Sudden death','サドンデス','Desempate','加赛','연장전');phase='INTRO';render();timer=window.setTimeout(queueQuestion,C.animationMs.betweenRounds);return}message=`${labels.timeUp()} · ${fighterNames[winner]} ★`;phase='ROUND_END';render();timer=window.setTimeout(()=>match.state.finished?showResult():startRound(),C.animationMs.betweenRounds)}
-function showResult(){clearAsync();phase='RESULT';render()}
+function isOnlineGuest(): boolean {
+  return mode === 'online' && onlineRole === 'guest';
+}
+function isAuthoritative(): boolean {
+  return mode === 'cpu' || onlineRole === 'host';
+}
+function isLocalInputLocked(): boolean {
+  if (phase !== 'QUESTION' || !question) return true;
+  if (answers[localSlot()]) return true;
+  if (isOnlineHost() && hostInputLocked) return true;
+  if (isOnlineGuest() && guestLocalExpired) return true;
+  return false;
+}
 
-function shields(id:PlayerId){const count=match.state.fighters[id].shield;const full=count>=C.maxShield;return`<div class="shields ${full?'full':''}" aria-label="盾 ${count}/${C.maxShield}">${Array.from({length:C.maxShield},(_,i)=>`<i class="${i<count?'on':''}">◆</i>`).join('')}${full?`<em class="shield-ready">${tr('MAX!','必殺!','¡MAX!','满!','MAX!')}</em>`:''}</div>`}
-function firstCorrectAnswer(){return Object.values(answers).filter((answer):answer is Answer=>Boolean(answer?.correct)).sort((a,b)=>a.atMs-b.atMs)[0]??null}
-function questionMessage(){
-  const first=firstCorrectAnswer();
-  if(!first)return message;
-  return first.playerId==='player'
-    ? tr('First hit! Waiting for guard…','先制！ 相手の防御待ち','¡Atacas! Espera la defensa…','先攻！等待防御…','선제공격! 방어 대기 중')
-    : tr('Answer now to block!','今すぐ正解してガード！','¡Responde para bloquear!','马上答对来防御！','지금 맞혀서 방어하세요!');
+function clearMatchAsync() {
+  clearTimeout(timer);
+  clearTimeout(cpuTimer);
+  clearTimeout(revealTimer);
+  clearTimeout(guestGraceTimer);
+  clearTimeout(suddenDeathTimer);
+  clearTimeout(battleImpactTimer);
+  clearTimeout(exitArmTimer);
+  cancelAnimationFrame(raf);
+  cancelAnimationFrame(battleRaf);
+  advanceAfterBattle = null;
+  exitArmed = false;
+  hostInputLocked = false;
+  guestLocalExpired = false;
+  pendingGuestAnswer = null;
 }
-function fighterMotion(id:PlayerId):FighterMotion {
-  if(phase!=='BATTLE'||!lastBattle?.attackerId)return 'battle-ready';
-  const result=lastBattle;
-  if(result.isSpecialCounter)return id===result.defenderId?'special':'battle-ready';
-  if(id===result.attackerId)return result.isSpecialAttack?'special':'attack';
-  if(result.defenseRank==='DODGE')return 'dodge';
-  if(result.defenseRank&&result.defenseRank!=='FAILED'&&result.defenseRank!=='BREAK')return 'guard';
+
+function clearAllAsync() {
+  clearMatchAsync();
+  clearTimeout(previewTimer);
+}
+
+function closeOnlineSession(notifyPeer = false, reason: 'exit' | 'title' = 'title') {
+  const client = onlineClient;
+  onlineClient = null;
+  onlineRole = null;
+  onlineRoomCode = '';
+  rematchLocalReady = false;
+  rematchPeerReady = false;
+  peerLeftResult = false;
+  disconnectMessage = '';
+  if (client) client.close(notifyPeer, reason);
+}
+
+function sendOnline(msg: DuelWireMessage) {
+  if (mode !== 'online' || !onlineClient?.connected) return;
+  onlineClient.trySend(msg);
+}
+
+function previewAppliedState(state: MatchState, result: BattleResult): MatchState {
+  const temp = new MatchEngine();
+  temp.state = cloneMatchState(state);
+  temp.apply(result);
+  return cloneMatchState(temp.state);
+}
+
+function roundLabel(round: number) {
+  if (round === 3) return tr('Final round', '最終戦', 'Ronda final', '决胜局', '결승전');
+  return tr(`Round ${round}`, `第${round}回戦`, `Ronda ${round}`, `第${round}回合`, `라운드 ${round}`);
+}
+
+function startCpuMatch() {
+  playSe('click');
+  closeOnlineSession(false);
+  mode = 'cpu';
+  lobbyOpen = false;
+  study.reset();
+  clearAllAsync();
+  prepareDuel();
+  match.reset();
+  stats = { player: emptyStats(), cpu: emptyStats() };
+  rng = new SeededRandom(Date.now());
+  deck = new QuestionDeck(QUESTIONS_BY_LEVEL[selectedLevel], rng);
+  lastBattle = null;
+  suddenDeath = false;
+  remoteFirstCorrectBy = null;
+  startRound();
+}
+
+function startOnlineMatch() {
+  if (!isOnlineHost()) return;
+  study.reset();
+  clearAllAsync();
+  prepareDuel();
+  match.reset();
+  stats = { player: emptyStats(), cpu: emptyStats() };
+  rng = new SeededRandom(Date.now());
+  deck = new QuestionDeck(QUESTIONS_BY_LEVEL[selectedLevel], rng);
+  lastBattle = null;
+  suddenDeath = false;
+  remoteFirstCorrectBy = null;
+  disconnectMessage = '';
+  rematchLocalReady = false;
+  rematchPeerReady = false;
+  peerLeftResult = false;
+  lobbyOpen = false;
+  lobbyBusy = false;
+  sendOnline({
+    type: 'match-start',
+    payload: {
+      level: selectedLevel,
+      matchState: cloneMatchState(match.state),
+      stats: cloneStatsRecord(stats),
+    },
+  });
+  startRound();
+}
+
+function startRound() {
+  if (!isAuthoritative()) return;
+  phase = 'INTRO';
+  roundRemainingMs = C.roundTimeMs;
+  roundExpired = false;
+  suddenDeath = false;
+  remoteFirstCorrectBy = null;
+  message = roundLabel(match.state.round);
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'round-intro',
+      payload: {
+        round: match.state.round,
+        matchState: cloneMatchState(match.state),
+        roundRemainingMs,
+        suddenDeath: false,
+        reason: 'round',
+      },
+    });
+  }
+  render();
+  timer = window.setTimeout(() => { queueQuestion(); }, C.animationMs.betweenRounds);
+}
+
+function queueQuestion() {
+  if (!isAuthoritative()) return;
+  if (match.state.finished) return showResult();
+  if (roundExpired) return finishRoundByTime();
+  phase = 'WAIT';
+  question = null;
+  answers = {};
+  cpuPlan = null;
+  advanceAfterBattle = null;
+  remoteFirstCorrectBy = null;
+  hostInputLocked = false;
+  pendingGuestAnswer = null;
+  message = tr('Ready…', '見合い…', 'Prepárate…', '准备…', '준비…');
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'wait',
+      payload: {
+        matchState: cloneMatchState(match.state),
+        roundRemainingMs,
+        suddenDeath,
+      },
+    });
+  }
+  render();
+  const wait = C.preQuestionMinMs + rng.next() * (C.preQuestionMaxMs - C.preQuestionMinMs);
+  timer = window.setTimeout(beginQuestion, wait);
+}
+
+function beginQuestion() {
+  if (!isAuthoritative()) return;
+  if (!suddenDeath && roundRemainingMs <= 0) {
+    roundExpired = true;
+    finishRoundByTime();
+    return;
+  }
+  token++;
+  const currentToken = token;
+  const nextQuestion = deck.next();
+  const bonus = readingBonusMs(nextQuestion);
+  const rankGrace = Math.min(900, Math.round(bonus * 0.45));
+
+  const revealLocalQuestion = () => {
+    if (token !== currentToken || (mode === 'online' && disconnectMessage)) return;
+    phase = 'QUESTION';
+    question = nextQuestion;
+    answers = {};
+    cpuPlan = null;
+    hostInputLocked = false;
+    remoteFirstCorrectBy = null;
+    message = suddenDeath
+      ? tr('First correct wins!', '先に正解で★', '¡Gana el primero en acertar!', '先答对者获胜！', '먼저 맞히면 승리!')
+      : tr('Answer first to attack!', '先に正解して攻撃！', '¡Acierta primero para atacar!', '先答对，先攻击！', '먼저 맞혀 공격하세요!');
+    questionStarted = performance.now();
+    lastTickAt = questionStarted;
+    questionDeadline = questionStarted + C.firstAnswerMs + bonus;
+    resolveDeadline = questionDeadline;
+    if (mode === 'cpu') planCpu(currentToken);
+    render();
+    tick();
+    // Flush any guest answer that arrived during the tiny half-RTT sync window
+    if (pendingGuestAnswer && pendingGuestAnswer.token === currentToken) {
+      const buffered = pendingGuestAnswer;
+      pendingGuestAnswer = null;
+      handleGuestAnswer(buffered);
+    }
+  };
+
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'question',
+      payload: {
+        token: currentToken,
+        question: nextQuestion,
+        roundRemainingMs,
+        suddenDeath,
+        firstAnswerMs: C.firstAnswerMs,
+        readingBonusMs: bonus,
+        rankGraceMs: rankGrace,
+      },
+    });
+    const halfRtt = Math.min(200, Math.round((onlineClient?.roundTripMs ?? 0) / 2));
+    if (halfRtt >= 10) {
+      revealTimer = window.setTimeout(revealLocalQuestion, halfRtt);
+      return;
+    }
+  }
+  revealLocalQuestion();
+}
+
+function planCpu(currentToken: number) {
+  const roll = rng.next();
+  if (roll < CPU_CONFIG.noAnswerRate) {
+    cpuPlan = { willAnswer: false, choiceId: '' };
+    return;
+  }
+  const correct = roll < CPU_CONFIG.noAnswerRate + CPU_CONFIG.accuracy;
+  const delay = CPU_CONFIG.minAnswerMs + rng.next() * (CPU_CONFIG.maxAnswerMs - CPU_CONFIG.minAnswerMs) + readingBonusMs(question!) * 0.5;
+  const id = correct ? question!.correctChoiceId : question!.choices.find((c) => c.id !== question!.correctChoiceId)!.id;
+  cpuPlan = { willAnswer: true, choiceId: id };
+  cpuTimer = window.setTimeout(() => currentToken === token && submitAnswer('cpu', id), delay);
+}
+
+function submitLocalChoice(choiceId: string) {
+  if (isLocalInputLocked() || !question) return;
+  const slot = localSlot();
+  if (isOnlineGuest()) {
+    const now = performance.now();
+    const elapsedMs = Math.max(0, Math.round(now - questionStarted));
+    const correct = choiceId === question.correctChoiceId;
+    study.add(question, choiceId);
+    playSe(correct ? 'correct' : 'hit');
+    answers[slot] = { playerId: slot, atMs: now, correct, choiceId };
+    sendOnline({
+      type: 'answer',
+      payload: { token, choiceId, elapsedMs },
+    });
+    render();
+    return;
+  }
+  submitAnswer(slot, choiceId);
+}
+
+function handleGuestAnswer(payload: { token: number; choiceId: string; elapsedMs: number }) {
+  if (!isOnlineHost() || payload.token !== token) return;
+  if (phase === 'WAIT') {
+    pendingGuestAnswer = payload;
+    return;
+  }
+  if (phase !== 'QUESTION' || !question || answers.cpu) return;
+  const now = performance.now();
+  const hostElapsed = Math.max(0, now - questionStarted);
+  const maxWindow = Math.max(0, resolveDeadline - questionStarted);
+  const fairElapsed = clampGuestElapsedMs(payload.elapsedMs, hostElapsed, onlineClient?.roundTripMs ?? 0, maxWindow);
+  const atMs = questionStarted + fairElapsed;
+  // Reject answers that are outside the allowed window even after latency compensation
+  if (atMs > resolveDeadline + 50) return;
+  submitAnswer('cpu', payload.choiceId, atMs);
+}
+
+function resolveOnlineSuddenDeath(currentToken: number) {
+  if (phase !== 'QUESTION' || token !== currentToken || !suddenDeath) return;
+  const p = answers.player;
+  const c = answers.cpu;
+  const pOk = Boolean(p?.correct);
+  const cOk = Boolean(c?.correct);
+  if (!pOk && !cOk) {
+    finishQuestion();
+    return;
+  }
+  if (pOk && cOk && Math.abs(p!.atMs - c!.atMs) <= C.exactTieMs) {
+    finishQuestion();
+    return;
+  }
+  const winner: PlayerId = pOk && (!cOk || p!.atMs < c!.atMs) ? 'player' : 'cpu';
+  completeSuddenDeathWin(winner);
+}
+
+function completeSuddenDeathWin(winner: PlayerId) {
+  clearMatchAsync();
+  playSe('land');
+  match.winSuddenDeath(winner);
+  message = `${fighterNames[winner]} ★`;
+  phase = 'ROUND_END';
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'round-end',
+      payload: {
+        winner,
+        reason: 'sudden-death',
+        matchState: cloneMatchState(match.state),
+        stats: cloneStatsRecord(stats),
+      },
+    });
+  }
+  render();
+  timer = window.setTimeout(() => (match.state.finished ? showResult() : startRound()), C.animationMs.betweenRounds);
+}
+
+function submitAnswer(playerId: PlayerId, choiceId: string, overrideAtMs?: number) {
+  if (phase !== 'QUESTION' || !question || answers[playerId]) return;
+  const now = performance.now();
+  const atMs = overrideAtMs ?? now;
+  if (overrideAtMs === undefined && now > resolveDeadline) return;
+  const correct = choiceId === question.correctChoiceId;
+  if (playerId === localSlot()) {
+    study.add(question, choiceId);
+    playSe(correct ? 'correct' : 'hit');
+  }
+  answers[playerId] = { playerId, atMs, correct, choiceId };
+  const s = stats[playerId];
+  if (correct) {
+    s.correct++;
+    s.times.push(Math.max(0, atMs - questionStarted));
+  } else {
+    s.wrong++;
+  }
+
+  if (suddenDeath && correct) {
+    if (mode === 'cpu') {
+      completeSuddenDeathWin(playerId);
+      return;
+    }
+    // Online sudden death: give a brief RTT grace window if Host answered first so a faster in-flight Guest answer still wins fairly.
+    if (answers.player && answers.cpu) {
+      resolveOnlineSuddenDeath(token);
+      return;
+    }
+    if (playerId === 'cpu') {
+      completeSuddenDeathWin('cpu');
+      return;
+    }
+    const currentToken = token;
+    const graceMs = Math.min(250, Math.max(80, Math.round(onlineClient?.roundTripMs ?? 0) + 50));
+    hostInputLocked = true;
+    cancelAnimationFrame(raf);
+    clearTimeout(guestGraceTimer);
+    clearTimeout(suddenDeathTimer);
+    suddenDeathTimer = window.setTimeout(() => resolveOnlineSuddenDeath(currentToken), graceMs);
+    render();
+    return;
+  }
+
+  const rivalAnswer = answers[other(playerId)];
+  const willFinishNow = Boolean((answers.player && answers.cpu) || (correct && rivalAnswer && !rivalAnswer.correct));
+
+  const openedDefense = correct && resolveDeadline === questionDeadline;
+  if (openedDefense) {
+    resolveDeadline = atMs + C.defenseWindowMs;
+    remoteFirstCorrectBy = playerId;
+    if (isOnlineHost() && !willFinishNow) {
+      sendOnline({
+        type: 'rival-status',
+        payload: {
+          token,
+          firstCorrectBy: playerId,
+          defenseRemainingMs: Math.max(0, Math.round(resolveDeadline - performance.now())),
+          roundRemainingMs,
+        },
+      });
+    }
+  }
+
+  if (mode === 'cpu' && playerId === 'player' && !correct && !answers.cpu) {
+    clearTimeout(cpuTimer);
+    if (cpuPlan?.willAnswer) {
+      const currentToken = token;
+      const id = cpuPlan.choiceId;
+      cpuTimer = window.setTimeout(() => currentToken === token && submitAnswer('cpu', id), 550);
+    } else {
+      resolveDeadline = Math.min(resolveDeadline, now + 550);
+    }
+  }
+
+  if (willFinishNow) {
+    clearTimeout(guestGraceTimer);
+    finishQuestion();
+  } else {
+    render();
+  }
+}
+
+function tick() {
+  if (phase !== 'QUESTION') return;
+  const now = performance.now();
+  if (!suddenDeath) {
+    roundRemainingMs = Math.max(0, roundRemainingMs - Math.min(100, Math.max(0, now - lastTickAt)));
+    if (roundRemainingMs <= 0 && isAuthoritative()) roundExpired = true;
+  }
+  lastTickAt = now;
+  if (now >= resolveDeadline) {
+    renderTimer(resolveDeadline);
+    if (isOnlineGuest()) {
+      if (!guestLocalExpired) {
+        guestLocalExpired = true;
+        render();
+      }
+      return;
+    }
+    if (isOnlineHost() && !answers.cpu) {
+      if (!hostInputLocked) {
+        hostInputLocked = true;
+        render();
+        const currentToken = token;
+        const networkGraceMs = Math.min(250, Math.round((onlineClient?.roundTripMs ?? 0) / 2) + 80);
+        guestGraceTimer = window.setTimeout(() => {
+          if (phase === 'QUESTION' && token === currentToken) finishQuestion();
+        }, networkGraceMs);
+      }
+      return;
+    }
+    finishQuestion();
+    return;
+  }
+  renderTimer(now);
+  raf = requestAnimationFrame(tick);
+}
+
+function finishQuestion() {
+  if (!isAuthoritative() || phase !== 'QUESTION' || !question) return;
+  if (!answers[localSlot()]) study.add(question);
+  clearTimeout(cpuTimer);
+  clearTimeout(guestGraceTimer);
+  clearTimeout(suddenDeathTimer);
+  cancelAnimationFrame(raf);
+  for (const id of ['player', 'cpu'] as const) {
+    if (!answers[id]) stats[id].unanswered++;
+  }
+
+  if (suddenDeath) {
+    lastBattle = null;
+    message = tr('Try again!', '仕切り直し！', '¡Otra vez!', '再来一次！', '다시 도전!');
+    phase = 'BATTLE';
+    if (isOnlineHost()) {
+      sendOnline({
+        type: 'sudden-death-miss',
+        payload: { token, answers: { ...answers }, stats: cloneStatsRecord(stats) },
+      });
+    }
+    render();
+    timer = window.setTimeout(queueQuestion, C.animationMs.questionResult);
+    return;
+  }
+
+  const rankGrace = Math.min(900, Math.round(readingBonusMs(question) * 0.45));
+  const result = resolveBattle(match.state.fighters, answers, questionStarted + rankGrace);
+  const matchStateBefore = cloneMatchState(match.state);
+  const matchStateAfter = previewAppliedState(match.state, result);
+  lastBattle = result;
+  recordBattle(result);
+  phase = 'BATTLE';
+  battleStartedAt = performance.now();
+  battleImpactVisible = false;
+  message = result.attackerId ? `${fighterNames[result.attackerId]} · ⚔` : battleMessage(result);
+
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'battle',
+      payload: {
+        token,
+        result,
+        answers: { ...answers },
+        matchStateBefore,
+        matchStateAfter,
+        roundRemainingMs,
+        suddenDeath,
+        stats: cloneStatsRecord(stats),
+      },
+    });
+  }
+
+  if (!result.attackerId) {
+    match.apply(result);
+    battleImpactVisible = true;
+  }
+  render();
+
+  if (result.attackerId) {
+    battleImpactTimer = window.setTimeout(() => {
+      if (phase !== 'BATTLE' || lastBattle !== result) return;
+      match.apply(result);
+      battleImpactVisible = true;
+      message = battleMessage(result);
+      playImpactSe(result);
+      render();
+    }, impactMs);
+  }
+
+  const delay = result.isKnockout ? C.animationMs.ko : C.animationMs.battle + C.animationMs.questionResult;
+  const reviewTime = mode === 'online'
+    ? ((!answers.player?.correct || !answers.cpu?.correct) ? 2600 : 0)
+    : (answers.player?.correct ? 0 : 2500 + readingBonusMs(question) / 2);
+
+  const proceed = () => {
+    if (phase !== 'BATTLE' || lastBattle !== result) return;
+    clearTimeout(timer);
+    advanceAfterBattle = null;
+    if (result.isKnockout) {
+      const winner: PlayerId = result.hpAfter.player === 0 ? 'cpu' : 'player';
+      phase = 'ROUND_END';
+      message = `${fighterNames[winner]} ★`;
+      if (isOnlineHost()) {
+        sendOnline({
+          type: 'round-end',
+          payload: {
+            winner,
+            reason: 'ko',
+            matchState: cloneMatchState(match.state),
+            stats: cloneStatsRecord(stats),
+          },
+        });
+      }
+      render();
+      timer = window.setTimeout(() => (match.state.finished ? showResult() : startRound()), C.animationMs.betweenRounds);
+    } else {
+      queueQuestion();
+    }
+  };
+  advanceAfterBattle = mode === 'cpu' ? proceed : null;
+  timer = window.setTimeout(proceed, Math.max(delay, reviewTime));
+}
+
+function playImpactSe(result: BattleResult) {
+  if (result.isKnockout) playSe('land');
+  else if (result.isSpecialCounter || result.defenseRank === 'DODGE' || result.defenseRank === 'JUST' || result.defenseRank === 'STRONG' || result.defenseRank === 'NORMAL') playSe('jump');
+  else if (result.finalDamage > 0) playSe('hit');
+}
+
+function recordBattle(r: BattleResult) {
+  if (!r.attackerId || !r.defenderId) return;
+  stats[r.attackerId].attacks++;
+  if (r.defenseRank && ['DODGE', 'JUST', 'STRONG', 'NORMAL'].includes(r.defenseRank)) stats[r.defenderId].guards++;
+  if (r.defenseRank === 'DODGE') stats[r.defenderId].dodges++;
+  if (r.isSpecialAttack) stats[r.attackerId].specials++;
+  if (r.isSpecialCounter) stats[r.defenderId].counters++;
+}
+
+function battleMessage(r: BattleResult) {
+  if (r.tie) return tr('Draw', '引き分け', 'Empate', '平局', '무승부');
+  if (!r.attackerId) return tr('No hit', '仕切り直し', 'Sin ataque', '无人命中', '공격 없음');
+  if (r.isSpecialCounter) return fighterNames[r.defenderId!] + ' · ' + tr('Counter', '必殺カウンター', 'Contraataque', '反击', '반격') + ' −' + r.counterDamage;
+  const attack = r.isSpecialAttack ? tr('Special', '必殺技', 'Especial', '必杀技', '필살기') : r.attackRank + ' ⚔';
+  return [fighterNames[r.attackerId], attack, r.defenseRank ? defenseLabel(r.defenseRank) : '', '−' + r.finalDamage].filter(Boolean).join(' · ');
+}
+
+function defenseLabel(rank: string) {
+  const names: Record<string, string> = {
+    JUST: tr('Perfect guard', 'ジャストガード', 'Bloqueo perfecto', '完美防御', '저스트 가드'),
+    STRONG: tr('Strong guard', '強ガード', 'Bloqueo fuerte', '强防御', '강한 방어'),
+    NORMAL: tr('Guard', '通常ガード', 'Bloqueo', '防御', '일반 방어'),
+    DODGE: tr('Dodge', '完全回避', 'Esquiva', '闪避', '회피'),
+    FAILED: tr('Missed guard', 'ガード失敗', 'Sin defensa', '防御失败', '방어 실패'),
+    BREAK: tr('Guard break', 'ガードブレイク', 'Guardia rota', '破防', '가드 브레이크'),
+  };
+  return names[rank] ?? rank;
+}
+
+function finishRoundByTime() {
+  if (!isAuthoritative()) return;
+  const winner = match.timeUp();
+  if (!winner) {
+    suddenDeath = true;
+    roundExpired = false;
+    message = tr('Sudden death', 'サドンデス', 'Desempate', '加赛', '연장전');
+    phase = 'INTRO';
+    if (isOnlineHost()) {
+      sendOnline({
+        type: 'round-intro',
+        payload: {
+          round: match.state.round,
+          matchState: cloneMatchState(match.state),
+          roundRemainingMs: 0,
+          suddenDeath: true,
+          reason: 'sudden-death',
+        },
+      });
+    }
+    render();
+    timer = window.setTimeout(queueQuestion, C.animationMs.betweenRounds);
+    return;
+  }
+  message = `${labels.timeUp()} · ${fighterNames[winner]} ★`;
+  phase = 'ROUND_END';
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'round-end',
+      payload: {
+        winner,
+        reason: 'time-up',
+        matchState: cloneMatchState(match.state),
+        stats: cloneStatsRecord(stats),
+      },
+    });
+  }
+  render();
+  timer = window.setTimeout(() => (match.state.finished ? showResult() : startRound()), C.animationMs.betweenRounds);
+}
+
+function showResult() {
+  clearMatchAsync();
+  phase = 'RESULT';
+  rematchLocalReady = false;
+  rematchPeerReady = false;
+  if (isOnlineHost()) {
+    sendOnline({
+      type: 'match-end',
+      payload: {
+        matchState: cloneMatchState(match.state),
+        stats: cloneStatsRecord(stats),
+      },
+    });
+  }
+  render();
+}
+
+// Guest & peer message handler
+function handleOnlineMessage(msg: DuelWireMessage) {
+  if (mode !== 'online') return;
+  if (msg.type === 'leave') {
+    handlePeerDisconnected(true);
+    return;
+  }
+  if (msg.type === 'rematch-ready') {
+    rematchPeerReady = Boolean(msg.payload.ready);
+    if (phase === 'RESULT') {
+      if (rematchLocalReady && rematchPeerReady && isOnlineHost()) {
+        startOnlineMatch();
+        return;
+      }
+      renderResult();
+    }
+    return;
+  }
+  if (msg.type === 'answer' && isOnlineHost()) {
+    handleGuestAnswer(msg.payload);
+    return;
+  }
+  if (!isOnlineGuest()) return;
+
+  switch (msg.type) {
+    case 'match-start': {
+      clearAllAsync();
+      prepareDuel();
+      study.reset();
+      selectedLevel = msg.payload.level;
+      match.state = cloneMatchState(msg.payload.matchState);
+      stats = cloneStatsRecord(msg.payload.stats);
+      lastBattle = null;
+      suddenDeath = false;
+      remoteFirstCorrectBy = null;
+      disconnectMessage = '';
+      rematchLocalReady = false;
+      rematchPeerReady = false;
+      peerLeftResult = false;
+      lobbyOpen = false;
+      lobbyBusy = false;
+      phase = 'INTRO';
+      message = roundLabel(match.state.round);
+      render();
+      break;
+    }
+    case 'round-intro': {
+      clearMatchAsync();
+      match.state = cloneMatchState(msg.payload.matchState);
+      roundRemainingMs = msg.payload.roundRemainingMs;
+      suddenDeath = msg.payload.suddenDeath;
+      remoteFirstCorrectBy = null;
+      phase = 'INTRO';
+      message = msg.payload.reason === 'sudden-death'
+        ? tr('Sudden death', 'サドンデス', 'Desempate', '加赛', '연장전')
+        : roundLabel(msg.payload.round);
+      render();
+      break;
+    }
+    case 'wait': {
+      clearMatchAsync();
+      match.state = cloneMatchState(msg.payload.matchState);
+      roundRemainingMs = msg.payload.roundRemainingMs;
+      suddenDeath = msg.payload.suddenDeath;
+      question = null;
+      answers = {};
+      remoteFirstCorrectBy = null;
+      phase = 'WAIT';
+      message = tr('Ready…', '見合い…', 'Prepárate…', '准备…', '준비…');
+      render();
+      break;
+    }
+    case 'question': {
+      clearMatchAsync();
+      token = msg.payload.token;
+      question = msg.payload.question;
+      answers = {};
+      remoteFirstCorrectBy = null;
+      roundRemainingMs = msg.payload.roundRemainingMs;
+      suddenDeath = msg.payload.suddenDeath;
+      guestLocalExpired = false;
+      phase = 'QUESTION';
+      message = suddenDeath
+        ? tr('First correct wins!', '先に正解で★', '¡Gana el primero en acertar!', '先答对者获胜！', '먼저 맞히면 승리!')
+        : tr('Answer first to attack!', '先に正解して攻撃！', '¡Acierta primero para atacar!', '先答对，先攻击！', '먼저 맞혀 공격하세요!');
+      questionStarted = performance.now();
+      lastTickAt = questionStarted;
+      questionDeadline = questionStarted + msg.payload.firstAnswerMs + msg.payload.readingBonusMs;
+      resolveDeadline = questionDeadline;
+      render();
+      tick();
+      break;
+    }
+    case 'rival-status': {
+      if (phase !== 'QUESTION' || msg.payload.token !== token) return;
+      remoteFirstCorrectBy = msg.payload.firstCorrectBy;
+      roundRemainingMs = msg.payload.roundRemainingMs;
+      const halfRtt = Math.min(200, Math.round((onlineClient?.roundTripMs ?? 0) / 2));
+      resolveDeadline = performance.now() + Math.max(0, msg.payload.defenseRemainingMs - halfRtt);
+      render();
+      break;
+    }
+    case 'sudden-death-miss': {
+      if (question && !answers.cpu) study.add(question);
+      clearMatchAsync();
+      answers = { ...msg.payload.answers };
+      stats = cloneStatsRecord(msg.payload.stats);
+      lastBattle = null;
+      message = tr('Try again!', '仕切り直し！', '¡Otra vez!', '再来一次！', '다시 도전!');
+      phase = 'BATTLE';
+      render();
+      break;
+    }
+    case 'battle': {
+      if (question && !answers.cpu) study.add(question);
+      clearMatchAsync();
+      const result = msg.payload.result;
+      answers = { ...msg.payload.answers };
+      stats = cloneStatsRecord(msg.payload.stats);
+      roundRemainingMs = msg.payload.roundRemainingMs;
+      suddenDeath = msg.payload.suddenDeath;
+      match.state = cloneMatchState(msg.payload.matchStateBefore);
+      lastBattle = result;
+      phase = 'BATTLE';
+      battleStartedAt = performance.now();
+      battleImpactVisible = false;
+      message = result.attackerId ? `${fighterNames[result.attackerId]} · ⚔` : battleMessage(result);
+      if (!result.attackerId) {
+        match.state = cloneMatchState(msg.payload.matchStateAfter);
+        battleImpactVisible = true;
+      }
+      render();
+      if (result.attackerId) {
+        const stateAfter = cloneMatchState(msg.payload.matchStateAfter);
+        battleImpactTimer = window.setTimeout(() => {
+          if (phase !== 'BATTLE' || lastBattle !== result) return;
+          match.state = stateAfter;
+          battleImpactVisible = true;
+          message = battleMessage(result);
+          playImpactSe(result);
+          render();
+        }, impactMs);
+      }
+      break;
+    }
+    case 'round-end': {
+      clearMatchAsync();
+      match.state = cloneMatchState(msg.payload.matchState);
+      stats = cloneStatsRecord(msg.payload.stats);
+      phase = 'ROUND_END';
+      if (msg.payload.reason === 'sudden-death') playSe('land');
+      message = msg.payload.reason === 'time-up'
+        ? `${labels.timeUp()} · ${fighterNames[msg.payload.winner]} ★`
+        : `${fighterNames[msg.payload.winner]} ★`;
+      render();
+      break;
+    }
+    case 'match-end': {
+      clearMatchAsync();
+      match.state = cloneMatchState(msg.payload.matchState);
+      stats = cloneStatsRecord(msg.payload.stats);
+      phase = 'RESULT';
+      rematchLocalReady = false;
+      rematchPeerReady = false;
+      render();
+      break;
+    }
+  }
+}
+
+function handlePeerDisconnected(gracefulLeave: boolean) {
+  if (mode !== 'online') return;
+  if (phase === 'RESULT') {
+    peerLeftResult = true;
+    rematchPeerReady = false;
+    rematchLocalReady = false;
+    onlineClient?.close(false);
+    onlineClient = null;
+    renderResult();
+    return;
+  }
+  if (phase === 'TITLE') {
+    if (lobbyOpen && lobbyBusy) {
+      lobbyBusy = false;
+      lobbyStatusError = true;
+      lobbyStatus = tr('Connection lost. Please try again.', '接続が切れました。もう一度お試しください。', 'Se perdió la conexión. Inténtalo de nuevo.', '连接已断开，请重试。', '연결이 끊겼습니다. 다시 시도해 주세요.');
+      onlineClient?.close(false);
+      onlineClient = null;
+      onlineRole = null;
+      onlineRoomCode = '';
+      render();
+    }
+    return;
+  }
+  clearMatchAsync();
+  onlineClient?.close(false);
+  onlineClient = null;
+  disconnectMessage = gracefulLeave
+    ? tr('Your rival left the match.', '相手が対戦を終了しました。', 'Tu rival abandonó el duelo.', '对手退出了对战。', '상대가 대전을 종료했습니다.')
+    : tr('Connection to your rival was lost.', '相手との通信が切断されました。', 'Se perdió la conexión con tu rival.', '与对手的连接已断开。', '상대와의 연결이 끊겼습니다.');
+  render();
+}
+
+function openOnlineLobby(prefillCode = '') {
+  playSe('click');
+  closeOnlineSession(false);
+  mode = 'online';
+  lobbyOpen = true;
+  lobbyBusy = false;
+  lobbyStatusError = false;
+  lobbyCopyNote = '';
+  if (prefillCode) {
+    lobbyInputCode = sanitizeRoomCode(prefillCode);
+    lobbyStatus = tr(
+      'Invite link ready! Tap JOIN to enter the duel.',
+      '招待リンクを読み込みました。「参加する」で対戦開始！',
+      '¡Enlace listo! Pulsa UNIRSE para empezar.',
+      '已读取邀请链接！点击“加入”开始对战。',
+      '초대 링크가 준비되었습니다! 참가를 눌러 시작하세요.',
+    );
+  } else {
+    lobbyInputCode = '';
+    lobbyStatus = tr(
+      'Create a room or enter an 8-character room code.',
+      'ルームを作成するか、8文字のルームコードを入力してください。',
+      'Crea una sala o introduce el código de 8 caracteres.',
+      '创建房间或输入8位房间码。',
+      '방을 만들거나 8자리 방 코드를 입력하세요.',
+    );
+  }
+  render();
+}
+
+function closeOnlineLobby() {
+  playSe('click');
+  closeOnlineSession(false);
+  mode = 'cpu';
+  lobbyOpen = false;
+  lobbyBusy = false;
+  lobbyStatus = '';
+  lobbyCopyNote = '';
+  render();
+}
+
+function setupOnlineClient(): DuelOnlineClient {
+  closeOnlineSession(false);
+  const client = new DuelOnlineClient(resolveSignalingUrl());
+  onlineClient = client;
+  client.onMessage(handleOnlineMessage);
+  client.onClose(() => {
+    if (onlineClient === client) {
+      handlePeerDisconnected(false);
+    }
+  });
+  return client;
+}
+
+function localizeOnlineError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  if (/cancelled/i.test(raw)) return '';
+  if (/invalid room code/i.test(raw)) {
+    return tr('Enter an 8-character room code.', '8文字のルームコードを入力してください。', 'Introduce un código de 8 caracteres.', '请输入8位房间码。', '8자리 방 코드를 입력하세요.');
+  }
+  if (/404|not found/i.test(raw)) {
+    return tr('Room not found. Check the code and try again.', 'ルームが見つかりません。コードを確認してください。', 'Sala no encontrada. Revisa el código.', '未找到房间，请检查房间码。', '방을 찾을 수 없습니다. 코드를 확인하세요.');
+  }
+  if (/full|409/i.test(raw)) {
+    return tr('This room is already full.', 'このルームは満員です。', 'Esta sala ya está llena.', '该房间已满。', '이 방은 이미 가득 찼습니다.');
+  }
+  if (/timed out/i.test(raw)) {
+    return tr('Connection timed out. Please try again.', '接続がタイムアウトしました。もう一度お試しください。', 'Tiempo de espera agotado. Inténtalo otra vez.', '连接超时，请重试。', '연결 시간이 초과되었습니다. 다시 시도해 주세요.');
+  }
+  return tr(
+    `Could not connect (${raw})`,
+    `接続できませんでした（${raw}）`,
+    `No se pudo conectar (${raw})`,
+    `连接失败（${raw}）`,
+    `연결하지 못했습니다 (${raw})`,
+  );
+}
+
+async function createOnlineRoom() {
+  if (lobbyBusy) return;
+  playSe('click');
+  const client = setupOnlineClient();
+  mode = 'online';
+  onlineRole = 'host';
+  lobbyBusy = true;
+  lobbyStatusError = false;
+  lobbyCopyNote = '';
+  lobbyStatus = tr('Creating room…', 'ルームを作成しています…', 'Creando sala…', '正在创建房间…', '방 만드는 중…');
+  render();
+  try {
+    const details = await client.createRoom((credentials) => {
+      if (onlineClient !== client) return;
+      onlineRoomCode = credentials.roomCode;
+      lobbyStatus = tr(
+        'Share this code with your rival. Waiting for them to join…',
+        'このコードを相手に共有してください。相手の参加を待っています…',
+        'Comparte este código con tu rival. Esperando…',
+        '请将房间码分享给对手，正在等待加入…',
+        '이 코드를 상대에게 공유하세요. 참가를 기다리는 중…',
+      );
+      render();
+    });
+    if (onlineClient !== client) return;
+    onlineRole = details.role;
+    onlineRoomCode = details.roomCode;
+    lobbyStatus = tr('Connected! Starting duel…', '接続完了！ 対戦を開始します…', '¡Conectado! Empezando duelo…', '已连接！正在开始对战…', '연결 완료! 대전을 시작합니다…');
+    render();
+    window.setTimeout(() => {
+      if (onlineClient === client && client.connected) startOnlineMatch();
+    }, 320);
+  } catch (error) {
+    if (onlineClient !== client) return;
+    const text = localizeOnlineError(error);
+    closeOnlineSession(false);
+    mode = 'online';
+    lobbyBusy = false;
+    if (text) {
+      lobbyStatusError = true;
+      lobbyStatus = text;
+    }
+    render();
+  }
+}
+
+async function joinOnlineRoom() {
+  if (lobbyBusy) return;
+  const code = sanitizeRoomCode(lobbyInputCode);
+  lobbyInputCode = code;
+  if (!isValidRoomCode(code)) {
+    playSe('hit');
+    lobbyStatusError = true;
+    lobbyStatus = tr('Enter an 8-character room code.', '8文字のルームコードを入力してください。', 'Introduce un código de 8 caracteres.', '请输入8位房间码。', '8자리 방 코드를 입력하세요.');
+    render();
+    return;
+  }
+  playSe('click');
+  const client = setupOnlineClient();
+  mode = 'online';
+  onlineRole = 'guest';
+  lobbyBusy = true;
+  lobbyStatusError = false;
+  lobbyCopyNote = '';
+  lobbyStatus = tr('Joining room…', 'ルームに参加しています…', 'Uniéndose a la sala…', '正在加入房间…', '방 참가 중…');
+  render();
+  try {
+    const details = await client.joinRoom(code);
+    if (onlineClient !== client) return;
+    onlineRole = details.role;
+    onlineRoomCode = details.roomCode;
+    lobbyStatus = tr('Connected! Waiting for host to start…', '接続完了！ ホストの開始を待っています…', '¡Conectado! Esperando al anfitrión…', '已连接！等待房主开始…', '연결 완료! 호스트 시작 대기 중…');
+    render();
+  } catch (error) {
+    if (onlineClient !== client) return;
+    const text = localizeOnlineError(error);
+    closeOnlineSession(false);
+    mode = 'online';
+    lobbyBusy = false;
+    if (text) {
+      lobbyStatusError = true;
+      lobbyStatus = text;
+    }
+    render();
+  }
+}
+
+async function copyTextWithFeedback(text: string, successLabel: string) {
+  playSe('click');
+  try {
+    await navigator.clipboard.writeText(text);
+    lobbyCopyNote = successLabel;
+  } catch {
+    lobbyCopyNote = text;
+  }
+  const note = document.querySelector<HTMLElement>('#lobby-copy-note');
+  if (note) note.textContent = lobbyCopyNote;
+}
+
+async function shareInviteLink() {
+  const url = buildInviteUrl(onlineRoomCode);
+  if (!url) return;
+  const shareText = tr(
+    `Join my One Question, One Kill duel! Room code: ${onlineRoomCode}`,
+    `「一問一殺」で対戦しよう！ ルームコード：${onlineRoomCode}`,
+    `¡Únete a mi duelo de japonés! Código: ${onlineRoomCode}`,
+    `来玩《一问一杀》双人对战！房间码：${onlineRoomCode}`,
+    `일문일살 2인 대전에 참가하세요! 방 코드: ${onlineRoomCode}`,
+  );
+  if (navigator.share) {
+    playSe('click');
+    try {
+      await navigator.share({ title: document.title, text: shareText, url });
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+  }
+  await copyTextWithFeedback(url, tr('Invite link copied!', '招待リンクをコピーしました！', '¡Enlace copiado!', '邀请链接已复制！', '초대 링크를 복사했습니다!'));
+}
+
+function toggleRematchReady() {
+  if (mode !== 'online' || peerLeftResult || !onlineClient?.connected) return;
+  playSe('click');
+  rematchLocalReady = !rematchLocalReady;
+  sendOnline({ type: 'rematch-ready', payload: { ready: rematchLocalReady } });
+  if (rematchLocalReady && rematchPeerReady && isOnlineHost()) {
+    startOnlineMatch();
+    return;
+  }
+  renderResult();
+}
+
+function shields(id: PlayerId) {
+  const count = match.state.fighters[id].shield;
+  const full = count >= C.maxShield;
+  return `<div class="shields ${full ? 'full' : ''}" aria-label="盾 ${count}/${C.maxShield}">${Array.from({ length: C.maxShield }, (_, i) => `<i class="${i < count ? 'on' : ''}">◆</i>`).join('')}${full ? `<em class="shield-ready">${tr('MAX!', '必殺!', '¡MAX!', '满!', 'MAX!')}</em>` : ''}</div>`;
+}
+
+function firstCorrectSlot(): PlayerId | null {
+  if (remoteFirstCorrectBy) return remoteFirstCorrectBy;
+  const first = Object.values(answers)
+    .filter((answer): answer is Answer => Boolean(answer?.correct))
+    .sort((a, b) => a.atMs - b.atMs)[0];
+  return first?.playerId ?? null;
+}
+
+function questionMessage() {
+  if (isOnlineGuest() && guestLocalExpired) {
+    return tr('Resolving…', '判定中…', 'Resolviendo…', '判定中…', '판정 중…');
+  }
+  const first = firstCorrectSlot();
+  if (!first) return message;
+  return first === localSlot()
+    ? tr('First hit! Waiting for guard…', '先制！ 相手の防御待ち', '¡Atacas! Espera la defensa…', '先攻！等待防御…', '선제공격! 방어 대기 중')
+    : tr('Answer now to block!', '今すぐ正解してガード！', '¡Responde para bloquear!', '马上答对来防御！', '지금 맞혀서 방어하세요!');
+}
+
+function fighterMotion(id: PlayerId): FighterMotion {
+  if (phase !== 'BATTLE' || !lastBattle?.attackerId) return 'battle-ready';
+  const result = lastBattle;
+  if (result.isSpecialCounter) return id === result.defenderId ? 'special' : 'battle-ready';
+  if (id === result.attackerId) return result.isSpecialAttack ? 'special' : 'attack';
+  if (result.defenseRank === 'DODGE') return 'dodge';
+  if (result.defenseRank && result.defenseRank !== 'FAILED' && result.defenseRank !== 'BREAK') return 'guard';
   return 'battle-ready';
 }
-function impactFeedback(id:PlayerId){
-  if(phase!=='BATTLE'||!battleImpactVisible||!lastBattle)return '';
-  const r=lastBattle;
-  if(r.isSpecialCounter)return id===r.attackerId?'−'+r.counterDamage:tr('Counter!','必殺カウンター！','¡Contraataque!','反击！','반격!');
-  if(id!==r.defenderId)return '';
-  const guard=r.defenseRank?defenseLabel(r.defenseRank):'';
-  return [guard,r.finalDamage?'−'+r.finalDamage:''].filter(Boolean).join(' · ');
+
+function impactFeedback(id: PlayerId) {
+  if (phase !== 'BATTLE' || !battleImpactVisible || !lastBattle) return '';
+  const r = lastBattle;
+  if (r.isSpecialCounter) return id === r.attackerId ? '−' + r.counterDamage : tr('Counter!', '必殺カウンター！', '¡Contraataque!', '反击！', '반격!');
+  if (id !== r.defenderId) return '';
+  const guard = r.defenseRank ? defenseLabel(r.defenseRank) : '';
+  return [guard, r.finalDamage ? '−' + r.finalDamage : ''].filter(Boolean).join(' · ');
 }
-function guardEffect(id:PlayerId) {
+
+function guardEffect(id: PlayerId) {
   if (phase !== 'BATTLE' || !battleImpactVisible || lastBattle?.defenderId !== id) return '';
   const rank = lastBattle.defenseRank;
   if (!rank || rank === 'FAILED' || rank === 'DODGE') return '';
   return rank === 'BREAK' ? 'shield-break' : 'shield-block';
 }
-function fighter(id:PlayerId){const f=match.state.fighters[id],hpTone=f.hp<=25?'danger':f.hp<=50?'tired':'',knockedOut=f.hp<=0,counterHit=phase==='BATTLE'&&battleImpactVisible&&lastBattle?.isSpecialCounter&&lastBattle.attackerId===id,normalHit=phase==='BATTLE'&&battleImpactVisible&&lastBattle?.defenderId===id&&!lastBattle?.isSpecialCounter&&lastBattle.finalDamage>0,initiating=phase==='QUESTION'&&firstCorrectAnswer()?.playerId===id;return`<section class="fighter ${id} ${guardEffect(id)} ${['attack','special'].includes(fighterMotion(id))?'striking':''} ${hpTone} ${knockedOut?'ko':''} ${counterHit||normalHit?'hit':''} ${initiating?'initiating':''}"><div class="name"><b>${fighterNames[id]}</b><span>${'●'.repeat(f.roundWins)}${'○'.repeat(C.roundsToWin-f.roundWins)}</span></div><div class="hp"><i style="width:${f.hp}%"></i><span>${f.hp}</span></div>${shields(id)}<canvas class="sprite" width="448" height="448" data-character="${id==='player'?'amaterasu':'zora'}" data-motion="${fighterMotion(id)}" aria-label="${fighterNames[id]}"></canvas>${impactFeedback(id)?`<b class="impact-feedback" aria-live="polite">${impactFeedback(id)}</b>`:''}</section>`}
-function specialSource(){return (['player','cpu'] as const).find(id=>fighterMotion(id)==='special')}
-function difficultySelector(){return`<div class="difficulty-select" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level=>`<button type="button" class="difficulty-option ${selectedLevel===level?'active':''}" data-level="${level}" aria-pressed="${selectedLevel===level}">${level}</button>`).join('')}</div>`}
-function bindDifficulty(){root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach(button=>button.onclick=()=>{playSe('click');selectedLevel=button.dataset.level as Level;render()})}
-function handleExitClick(){
-  if(exitArmed){playSe('click');clearAsync();phase='TITLE';render();return}
-  playSe('click');exitArmed=true;
-  const btn=document.querySelector<HTMLButtonElement>('#home');
-  if(btn){btn.classList.add('armed');btn.textContent=labels.confirmExit()}
-  clearTimeout(exitArmTimer);
-  exitArmTimer=window.setTimeout(()=>{exitArmed=false;const b=document.querySelector<HTMLButtonElement>('#home');if(b){b.classList.remove('armed');b.textContent='×'}},2800);
-}
-function render(){if(phase==='TITLE'){clearAsync();root.innerHTML=`<main class="screen title-screen"><div class="title-sun" aria-hidden="true"></div><section class="title-card">${languagePicker()}<p class="eyebrow">KAMI × NIHONGO · ${selectedLevel}</p><h1>${tr("Quiz Duel","一問一殺","Duelo de japonés","一问一杀","일문일살")}</h1><p class="title-rule">${tr("Answer first to strike. Win two rounds.","先に正解して攻撃。二本先取で勝利！","Acierta primero para atacar. Gana dos rondas.","先答对就能进攻。先赢两局获胜！","먼저 맞히면 공격! 두 판을 이기세요.")}</p>${difficultySelector()}<p class="level-hint">${levelHint(selectedLevel)}</p><div class="title-roster"><figure><canvas class="title-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.player}</figcaption></figure><b class="title-vs">VS</b><figure><canvas class="title-sprite" width="256" height="256" data-character="zora" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.cpu}</figcaption></figure></div><button class="primary" id="start">${tr("Start duel","対戦をはじめる","Empezar duelo","开始对战","대전 시작")}</button><details><summary>${tr("How to play","遊び方","Cómo jugar","玩法","게임 방법")}</summary><p>${tr("Faster answers deal higher damage (S–D). Answer within 2s after your rival to guard and earn a shield (carried across rounds). At 4 shields, your next hit or guard unleashes a Special or Counter!","早く正解するほど高威力（S〜D）。相手の正解から2秒以内に正解するとガード＆盾＋1（盾は次ラウンドへ引き継ぎ）。盾4つで次の正解が必殺技・必殺カウンターに！","Responder más rápido hace más daño (S–D). Acierta en 2 s tras tu rival para bloquear y ganar escudo (se conserva entre rondas). Con 4 escudos activas Especial o Contraataque.","答得越快伤害越高（S–D）。对手答对后2秒内答对可防御并获得护盾（跨回合保留）。集满4盾下次答对可发动必杀技或反击！","빠르게 맞힐수록 피해가 커집니다(S–D). 상대 정답 후 2초 안에 맞히면 방어하고 방패를 얻습니다(라운드 유지). 방패 4개면 다음 정답에 필살기나 반격이 발동합니다.")}</p></details><a class="runner-link" href="${runnerHref()}">${labels.runner()}</a></section></main>`;bindLanguage(render);bindDifficulty();document.querySelector<HTMLButtonElement>('#start')!.onclick=startMatch;animatePreview();return}
-  if(phase==='RESULT'){renderResult();return}
-  root.innerHTML=`<main class="screen battle-screen"><section class="battle-panel"><header class="battle-hud"><span class="hud-chip"><small>${tr('Round','ラウンド','Ronda','回合','라운드')}</small><b>${match.state.round} / ${C.roundsToWin+1}</b></span><strong class="hud-clock">${suddenDeath?tr('Sudden death','延長','Desempate','加赛','연장전'):formatTime()}</strong><button class="sound ${exitArmed?'armed':''}" id="home" aria-label="${labels.menu()}">${exitArmed?labels.confirmExit():'×'}</button></header><div class="arena">${fighter('player')}<div class="versus">VS</div>${fighter('cpu')}${specialSource()?`<canvas class="beam-effect" data-source="${specialSource()}" aria-hidden="true"></canvas>`:''}</div><div class="announcement ${phase==='QUESTION'&&firstCorrectAnswer()?.playerId==='cpu'?'initiative-status defense-prompt':phase==='QUESTION'&&firstCorrectAnswer()?'initiative-status':''}" aria-live="polite">${phase==='QUESTION'?questionMessage():message}</div>${questionPanel()}</section></main>`;
-  document.querySelector<HTMLButtonElement>('#home')!.onclick=handleExitClick;bindChoices();cancelAnimationFrame(battleRaf);animateBattle()}
-function updateFighterSprites(now:number){const elapsed=phase==='BATTLE'?now-battleStartedAt:now;for(const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas[data-character]')){const character=canvas.dataset.character as 'amaterasu'|'zora';const motion=canvas.dataset.motion as FighterMotion;void drawFighterMotion(canvas,character,motion,elapsed)}const beam=root.querySelector<HTMLCanvasElement>('.beam-effect');if(beam)void drawBeamEffect(beam,elapsed)}
-function animatePreview(){
-  clearTimeout(timer);
-  if(phase!=='TITLE'&&phase!=='RESULT')return;
-  updateFighterSprites(performance.now());
-  timer=window.setTimeout(animatePreview,150);
-}
-function animateBattle(){if(phase==='TITLE'||phase==='RESULT')return;updateFighterSprites(performance.now());battleRaf=requestAnimationFrame(animateBattle)}
-function answerReview(){if(phase!=='BATTLE'||!question)return'';const current=question,selected=answers.player,selectedChoice=selected?current.choices.find(choice=>choice.id===selected.choiceId):null,correctChoice=current.choices.find(choice=>choice.id===current.correctChoiceId)!;return`<aside class="answer-review ${selected?.correct?'success':selected?'error':''}" aria-live="polite"><b class="review-title">${tr("Review","答え合わせ","Repaso","核对答案","정답 확인")}</b><p><span>${labels.picked()}</span><strong>${selectedChoice?.text??labels.skipped()}</strong></p><p><span>${labels.correct()}</span><strong>${correctChoice.text}</strong></p>${current.explanation?`<p class="explanation"><span>${labels.tip()}</span>${current.explanation}</p>`:''}${battleImpactVisible&&advanceAfterBattle?`<button type="button" class="review-next" id="review-next">${tr('Next','次へ','Siguiente','下一题','다음')}</button>`:''}</aside>`}
-function questionPanel(){if(phase==='INTRO'||phase==='ROUND_END')return`<section class="round-banner"><b>${message}</b></section>`;if(phase==='WAIT')return`<section class="question-card waiting"><div class="cross">⚔</div><b>${tr("Ready","構え","Listos","准备","준비")}</b></section>`;if(!question)return'';const locked=Boolean(answers.player)||phase!=='QUESTION',first=phase==='QUESTION'?firstCorrectAnswer():null,reviewing=phase==='BATTLE'&&!answers.player?.correct;return`<section class="question-card ${reviewing?'review-mode':''}"><div class="timer ${first?'defense-window':''}"><i id="question-timer"></i></div><p class="category">${({grammar:tr('Grammar','文法','Gramática','语法','문법'),kanji:tr('Kanji','漢字','Kanji','汉字','한자'),vocabulary:tr('Words','語彙','Vocabulario','词汇','어휘'),kana:tr('Kana','かな','Kana','假名','가나')})[question.category]} · ${question.level}</p><h2 lang="ja">${question.prompt}</h2>${reviewing?answerReview():`<div class="choices">${question.choices.map((choice,i)=>{const picked=answers.player?.choiceId===choice.id;const isCorrectChoice=choice.id===question!.correctChoiceId;const showCorrect=(phase==='BATTLE'||answers.player?.correct)&&isCorrectChoice;const showIncorrect=picked&&answers.player&&!answers.player.correct;const cls=[picked?'selected':'',showCorrect?'correct':'',showIncorrect?'incorrect':''].filter(Boolean).join(' ');return`<button lang="ja" data-choice="${choice.id}" ${locked?'disabled':''} class="${cls}"><span>${i+1}</span>${choice.text}</button>`}).join('')}</div>`}${phase==='QUESTION'&&answers.player&&!first?`<p class="locked">${tr("Waiting for your rival…","相手の回答を待っています","Esperando al rival…","等待对手…","상대 답변 대기 중")}</p>`:''}</section>`}
-function bindChoices(){document.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach(button=>button.onclick=()=>submitAnswer('player',button.dataset.choice!));const nextBtn=document.querySelector<HTMLButtonElement>('#review-next');if(nextBtn)nextBtn.onclick=()=>{playSe('click');advanceAfterBattle?.()}}
-function renderTimer(now=performance.now()){const bar=document.querySelector<HTMLElement>('#question-timer'),first=phase==='QUESTION'?firstCorrectAnswer():null,timerStart=first?.atMs??questionStarted;if(bar)bar.style.width=`${Math.max(0,(resolveDeadline-now)/(resolveDeadline-timerStart)*100)}%`;const clock=document.querySelector<HTMLElement>('header strong');if(clock)clock.textContent=formatTime()}
-function formatTime(){if(suddenDeath)return'∞';return String(Math.max(0,Math.ceil(roundRemainingMs/1000))).padStart(2,'0')}
-function metric(label:string,value:string|number){return`<div><span>${label}</span><b>${value}</b></div>`}
-function renderResult(){clearAsync();const s=stats.player,total=s.correct+s.wrong+s.unanswered,accuracy=total?Math.round(s.correct/total*100):0,average=s.times.length?(s.times.reduce((a,b)=>a+b,0)/s.times.length/1000).toFixed(2)+'s':'—',fastest=s.times.length?(Math.min(...s.times)/1000).toFixed(2)+'s':'—',won=match.state.winner==='player';root.innerHTML=`<main class="screen result-screen"><section class="result-card">${languagePicker()}<div class="result-top"><div><p class="eyebrow">KAMI × NIHONGO · ${selectedLevel}</p><h1 class="${won?'win':'lose'}">${won?tr("Victory!","勝利！","¡Victoria!","胜利！","승리!"):tr("Try again","次は勝とう","Otra oportunidad","再接再厉","다시 도전")}</h1><p class="result-sub">${labels.accuracy()} · ${accuracy}%</p><p class="result-score">${match.state.fighters.player.roundWins}<span> — </span>${match.state.fighters.cpu.roundWins}</p></div><div class="result-roster"><canvas class="result-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-label="${fighterNames.player}"></canvas><canvas class="result-sprite" width="256" height="256" data-character="zora" data-motion="battle-ready" aria-label="${fighterNames.cpu}"></canvas></div></div><h2 class="learning-heading">${tr("Match stats","対戦と学習の記録","Estadísticas","对战记录","대전 기록")}</h2><div class="metrics">${metric(tr("Correct","正解","Aciertos","正确","정답"),s.correct)}${metric(tr("Answered","回答数","Respuestas","已答","응답"),total-s.unanswered)}${metric(tr("Accuracy","正答率","Precisión","正确率","정답률"),accuracy+'%')}${metric(tr("Avg. time","平均正解時間","Promedio","平均用时","평균 시간"),average)}${metric(tr("Fastest","最速正解時間","Más rápido","最快","최단 시간"),fastest)}${metric(tr("Blocks","防御成功","Bloqueos","防御成功","방어"),s.guards)}${metric(tr("Dodges","完全回避","Esquivas","闪避","회피"),s.dodges)}${metric(tr("Specials","必殺技","Especiales","必杀技","필살기"),s.specials)}${metric(tr("Counters","必殺カウンター","Contras","反击","반격"),s.counters)}</div>${study.resultTools()}<div class="study-actions"><button id="retry">${labels.again()}</button><button id="title">${labels.menu()}</button></div></section></main>`;animatePreview();document.querySelector<HTMLButtonElement>('#retry')!.onclick=startMatch;document.querySelector<HTMLButtonElement>('#title')!.onclick=()=>{playSe('click');phase='TITLE';render()};bindLanguage(renderResult);study.bindResult(`${tr('Quiz Duel','一問一殺','Duelo de japonés','一问一杀','일문일살')} · ${selectedLevel}\n${match.state.fighters.player.roundWins} – ${match.state.fighters.cpu.roundWins} · ${labels.accuracy()} ${accuracy}% · ${fastest}`)}
 
-window.addEventListener('keydown',event=>{
-  if(event.repeat)return;
-  if(phase==='QUESTION'&&!answers.player&&question){
-    const index=['1','2','3','4'].indexOf(event.key);
-    if(index>=0)submitAnswer('player',question.choices[index]!.id);
+function fighterDisplayName(id: PlayerId) {
+  if (mode !== 'online') return fighterNames[id];
+  const tag = id === 'player' ? 'P1' : 'P2';
+  const you = id === localSlot() ? `<em class="you-badge">${tr('YOU', 'あなた', 'TÚ', '你', '나')}</em>` : '';
+  return `${tag} ${fighterNames[id]}${you}`;
+}
+
+function fighter(id: PlayerId) {
+  const f = match.state.fighters[id];
+  const hpTone = f.hp <= 25 ? 'danger' : f.hp <= 50 ? 'tired' : '';
+  const knockedOut = f.hp <= 0;
+  const counterHit = phase === 'BATTLE' && battleImpactVisible && lastBattle?.isSpecialCounter && lastBattle.attackerId === id;
+  const normalHit = phase === 'BATTLE' && battleImpactVisible && lastBattle?.defenderId === id && !lastBattle?.isSpecialCounter && lastBattle.finalDamage > 0;
+  const initiating = phase === 'QUESTION' && firstCorrectSlot() === id;
+  const localClass = mode === 'online' && id === localSlot() ? 'is-local' : '';
+  return `<section class="fighter ${id} ${localClass} ${guardEffect(id)} ${['attack', 'special'].includes(fighterMotion(id)) ? 'striking' : ''} ${hpTone} ${knockedOut ? 'ko' : ''} ${counterHit || normalHit ? 'hit' : ''} ${initiating ? 'initiating' : ''}"><div class="name"><b>${fighterDisplayName(id)}</b><span>${'●'.repeat(f.roundWins)}${'○'.repeat(C.roundsToWin - f.roundWins)}</span></div><div class="hp"><i style="width:${f.hp}%"></i><span>${f.hp}</span></div>${shields(id)}<canvas class="sprite" width="448" height="448" data-character="${id === 'player' ? 'amaterasu' : 'zora'}" data-motion="${fighterMotion(id)}" aria-label="${fighterNames[id]}"></canvas>${impactFeedback(id) ? `<b class="impact-feedback" aria-live="polite">${impactFeedback(id)}</b>` : ''}</section>`;
+}
+
+function specialSource() {
+  return (['player', 'cpu'] as const).find((id) => fighterMotion(id) === 'special');
+}
+
+function difficultySelector(disabled = false) {
+  return `<div class="difficulty-select" role="group" aria-label="${labels.level()}">${(['N5', 'N4', 'N3'] as const).map((level) => `<button type="button" class="difficulty-option ${selectedLevel === level ? 'active' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}" ${disabled ? 'disabled' : ''}>${level}</button>`).join('')}</div>`;
+}
+
+function bindDifficulty() {
+  root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((button) => {
+    button.onclick = () => {
+      if (button.disabled) return;
+      playSe('click');
+      selectedLevel = button.dataset.level as Level;
+      render();
+    };
+  });
+}
+
+function returnToTitle(notifyPeer = true) {
+  clearAllAsync();
+  closeOnlineSession(notifyPeer, 'title');
+  mode = 'cpu';
+  lobbyOpen = false;
+  phase = 'TITLE';
+  render();
+}
+
+function handleExitClick() {
+  if (exitArmed) {
+    playSe('click');
+    returnToTitle(true);
     return;
   }
-  if((event.key==='Enter'||event.key===' ')&&phase==='BATTLE'&&battleImpactVisible&&advanceAfterBattle&&!answers.player?.correct){
+  playSe('click');
+  exitArmed = true;
+  const btn = document.querySelector<HTMLButtonElement>('#home');
+  if (btn) {
+    btn.classList.add('armed');
+    btn.textContent = labels.confirmExit();
+  }
+  clearTimeout(exitArmTimer);
+  exitArmTimer = window.setTimeout(() => {
+    exitArmed = false;
+    const b = document.querySelector<HTMLButtonElement>('#home');
+    if (b) {
+      b.classList.remove('armed');
+      b.textContent = '×';
+    }
+  }, 2800);
+}
+
+function onlineLobbyMarkup() {
+  if (!lobbyOpen) return '';
+  const waitingRoom = Boolean(onlineRoomCode && onlineRole === 'host' && lobbyBusy);
+  return `<div class="lobby-overlay" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+    <section class="lobby-card">
+      <p class="eyebrow">2P ONLINE DUEL · WebRTC</p>
+      <h2 id="lobby-title">${tr('2P Online Duel', '2P オンライン対戦', 'Duelo online 2J', '双人联机对战', '2P 온라인 대전')}</h2>
+      <p class="lobby-roles"><span>P1 · ${fighterNames.player} (${tr('Host', 'ホスト', 'Anfitrión', '房主', '호스트')})</span><span>VS</span><span>P2 · ${fighterNames.cpu} (${tr('Guest', 'ゲスト', 'Invitado', '客机', '게스트')})</span></p>
+      ${waitingRoom ? `
+        <div class="room-code-box">
+          <small>${tr('ROOM CODE', 'ルームコード', 'CÓDIGO DE SALA', '房间码', '방 코드')} · ${selectedLevel}</small>
+          <strong class="room-code-value" aria-live="polite">${onlineRoomCode}</strong>
+          <div class="room-share-actions">
+            <button type="button" class="lobby-mini-btn" id="copy-room-code">${labels.copy()}</button>
+            <button type="button" class="lobby-mini-btn accent" id="share-room-link">${tr('Invite link', '招待リンク', 'Enlace', '邀请链接', '초대 링크')}</button>
+          </div>
+          <p class="lobby-copy-note" id="lobby-copy-note" role="status">${lobbyCopyNote}</p>
+        </div>
+      ` : `
+        <div class="lobby-section">
+          <p class="lobby-label">${tr('Host: choose level & create room', 'ホスト側：レベルを選んでルーム作成', 'Anfitrión: elige nivel y crea sala', '房主：选择等级并创建房间', '호스트: 레벨 선택 후 방 만들기')}</p>
+          ${difficultySelector(lobbyBusy)}
+          <button type="button" class="primary" id="create-room" ${lobbyBusy ? 'disabled' : ''}>${tr('Create room (P1)', 'ルームを作る (P1)', 'Crear sala (J1)', '创建房间 (P1)', '방 만들기 (P1)')}</button>
+        </div>
+        <div class="lobby-divider"><span>${tr('OR', 'または', 'O', '或', '또는')}</span></div>
+        <div class="lobby-section">
+          <label class="lobby-label" for="room-code-input">${tr('Guest: enter 8-character room code', 'ゲスト側：8文字のコードを入力', 'Invitado: introduce el código', '客机：输入8位房间码', '게스트: 8자리 코드 입력')}</label>
+          <div class="room-entry">
+            <input id="room-code-input" type="text" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD2345" value="${lobbyInputCode}" ${lobbyBusy ? 'disabled' : ''}>
+            <button type="button" class="secondary-action" id="join-room" ${lobbyBusy ? 'disabled' : ''}>${tr('Join', '参加', 'Unirse', '加入', '참가')}</button>
+          </div>
+        </div>
+      `}
+      <p class="lobby-status ${lobbyStatusError ? 'error' : ''}" role="status" aria-live="polite">${lobbyStatus}</p>
+      <button type="button" class="lobby-back" id="close-lobby">${waitingRoom ? tr('Cancel room', 'ルームを閉じる', 'Cancelar sala', '取消房间', '방 취소') : tr('Back', 'もどる', 'Volver', '返回', '뒤로')}</button>
+    </section>
+  </div>`;
+}
+
+function bindLobby() {
+  if (!lobbyOpen) return;
+  const createBtn = document.querySelector<HTMLButtonElement>('#create-room');
+  if (createBtn) createBtn.onclick = () => { void createOnlineRoom(); };
+  const joinBtn = document.querySelector<HTMLButtonElement>('#join-room');
+  if (joinBtn) joinBtn.onclick = () => { void joinOnlineRoom(); };
+  const input = document.querySelector<HTMLInputElement>('#room-code-input');
+  if (input) {
+    input.oninput = () => {
+      const cleaned = sanitizeRoomCode(input.value);
+      input.value = cleaned;
+      lobbyInputCode = cleaned;
+    };
+    input.onkeydown = (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        void joinOnlineRoom();
+      }
+    };
+  }
+  const copyCodeBtn = document.querySelector<HTMLButtonElement>('#copy-room-code');
+  if (copyCodeBtn) {
+    copyCodeBtn.onclick = () => {
+      void copyTextWithFeedback(
+        onlineRoomCode,
+        tr('Room code copied!', 'ルームコードをコピーしました！', '¡Código copiado!', '房间码已复制！', '방 코드를 복사했습니다!'),
+      );
+    };
+  }
+  const shareLinkBtn = document.querySelector<HTMLButtonElement>('#share-room-link');
+  if (shareLinkBtn) shareLinkBtn.onclick = () => { void shareInviteLink(); };
+  const closeBtn = document.querySelector<HTMLButtonElement>('#close-lobby');
+  if (closeBtn) closeBtn.onclick = closeOnlineLobby;
+}
+
+function render() {
+  if (phase === 'TITLE') {
+    clearMatchAsync();
+    root.innerHTML = `<main class="screen title-screen"><div class="title-sun" aria-hidden="true"></div><section class="title-card">${languagePicker()}<p class="eyebrow">KAMI × NIHONGO · ${selectedLevel}</p><h1>${tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살')}</h1><p class="title-rule">${tr('Answer first to strike. Win two rounds.', '先に正解して攻撃。二本先取で勝利！', 'Acierta primero para atacar. Gana dos rondas.', '先答对就能进攻。先赢两局获胜！', '먼저 맞히면 공격! 두 판을 이기세요.')}</p>${difficultySelector()}<p class="level-hint">${levelHint(selectedLevel)}</p><div class="title-roster"><figure><canvas class="title-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.player}</figcaption></figure><b class="title-vs">VS</b><figure><canvas class="title-sprite" width="256" height="256" data-character="zora" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.cpu}</figcaption></figure></div><div class="title-actions"><button class="primary" id="start">${tr('1P vs CPU', 'CPUと対戦', '1J vs CPU', '单人对战 CPU', '1P vs CPU')}</button><button class="secondary-action online-btn" id="open-online">${tr('2P Online Duel', '2P オンライン対戦', 'Duelo online 2J', '2P 联机对战', '2P 온라인 대전')}</button></div><details><summary>${tr('How to play', '遊び方', 'Cómo jugar', '玩法', '게임 방법')}</summary><p>${tr('Faster answers deal higher damage (S–D). Answer within 2s after your rival to guard and earn a shield (carried across rounds). At 4 shields, your next hit or guard unleashes a Special or Counter!', '早く正解するほど高威力（S〜D）。相手の正解から2秒以内に正解するとガード＆盾＋1（盾は次ラウンドへ引き継ぎ）。盾4つで次の正解が必殺技・必殺カウンターに！', 'Responder más rápido hace más daño (S–D). Acierta en 2 s tras tu rival para bloquear y ganar escudo (se conserva entre rondas). Con 4 escudos activas Especial o Contraataque.', '答得越快伤害越高（S–D）。对手答对后2秒内答对可防御并获得护盾（跨回合保留）。集满4盾下次答对可发动必杀技或反击！', '빠르게 맞힐수록 피해가 커집니다(S–D). 상대 정답 후 2초 안에 맞히면 방어하고 방패를 얻습니다(라운드 유지). 방패 4개면 다음 정답에 필살기나 반격이 발동합니다.')}</p></details><a class="runner-link" href="${runnerHref()}">${labels.runner()}</a></section>${onlineLobbyMarkup()}</main>`;
+    bindLanguage(render);
+    bindDifficulty();
+    document.querySelector<HTMLButtonElement>('#start')!.onclick = startCpuMatch;
+    document.querySelector<HTMLButtonElement>('#open-online')!.onclick = () => openOnlineLobby();
+    bindLobby();
+    animatePreview();
+    return;
+  }
+  if (phase === 'RESULT') {
+    renderResult();
+    return;
+  }
+  const firstSlot = phase === 'QUESTION' ? firstCorrectSlot() : null;
+  const isDefensePrompt = Boolean(firstSlot && firstSlot !== localSlot());
+  const modeBadge = mode === 'online'
+    ? `<span class="hud-mode-badge">2P · ${localSlot() === 'player' ? 'P1' : 'P2'}</span>`
+    : '';
+  root.innerHTML = `<main class="screen battle-screen"><section class="battle-panel"><header class="battle-hud"><span class="hud-chip"><small>${tr('Round', 'ラウンド', 'Ronda', '回合', '라운드')}</small><b>${match.state.round} / ${C.roundsToWin + 1}</b>${modeBadge}</span><strong class="hud-clock">${suddenDeath ? tr('Sudden death', '延長', 'Desempate', '加赛', '연장전') : formatTime()}</strong><button class="sound ${exitArmed ? 'armed' : ''}" id="home" aria-label="${labels.menu()}">${exitArmed ? labels.confirmExit() : '×'}</button></header><div class="arena">${fighter('player')}<div class="versus">VS</div>${fighter('cpu')}${specialSource() ? `<canvas class="beam-effect" data-source="${specialSource()}" aria-hidden="true"></canvas>` : ''}</div><div class="announcement ${firstSlot ? 'initiative-status' : ''} ${isDefensePrompt ? 'defense-prompt' : ''}" aria-live="polite">${phase === 'QUESTION' ? questionMessage() : message}</div>${questionPanel()}</section>${disconnectMessage ? `<div class="disconnect-overlay" role="alertdialog" aria-modal="true"><section class="disconnect-card"><h2>${tr('Duel ended', '対戦終了', 'Duelo terminado', '对战结束', '대전 종료')}</h2><p>${disconnectMessage}</p><button type="button" class="primary" id="disconnect-title">${labels.menu()}</button></section></div>` : ''}</main>`;
+  document.querySelector<HTMLButtonElement>('#home')!.onclick = handleExitClick;
+  const disconnectBtn = document.querySelector<HTMLButtonElement>('#disconnect-title');
+  if (disconnectBtn) disconnectBtn.onclick = () => { playSe('click'); returnToTitle(false); };
+  bindChoices();
+  cancelAnimationFrame(battleRaf);
+  animateBattle();
+}
+
+function updateFighterSprites(now: number) {
+  const elapsed = phase === 'BATTLE' ? now - battleStartedAt : now;
+  for (const canvas of root.querySelectorAll<HTMLCanvasElement>('canvas[data-character]')) {
+    const character = canvas.dataset.character as 'amaterasu' | 'zora';
+    const motion = canvas.dataset.motion as FighterMotion;
+    void drawFighterMotion(canvas, character, motion, elapsed);
+  }
+  const beam = root.querySelector<HTMLCanvasElement>('.beam-effect');
+  if (beam) void drawBeamEffect(beam, elapsed);
+}
+
+function animatePreview() {
+  clearTimeout(previewTimer);
+  if (phase !== 'TITLE' && phase !== 'RESULT') return;
+  updateFighterSprites(performance.now());
+  previewTimer = window.setTimeout(animatePreview, 150);
+}
+
+function animateBattle() {
+  if (phase === 'TITLE' || phase === 'RESULT') return;
+  updateFighterSprites(performance.now());
+  battleRaf = requestAnimationFrame(animateBattle);
+}
+
+function answerReview() {
+  if (phase !== 'BATTLE' || !question) return '';
+  const current = question;
+  const selected = answers[localSlot()];
+  const selectedChoice = selected ? current.choices.find((choice) => choice.id === selected.choiceId) : null;
+  const correctChoice = current.choices.find((choice) => choice.id === current.correctChoiceId)!;
+  return `<aside class="answer-review ${selected?.correct ? 'success' : selected ? 'error' : ''}" aria-live="polite"><b class="review-title">${tr('Review', '答え合わせ', 'Repaso', '核对答案', '정답 확인')}</b><p><span>${labels.picked()}</span><strong>${selectedChoice?.text ?? labels.skipped()}</strong></p><p><span>${labels.correct()}</span><strong>${correctChoice.text}</strong></p>${current.explanation ? `<p class="explanation"><span>${labels.tip()}</span>${current.explanation}</p>` : ''}${mode === 'cpu' && battleImpactVisible && advanceAfterBattle ? `<button type="button" class="review-next" id="review-next">${tr('Next', '次へ', 'Siguiente', '下一题', '다음')}</button>` : ''}</aside>`;
+}
+
+function questionPanel() {
+  if (phase === 'INTRO' || phase === 'ROUND_END') return `<section class="round-banner"><b>${message}</b></section>`;
+  if (phase === 'WAIT') return `<section class="question-card waiting"><div class="cross">⚔</div><b>${tr('Ready', '構え', 'Listos', '准备', '준비')}</b></section>`;
+  if (!question) return '';
+  const me = localSlot();
+  const myAnswer = answers[me];
+  const locked = isLocalInputLocked();
+  const first = phase === 'QUESTION' ? firstCorrectSlot() : null;
+  const reviewing = phase === 'BATTLE' && !myAnswer?.correct;
+  const waitingForRival = phase === 'QUESTION' && Boolean(myAnswer) && !first;
+  return `<section class="question-card ${reviewing ? 'review-mode' : ''}"><div class="timer ${first ? 'defense-window' : ''}"><i id="question-timer"></i></div><p class="category">${({ grammar: tr('Grammar', '文法', 'Gramática', '语法', '문법'), kanji: tr('Kanji', '漢字', 'Kanji', '汉字', '한자'), vocabulary: tr('Words', '語彙', 'Vocabulario', '词汇', '어휘'), kana: tr('Kana', 'かな', 'Kana', '假名', '가나') })[question.category]} · ${question.level}</p><h2 lang="ja">${question.prompt}</h2>${reviewing ? answerReview() : `<div class="choices">${question.choices.map((choice, i) => {
+    const picked = myAnswer?.choiceId === choice.id;
+    const isCorrectChoice = choice.id === question!.correctChoiceId;
+    const showCorrect = (phase === 'BATTLE' || myAnswer?.correct) && isCorrectChoice;
+    const showIncorrect = picked && myAnswer && !myAnswer.correct;
+    const cls = [picked ? 'selected' : '', showCorrect ? 'correct' : '', showIncorrect ? 'incorrect' : ''].filter(Boolean).join(' ');
+    return `<button lang="ja" data-choice="${choice.id}" ${locked ? 'disabled' : ''} class="${cls}"><span>${i + 1}</span>${choice.text}</button>`;
+  }).join('')}</div>`}${waitingForRival ? `<p class="locked">${tr('Waiting for your rival…', '相手の回答を待っています', 'Esperando al rival…', '等待对手…', '상대 답변 대기 중')}</p>` : ''}</section>`;
+}
+
+function bindChoices() {
+  document.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach((button) => {
+    button.onclick = () => submitLocalChoice(button.dataset.choice!);
+  });
+  const nextBtn = document.querySelector<HTMLButtonElement>('#review-next');
+  if (nextBtn) {
+    nextBtn.onclick = () => {
+      playSe('click');
+      advanceAfterBattle?.();
+    };
+  }
+}
+
+function renderTimer(now = performance.now()) {
+  const bar = document.querySelector<HTMLElement>('#question-timer');
+  const first = phase === 'QUESTION' ? firstCorrectSlot() : null;
+  const duration = first ? C.defenseWindowMs : Math.max(1, resolveDeadline - questionStarted);
+  if (bar) bar.style.width = `${Math.max(0, Math.min(100, (resolveDeadline - now) / duration * 100))}%`;
+  const clock = document.querySelector<HTMLElement>('header strong');
+  if (clock) clock.textContent = formatTime();
+}
+
+function formatTime() {
+  if (suddenDeath) return '∞';
+  return String(Math.max(0, Math.ceil(roundRemainingMs / 1000))).padStart(2, '0');
+}
+
+function metric(label: string, value: string | number) {
+  return `<div><span>${label}</span><b>${value}</b></div>`;
+}
+
+function rematchStatusBanner() {
+  if (mode !== 'online') return '';
+  if (peerLeftResult || !onlineClient?.connected) {
+    return `<p class="rematch-banner ended">${tr('Your rival left the room.', '相手がルームを退出しました。', 'Tu rival salió de la sala.', '对手已离开房间。', '상대가 방을 나갔습니다.')}</p>`;
+  }
+  if (rematchPeerReady && !rematchLocalReady) {
+    return `<p class="rematch-banner ready">${tr('Your rival wants a rematch!', '相手が再戦を希望しています！', '¡Tu rival quiere revancha!', '对手请求再战！', '상대가 재대결을 원합니다!')}</p>`;
+  }
+  if (rematchLocalReady && !rematchPeerReady) {
+    return `<p class="rematch-banner waiting">${tr('Waiting for your rival to accept…', '相手の再戦待ち…', 'Esperando confirmación…', '等待对手同意再战…', '상대의 재대결 수락 대기 중…')}</p>`;
+  }
+  return '';
+}
+
+function renderResult() {
+  clearMatchAsync();
+  const me = localSlot();
+  const rival = other(me);
+  const s = stats[me];
+  const rs = stats[rival];
+  const total = s.correct + s.wrong + s.unanswered;
+  const accuracy = total ? Math.round(s.correct / total * 100) : 0;
+  const average = s.times.length ? (s.times.reduce((a, b) => a + b, 0) / s.times.length / 1000).toFixed(2) + 's' : '—';
+  const fastest = s.times.length ? (Math.min(...s.times) / 1000).toFixed(2) + 's' : '—';
+  const rivalTotal = rs.correct + rs.wrong + rs.unanswered;
+  const rivalAccuracy = rivalTotal ? Math.round(rs.correct / rivalTotal * 100) : 0;
+  const rivalFastest = rs.times.length ? (Math.min(...rs.times) / 1000).toFixed(2) + 's' : '—';
+  const won = match.state.winner === me;
+
+  const retryLabel = mode === 'online'
+    ? (rematchLocalReady
+      ? tr('Waiting… (Cancel)', '待機中…（取消）', 'Esperando… (Cancelar)', '等待中…（取消）', '대기 중… (취소)')
+      : rematchPeerReady
+        ? tr('Accept rematch!', '再戦を受ける！', '¡Aceptar revancha!', '接受再战！', '재대결 수락!')
+        : tr('Rematch', '再戦する', 'Revancha', '再来一局', '재대결'))
+    : labels.again();
+
+  const retryDisabled = mode === 'online' && (peerLeftResult || !onlineClient?.connected);
+  const modeEyebrow = mode === 'online'
+    ? `KAMI × NIHONGO · 2P ONLINE · ${selectedLevel}`
+    : `KAMI × NIHONGO · ${selectedLevel}`;
+
+  const rivalSummary = mode === 'online'
+    ? `<div class="rival-summary"><span>${tr('Rival', '相手', 'Rival', '对手', '상대')} (${fighterNames[rival]})</span><b>${labels.accuracy()} ${rivalAccuracy}% · ${tr('Fastest', '最速', 'Más rápido', '最快', '최단')} ${rivalFastest}</b></div>`
+    : '';
+
+  root.innerHTML = `<main class="screen result-screen"><section class="result-card">${languagePicker()}<div class="result-top"><div><p class="eyebrow">${modeEyebrow}</p><h1 class="${won ? 'win' : 'lose'}">${won ? tr('Victory!', '勝利！', '¡Victoria!', '胜利！', '승리!') : tr('Try again', '次は勝とう', 'Otra oportunidad', '再接再厉', '다시 도전')}</h1><p class="result-sub">${mode === 'online' ? `${fighterNames[me]} (${me === 'player' ? 'P1' : 'P2'}) · ` : ''}${labels.accuracy()} · ${accuracy}%</p><p class="result-score">${match.state.fighters.player.roundWins}<span> — </span>${match.state.fighters.cpu.roundWins}</p></div><div class="result-roster"><canvas class="result-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-label="${fighterNames.player}"></canvas><canvas class="result-sprite" width="256" height="256" data-character="zora" data-motion="battle-ready" aria-label="${fighterNames.cpu}"></canvas></div></div>${rivalSummary}${rematchStatusBanner()}<h2 class="learning-heading">${tr('Match stats', '対戦と学習の記録', 'Estadísticas', '对战记录', '대전 기록')}</h2><div class="metrics">${metric(tr('Correct', '正解', 'Aciertos', '正确', '정답'), s.correct)}${metric(tr('Answered', '回答数', 'Respuestas', '已答', '응답'), total - s.unanswered)}${metric(tr('Accuracy', '正答率', 'Precisión', '正确率', '정답률'), accuracy + '%')}${metric(tr('Avg. time', '平均正解時間', 'Promedio', '平均用时', '평균 시간'), average)}${metric(tr('Fastest', '最速正解時間', 'Más rápido', '最快', '최단 시간'), fastest)}${metric(tr('Blocks', '防御成功', 'Bloqueos', '防御成功', '방어'), s.guards)}${metric(tr('Dodges', '完全回避', 'Esquivas', '闪避', '회피'), s.dodges)}${metric(tr('Specials', '必殺技', 'Especiales', '必杀技', '필살기'), s.specials)}${metric(tr('Counters', '必殺カウンター', 'Contras', '反击', '반격'), s.counters)}</div>${study.resultTools()}<div class="study-actions"><button id="retry" class="${rematchPeerReady && !rematchLocalReady ? 'rematch-highlight' : ''}" ${retryDisabled ? 'disabled' : ''}>${retryLabel}</button><button id="title">${labels.menu()}</button></div></section></main>`;
+
+  animatePreview();
+  document.querySelector<HTMLButtonElement>('#retry')!.onclick = mode === 'online' ? toggleRematchReady : startCpuMatch;
+  document.querySelector<HTMLButtonElement>('#title')!.onclick = () => {
+    playSe('click');
+    returnToTitle(true);
+  };
+  bindLanguage(renderResult);
+  study.bindResult(`${tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살')}${mode === 'online' ? ' (2P)' : ''} · ${selectedLevel}\n${match.state.fighters.player.roundWins} – ${match.state.fighters.cpu.roundWins} · ${labels.accuracy()} ${accuracy}% · ${fastest}`);
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.repeat) return;
+  const activeTag = document.activeElement?.tagName;
+  if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+  if (event.key === 'Escape' && phase === 'TITLE' && lobbyOpen && !lobbyBusy) {
+    closeOnlineLobby();
+    return;
+  }
+  if (phase === 'QUESTION' && !isLocalInputLocked() && question) {
+    const index = ['1', '2', '3', '4'].indexOf(event.key);
+    if (index >= 0 && question.choices[index]) submitLocalChoice(question.choices[index]!.id);
+    return;
+  }
+  if ((event.key === 'Enter' || event.key === ' ') && mode === 'cpu' && phase === 'BATTLE' && battleImpactVisible && advanceAfterBattle && !answers.player?.correct) {
     event.preventDefault();
     playSe('click');
     advanceAfterBattle();
     return;
   }
-  if((event.key==='Enter'||event.key===' ')&&document.activeElement===document.body){
-    if(phase==='TITLE'){event.preventDefault();startMatch()}
-    else if(phase==='RESULT'){event.preventDefault();startMatch()}
+  if ((event.key === 'Enter' || event.key === ' ') && document.activeElement === document.body) {
+    if (phase === 'TITLE' && !lobbyOpen) {
+      event.preventDefault();
+      startCpuMatch();
+    } else if (phase === 'RESULT') {
+      event.preventDefault();
+      if (mode === 'online') toggleRematchReady();
+      else startCpuMatch();
+    }
   }
 });
+
+window.addEventListener('pagehide', () => {
+  if (onlineClient?.connected) {
+    onlineClient.close(true, 'exit');
+  }
+});
+
+const initialInviteCode = parseInviteRoomCode();
+if (initialInviteCode) {
+  mode = 'online';
+  lobbyOpen = true;
+  lobbyInputCode = initialInviteCode;
+  lobbyStatus = tr(
+    'Invite link ready! Tap JOIN to enter the duel.',
+    '招待リンクを読み込みました。「参加する」で対戦開始！',
+    '¡Enlace listo! Pulsa UNIRSE para empezar.',
+    '已读取邀请链接！点击“加入”开始对战。',
+    '초대 링크가 준비되었습니다! 참가를 눌러 시작하세요.',
+  );
+}
 render();
