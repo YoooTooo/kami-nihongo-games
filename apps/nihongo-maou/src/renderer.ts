@@ -824,7 +824,7 @@ export class BattlefieldRenderer {
       text = `-${ev.value}`;
       color = '#ff6b6b';
     } else if (ev.kind === 'ep_gain' && ev.value !== undefined) {
-      text = `+${ev.value} EP`;
+      text = `+${ev.value} 技pt`;
       color = '#56cfe1';
     } else if (ev.kind === 'heal' && ev.value !== undefined) {
       text = `+${ev.value}`;

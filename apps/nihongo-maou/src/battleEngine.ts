@@ -496,7 +496,7 @@ export class BattleEngine {
       return {
         skill,
         usable: false,
-        reason: `EP不足（必要:${skill.epCost}）`,
+        reason: `技ポイント不足（必要:${skill.epCost}）`,
         validTargetIds: [],
       };
     }
@@ -733,8 +733,8 @@ export class BattleEngine {
 
     const epText =
       entry.actualEPGain < entry.rawEPReward
-        ? `EP+${entry.actualEPGain}（理論+${entry.rawEPReward}・上限）`
-        : `EP+${entry.actualEPGain}`;
+        ? `技ポイント+${entry.actualEPGain}（理論+${entry.rawEPReward}・上限）`
+        : `技ポイント+${entry.actualEPGain}`;
     this.pushLog(
       entry.isCorrect
         ? `読解正解！ ${epText}（討伐ターン ${this.defeatTurns}）`
@@ -865,10 +865,10 @@ export class BattleEngine {
             actorId: ally.instanceId,
             targetId: ally.instanceId,
             value: gained,
-            label: `EP+${gained}獲得！`,
+            label: `技ポイント+${gained}獲得！`,
           }),
         );
-        this.pushLog(`${form.displayName}の${skill.name} → EP+${gained}`);
+        this.pushLog(`${form.displayName}の${skill.name} → 技ポイント+${gained}`);
       } else if (effect.type === 'heal') {
         const targets = targetIds
           .map((id) => this.allies.find((a) => a.instanceId === id))

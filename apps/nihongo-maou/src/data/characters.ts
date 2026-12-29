@@ -4,7 +4,7 @@ export const SKILL_DEFINITIONS: Record<string, SkillDefinition> = {
   dark_drain: {
     skillId: 'dark_drain',
     name: 'ダークドレイン',
-    description: '敵単体 小ダメ＋EP+5（3行動に1回）',
+    description: '敵単体 小ダメ＋技ポイント+5（3行動に1回）',
     epCost: 0,
     cooldownActions: 2,
     targetKind: 'enemy_single',
@@ -203,7 +203,7 @@ export const CHARACTER_DEFINITIONS: readonly CharacterDefinition[] = [
         formId: 'jelrinne',
         displayName: 'ジェリンネ',
         shortName: 'ジェリンネ',
-        roleLabel: 'EP供給・妨害',
+        roleLabel: '技ポイント供給・妨害',
         maxHp: 110,
         atk: 17,
         def: 12,

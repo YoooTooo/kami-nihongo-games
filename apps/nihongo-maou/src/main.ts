@@ -386,9 +386,9 @@ class NihongoMaouApp {
       <main class="setup-screen">
         <section class="setup-card">
           <div class="title-header">
-            <span class="title-kicker">Kami × Nihongo 和風ATBバトル</span>
+            <span class="title-kicker">Kami × Nihongo 和風リアルタイムバトル</span>
             <h1>日本語魔王</h1>
-            <p class="title-sub">1プレイ約3〜5分（目安5〜8問）— 読解で共有EPを貯めて必殺技で爽快討伐！</p>
+            <p class="title-sub">1プレイ約3〜5分（目安5〜8問）— 読解で技ポイントを貯めて必殺技で爽快討伐！</p>
           </div>
 
           <div class="story-box">
@@ -403,7 +403,7 @@ class NihongoMaouApp {
                 <span>JLPT N5 モード</span>
                 <span class="level-tag">短文・日常会話</span>
               </div>
-              <div class="level-desc">40〜100文字のやさしい読解（基準30秒で高EP）</div>
+              <div class="level-desc">40〜100文字のやさしい読解（基準30秒で高ポイント）</div>
               <div class="level-best">${escapeHtml(formatBest(bestN5))}</div>
             </button>
             <button type="button" class="level-btn ${this.selectedLevel === 'N4' ? 'selected' : ''}" data-select-level="N4">
@@ -411,7 +411,7 @@ class NihongoMaouApp {
                 <span>JLPT N4 モード</span>
                 <span class="level-tag">会話・案内文</span>
               </div>
-              <div class="level-desc">80〜200文字のしっかり読解（基準45秒で高EP）</div>
+              <div class="level-desc">80〜200文字のしっかり読解（基準45秒で高ポイント）</div>
               <div class="level-best">${escapeHtml(formatBest(bestN4))}</div>
             </button>
           </div>
@@ -527,9 +527,9 @@ class NihongoMaouApp {
           <div class="story-toast" id="story-toast" hidden></div>
         </section>
 
-        <section class="ep-banner" id="ep-banner" aria-label="パーティ共有EP">
+        <section class="ep-banner" id="ep-banner" aria-label="パーティ共有 技ポイント">
           <div class="ep-banner-label">
-            <span class="ep-banner-title">⚡ 共有EP</span>
+            <span class="ep-banner-title">⚡ 技ポイント</span>
             <span class="ep-banner-value" id="hud-ep-num"></span>
             <span class="ep-banner-max" id="hud-ep-max"></span>
           </div>
@@ -767,7 +767,7 @@ class NihongoMaouApp {
             </div>
             <div class="bar-row">
               <div class="mini-track"><div class="mini-fill-atb ${ally.atb >= 100 ? 'full' : ''}" data-atb-fill="${ally.instanceId}" style="width:${ally.atb}%"></div></div>
-              <span style="font-size:10px;color:var(--text-sub)">ATB</span>
+              <span style="font-size:10px;color:var(--text-sub);white-space:nowrap">行動(Act)</span>
             </div>
           </button>
         `;
@@ -857,10 +857,10 @@ class NihongoMaouApp {
 
       const showCoach = this.showPostQuestionSkillCoach && snapshot.defeatTurns >= 1;
       panel.innerHTML = `
-        ${showCoach ? '<div class="coach-hint">✨ EPがたまった！下の特殊技をタップして大技を使ってみよう！</div>' : ''}
+        ${showCoach ? '<div class="coach-hint">✨ 技ポイントがたまった！下の特殊技をタップして大技を使ってみよう！</div>' : ''}
         <div class="cmd-header">
           <span class="cmd-actor-name">▶ ${escapeHtml(form.displayName)}</span>
-          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃（EP 0）</button>
+          <button type="button" class="cmd-btn attack" id="cmd-normal">⚔ 通常攻撃（消費 0）</button>
         </div>
         <div class="skill-list">
           ${skills
@@ -869,7 +869,7 @@ class NihongoMaouApp {
               <button type="button" class="skill-btn" data-skill-id="${u.skill.skillId}" ${u.usable ? '' : 'disabled'}>
                 <div class="skill-top">
                   <span>${escapeHtml(u.skill.name)}</span>
-                  <span class="skill-ep ${u.skill.epCost === 0 ? 'free' : ''}">${u.skill.epCost === 0 ? 'EP 0' : `EP ${u.skill.epCost}`}</span>
+                  <span class="skill-ep ${u.skill.epCost === 0 ? 'free' : ''}">${u.skill.epCost === 0 ? '消費 0' : `消費 ${u.skill.epCost}`}</span>
                 </div>
                 <div class="skill-desc">${escapeHtml(u.skill.description)}${
                   !u.usable && u.reason ? ` · <span class="skill-reason">${escapeHtml(u.reason)}</span>` : ''
@@ -958,7 +958,7 @@ class NihongoMaouApp {
         <div class="overlay-backdrop">
           <div class="modal-card modal-narrow">
             <h3>⏸ 一時停止中</h3>
-            <p>ATBと回答時間は停止しています（停止中は問題文を非表示にしています）。</p>
+            <p>行動ゲージと回答時間は停止しています（停止中は問題文を非表示にしています）。</p>
             <div class="modal-actions">
               <button type="button" class="btn-primary" id="resume-battle-btn">▶ 再開する</button>
               <button type="button" class="btn-secondary" id="pause-retire-btn">⚑ リタイア</button>
@@ -1030,7 +1030,7 @@ class NihongoMaouApp {
                   <div class="feedback-strip ${fb.isCorrect ? 'ok' : 'ng'}">
                     <div>
                       <strong>${fb.isCorrect ? '⭕ 正解！' : '✕ 不正解…'}</strong>
-                      EP +${fb.actualEPGain}${
+                      技ポイント +${fb.actualEPGain}${
                         fb.actualEPGain < fb.rawEPReward
                           ? `（理論 +${fb.rawEPReward}・上限到達）`
                           : ''
@@ -1145,7 +1145,7 @@ class NihongoMaouApp {
               <div class="metric-value">${res.survivorsCount} / ${res.partySize}</div>
             </div>
             <div class="metric-box">
-              <div class="metric-label">戦闘内ATB時間</div>
+              <div class="metric-label">戦闘内バトル時間</div>
               <div class="metric-value">${formatDuration(res.battleElapsedMs)}</div>
             </div>
           </div>
@@ -1218,19 +1218,19 @@ class NihongoMaouApp {
       this.engine.config.questionReward,
     );
     if (p.actualEPGain === 0) {
-      return { text: 'EP上限（50/50）', soon: false };
+      return { text: '技ポイント上限（50/50）', soon: false };
     }
     if (p.actualEPGain < p.rawEPReward) {
-      return { text: `正解で +${p.actualEPGain} EP（上限到達）`, soon: false };
+      return { text: `正解で 技ポイント +${p.actualEPGain}（上限到達）`, soon: false };
     }
     if (p.msUntilNextDrop !== null && p.nextActualEPGain !== null) {
       const secLeft = Math.max(1, Math.ceil(p.msUntilNextDrop / 1000));
       return {
-        text: `正解で +${p.actualEPGain} EP（あと${secLeft}秒で+${p.nextActualEPGain}）`,
+        text: `正解で 技ポイント +${p.actualEPGain}（あと${secLeft}秒で+${p.nextActualEPGain}）`,
         soon: p.msUntilNextDrop <= 2000,
       };
     }
-    return { text: `正解で +${p.actualEPGain} EP（時間制限なし）`, soon: false };
+    return { text: `正解で 技ポイント +${p.actualEPGain}（時間制限なし）`, soon: false };
   }
 
   private renderResult2Screen(snapshot: BattleSnapshot): void {
@@ -1293,7 +1293,7 @@ class NihongoMaouApp {
                   <article class="review-item ${entry.isCorrect ? 'correct' : 'wrong'}">
                     <div class="review-head">
                       <span><strong>${entry.isCorrect ? '⭕ 正解' : '✕ 不正解'}</strong> · ターン${entry.questionTurn}（Wave ${entry.waveIndex + 1}）</span>
-                      <span>回答時間 ${formatSecOneDecimal(entry.answerMs)} · EP +${entry.actualEPGain}${
+                      <span>回答時間 ${formatSecOneDecimal(entry.answerMs)} · 技ポイント +${entry.actualEPGain}${
                         entry.actualEPGain < entry.rawEPReward ? ` (理論+${entry.rawEPReward})` : ''
                       }</span>
                     </div>
