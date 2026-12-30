@@ -81,7 +81,7 @@
         ...options, language, gameId,
         gameUrl: options.gameUrl || new URL(location.pathname, location.origin).href,
         displayUrl: 'kamixnihongo.com',
-        brandLogoSrc: new URL('brand/kamixnihongo.png', assets).href,
+        brandLogoSrc: options.brandLogoSrc || new URL('brand/kamixnihongo.png', assets).href,
         backgroundAsset: options.backgroundAsset || new URL('background/1.webp', assets).href,
         hideRetry: true, homeBanner: banner,
       });

@@ -350,15 +350,16 @@
   justify-content: flex-end;
   position: relative;
   min-height: 90px;
+  overflow: hidden;
   padding: 7px;
   background: url('../../banner/sakuramiya-preview.webp') center/cover;
 }
 .kami-game-scene::before {
   content: '';
   position: absolute;
-  left: -22px;
-  top: 0;
-  width: clamp(168px,50%,192px);
+  left: 0;
+  bottom: 0;
+  width: min(38%, 164px);
   aspect-ratio: 13/7;
   background: url('../../banner/amaterasu-home-portrait.webp') left top/200% 100% no-repeat;
 }

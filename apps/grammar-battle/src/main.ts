@@ -17,6 +17,11 @@ function result(){const winner=engine.winner(),avg=(p:PlayerId)=>stats[p].correc
   window.KamiGameResults.mount(root.querySelector<HTMLElement>('.shell')!, {
     gameName: 'Grammar Battle',
     language: 'en',
+    backgroundAsset: new URL('../../../asset/background/2.webp', import.meta.url).href,
+    characterAsset: [
+      { src: new URL('../../../asset/charactor/amaterasu/nomal.png', import.meta.url).href, frameWidth: 256, frameHeight: 256, stripWhiteBg: false },
+      { src: new URL('../../../asset/charactor/zora/uniform_walk.png', import.meta.url).href, frameWidth: 256, frameHeight: 256, stripWhiteBg: false },
+    ],
     primaryMetric: { label: 'HP', value: engine.hp.p1 + ' : ' + engine.hp.p2 },
     secondaryMetrics: [
       { label: 'P1 Correct', value: stats.p1.correct + '/' + stats.p1.total },

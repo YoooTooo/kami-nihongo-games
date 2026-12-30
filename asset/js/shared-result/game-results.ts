@@ -16,7 +16,15 @@ declare global {
         primaryMetric: Metric;
         secondaryMetrics: Metric[];
         achievementMessage: string;
+        brandLogoSrc?: string;
         backgroundAsset?: string;
+        characterAsset: Array<{
+          src: string;
+          frameWidth: number;
+          frameHeight: number;
+          frameIndex?: number;
+          stripWhiteBg: boolean;
+        }>;
         retryButton: HTMLElement;
         titleButton: HTMLElement;
         showDetails?: boolean;
@@ -25,3 +33,11 @@ declare global {
     };
   }
 }
+
+const sharedResults = window.KamiGameResults;
+const logo = new URL('../../brand/kamixnihongo.png', import.meta.url).href;
+window.KamiGameResults = {
+  mount(details, options) {
+    sharedResults.mount(details, { ...options, brandLogoSrc: logo });
+  },
+};

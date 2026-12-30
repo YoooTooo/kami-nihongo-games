@@ -1182,6 +1182,11 @@ class NihongoMaouApp {
     window.KamiGameResults?.mount(detailsElement, {
       gameName: '日本語魔王',
       language: 'ja',
+      backgroundAsset: new URL('../../../asset/background/7.webp', import.meta.url).href,
+      characterAsset: [
+        { src: new URL('../../../asset/charactor/jelrinne/motions/battle-ready.webp', import.meta.url).href, frameWidth: 256, frameHeight: 256, stripWhiteBg: false },
+        { src: new URL('../../../asset/charactor/rinne/motions/battle-ready.webp', import.meta.url).href, frameWidth: 256, frameHeight: 256, stripWhiteBg: false },
+      ],
       primaryMetric: { label: '正解', value: res.correctCount },
       secondaryMetrics: [
         { label: '正答率', value: accuracyText },

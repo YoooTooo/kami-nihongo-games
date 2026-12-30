@@ -1663,6 +1663,10 @@ function renderResult() {
   window.KamiGameResults?.mount(root.querySelector<HTMLElement>('.result-screen')!, {
     gameName: tr('Quiz Duel', '一問一殺', 'Duelo de japonés', '一问一杀', '일문일살'),
     language: document.documentElement.lang,
+    backgroundAsset: new URL('../../../asset/background/3.webp', import.meta.url).href,
+    characterAsset: [
+      { src: new URL('../../../asset/charactor/amaterasu/motions/battle-ready.webp', import.meta.url).href, frameWidth: 201, frameHeight: 256, stripWhiteBg: false },
+    ],
     primaryMetric: { label: labels.correct(), value: s.correct },
     secondaryMetrics: [
       { label: labels.accuracy(), value: accuracy + '%' },

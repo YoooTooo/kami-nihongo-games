@@ -521,6 +521,7 @@ function showClearCard(){
   window.KamiGameResults.mount(el('clear'), {
     gameName: 'Kotodama Adventure',
     language: 'en',
+    characterAsset: { src: new URL('../../asset/' + FORMS[player.form].sprite, import.meta.url).href, frameWidth: 256, frameHeight: 256, stripWhiteBg: false },
     primaryMetric: { label: 'Treasures', value: stage.isTestStage ? '—' : collectedPlacements.size + '/' + stage.collections.length },
     secondaryMetrics: [{ label: 'Final Form', value: FORMS[player.form].name }],
     achievementMessage: el('clearHeading').textContent,

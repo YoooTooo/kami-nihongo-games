@@ -1544,6 +1544,9 @@ function result(showDetails = false) {
     backgroundAsset: daytime,
     gameUrl: location.href.split(/[?#]/)[0]!,
     language: document.documentElement.lang,
+    characterAsset: [
+      { src: new URL('../../../asset/charactor/toyo-sensei/motions/standby.webp', import.meta.url).href, frameWidth: 236, frameHeight: 256, stripWhiteBg: false },
+    ],
     primaryMetric: { label: tr('Distance', '飛距離', 'Distancia', '距离', '비거리'), value: `${state.distance.toFixed(1)}m` },
     secondaryMetrics: [
       { label: tr('Purified', '浄化率', 'Purificado', '净化率', '정화율'), value: `${100 - state.curse}%` },

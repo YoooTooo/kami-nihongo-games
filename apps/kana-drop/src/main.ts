@@ -888,6 +888,10 @@ function showResultScreen(): void {
     gameName: C.gameTitle,
     gameUrl,
     language: document.documentElement.lang || 'en',
+    backgroundAsset: new URL('../../../asset/background/6.webp', import.meta.url).href,
+    characterAsset: [
+      { src: charForm === 'super' ? new URL('../../../asset/charactor/amaterasu/super.png', import.meta.url).href : new URL('../../../asset/charactor/amaterasu/nomal.png', import.meta.url).href, frameWidth: 256, frameHeight: 256, frameIndex: charFrame, stripWhiteBg: false },
+    ],
     primaryMetric: { label: 'SCORE', value: result.score },
     secondaryMetrics: [
       { label: 'CORRECT', value: result.correctCount },
