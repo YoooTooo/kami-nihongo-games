@@ -1179,8 +1179,23 @@
   "kaisei-ninja": {
     "battle-ready": {
       "label": "戦闘待機",
-      "source": "覚醒忍者カイセイの8連モーション.png",
+      "source": "紫光忍者の8フレーム待機スプライト.png",
       "image": "kaisei-ninja/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "battle-ready-alt": {
+      "label": "戦闘待機（旧）",
+      "source": "覚醒忍者カイセイの8連モーション.png",
+      "image": "kaisei-ninja/motions/battle-ready-alt.webp",
       "frames": [
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
         {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
@@ -1304,8 +1319,23 @@
   "kaisei-god": {
     "battle-ready": {
       "label": "戦闘待機",
-      "source": "覚醒カイセイの8フレーム待機スプライト-1.png",
+      "source": "紫眼カイセイ、青紫オーラの8フレーム.png",
       "image": "kaisei-god/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "battle-ready-alt": {
+      "label": "戦闘待機（旧）",
+      "source": "覚醒カイセイの8フレーム待機スプライト-1.png",
+      "image": "kaisei-god/motions/battle-ready-alt.webp",
       "frames": [
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
         {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
@@ -1442,8 +1472,23 @@
   "kaisei": {
     "battle-ready": {
       "label": "戦闘待機",
-      "source": "カイセイの8フレーム構えモーション-2.png",
+      "source": "海星の8コマ待機スプライト.png",
       "image": "kaisei/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "battle-ready-alt": {
+      "label": "戦闘待機（旧）",
+      "source": "カイセイの8フレーム構えモーション-2.png",
+      "image": "kaisei/motions/battle-ready-alt.webp",
       "frames": [
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
         {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
