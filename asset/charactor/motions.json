@@ -546,8 +546,23 @@
   "rinne": {
     "battle-ready": {
       "label": "戦闘待機",
-      "source": "凛音の左向き8コマしゃがみアニメ.png",
+      "source": "八コマの学園少女ガードアニメ.png",
       "image": "rinne/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "battle-ready-alt": {
+      "label": "戦闘待機（旧）",
+      "source": "凛音の左向き8コマしゃがみアニメ.png",
+      "image": "rinne/motions/battle-ready-alt.webp",
       "frames": [
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
         {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
@@ -820,8 +835,23 @@
   "jelrinne": {
     "battle-ready": {
       "label": "戦闘待機",
-      "source": "Gemini_Generated_Image_11239a4146759413.jpeg",
+      "source": "Gemini_Generated_Image_6098265cebfb48de.jpeg",
       "image": "jelrinne/motions/battle-ready.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 512, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 768, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1024, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1280, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1536, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
+        {"x": 1792, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244}
+      ]
+    },
+    "battle-ready-alt": {
+      "label": "戦闘待機（旧）",
+      "source": "Gemini_Generated_Image_11239a4146759413.jpeg",
+      "image": "jelrinne/motions/battle-ready-alt.webp",
       "frames": [
         {"x": 0, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
         {"x": 256, "y": 0, "w": 256, "h": 256, "originX": 128, "originY": 244},
