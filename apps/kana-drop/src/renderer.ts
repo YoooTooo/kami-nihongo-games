@@ -1,6 +1,7 @@
 import { GAME_CONFIG as C } from './config.js';
 import type { GameModeId } from './data/types.js';
 import type { EngineEvent, EngineSnapshot, FallingObject } from './engine.js';
+import { CARD_PIXEL_SCALE, getPixelCardSprite } from './pixelCard.js';
 
 type SpriteSource = HTMLCanvasElement | HTMLImageElement;
 
@@ -88,13 +89,6 @@ const FRAMES = {
   joy: 10,
   defeated: 13,
 } as const;
-
-const TILE_PALETTES = [
-  { bg: '#fff8e3', border: '#271f37', trim: '#e85a4f', shadow: '#161124' },
-  { bg: '#fff8e3', border: '#271f37', trim: '#3aa9d8', shadow: '#161124' },
-  { bg: '#fff8e3', border: '#271f37', trim: '#e5a324', shadow: '#161124' },
-  { bg: '#fff8e3', border: '#271f37', trim: '#52b86d', shadow: '#161124' },
-] as const;
 
 const MODE_SKY_FALLBACK: Record<GameModeId, [string, string]> = {
   hiragana: ['#62a8e5', '#d9eef7'],
@@ -526,18 +520,36 @@ export class GameRenderer {
   private drawGroundStrip(ctx: CanvasRenderingContext2D, combo: number): void {
     const gy = C.groundY;
     // Shrine stone path band
-    ctx.fillStyle = '#2d233a';
+    ctx.fillStyle = '#251c33';
     ctx.fillRect(-40, gy, C.worldWidth + 80, C.worldHeight - gy + 60);
 
-    // Top highlight curb
-    ctx.fillStyle = combo >= 20 ? '#ffe066' : combo >= 10 ? '#ffab52' : '#d5b98e';
-    ctx.fillRect(-40, gy, C.worldWidth + 80, 6);
+    // 16-bit beveled top curb (outline + highlight + mid + shadow)
+    const curbMain = combo >= 20 ? '#ffe066' : combo >= 10 ? '#ffab52' : '#d5b98e';
+    const curbHi = combo >= 20 ? '#fff6b3' : combo >= 10 ? '#ffd494' : '#efe0c2';
+    const curbShade = combo >= 20 ? '#b88625' : combo >= 10 ? '#b35c2b' : '#8f7254';
+    ctx.fillStyle = '#171124';
+    ctx.fillRect(-40, gy - 3, C.worldWidth + 80, 3);
+    ctx.fillStyle = curbHi;
+    ctx.fillRect(-40, gy, C.worldWidth + 80, 3);
+    ctx.fillStyle = curbMain;
+    ctx.fillRect(-40, gy + 3, C.worldWidth + 80, 3);
+    ctx.fillStyle = curbShade;
+    ctx.fillRect(-40, gy + 6, C.worldWidth + 80, 3);
 
-    // Pixel cobblestone pattern
-    ctx.fillStyle = '#473959';
-    for (let x = -24; x < C.worldWidth + 40; x += 48) {
-      ctx.fillRect(x, gy + 12, 40, 14);
-      ctx.fillRect(x + 22, gy + 32, 40, 14);
+    // Beveled pixel cobblestone courses
+    const drawStone = (x: number, y: number, w: number, h: number) => {
+      ctx.fillStyle = '#1a1326';
+      ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = '#47395c';
+      ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+      ctx.fillStyle = '#62517a';
+      ctx.fillRect(x + 3, y + 3, w - 9, 3);
+      ctx.fillStyle = '#332745';
+      ctx.fillRect(x + 6, y + h - 6, w - 9, 3);
+    };
+    for (let x = -24; x < C.worldWidth + 48; x += 48) {
+      drawStone(x, gy + 12, 45, 18);
+      drawStone(x + 24, gy + 33, 45, 18);
     }
   }
 
@@ -565,6 +577,22 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.arc(snapshot.playerX, snapshot.playerY, radius, 0, Math.PI * 2);
     ctx.fill();
+
+    // Orbiting 16-bit pixel stars around Amaterasu
+    if (!this.reducedMotion) {
+      const starCount = isSuper ? 6 : 4;
+      const starColors = isSuper
+        ? ['#fff7a8', '#7ce8ff', '#ff9ec7']
+        : ['#ffe07d', '#ffab52'];
+      for (let i = 0; i < starCount; i++) {
+        const angle = this.animTime * (isSuper ? 3.2 : 2.4) + (Math.PI * 2 * i) / starCount;
+        const sx = Math.round(snapshot.playerX + Math.cos(angle) * (radius * 0.78));
+        const sy = Math.round(snapshot.playerY + Math.sin(angle) * (radius * 0.62) - 4);
+        ctx.fillStyle = starColors[i % starColors.length]!;
+        ctx.fillRect(sx - 3, sy, 9, 3);
+        ctx.fillRect(sx, sy - 3, 3, 9);
+      }
+    }
   }
 
   private drawFallingObjects(
@@ -573,51 +601,73 @@ export class GameRenderer {
     topLogicalY: number,
   ): void {
     for (const obj of objects) {
-      if (obj.y < topLogicalY - obj.height - 20) continue;
-      const palette = TILE_PALETTES[obj.styleVariant % TILE_PALETTES.length]!;
-      const swayX = this.reducedMotion
-        ? 0
-        : Math.sin(this.animTime * 4.2 + obj.swayPhase) * obj.swayAmp;
-      const tilt = this.reducedMotion
-        ? 0
-        : Math.sin(this.animTime * 3.1 + obj.swayPhase) * 0.045;
+      if (obj.y < topLogicalY - obj.height - 24) continue;
+      const swayWave = this.reducedMotion ? 0 : Math.sin(this.animTime * 4.2 + obj.swayPhase);
+      const swayX = Math.round(swayWave * obj.swayAmp);
+      const swayDir: -1 | 0 | 1 =
+        this.reducedMotion ? 0 : swayWave > 0.45 ? 1 : swayWave < -0.45 ? -1 : 0;
+
+      const isWide = obj.width > C.objectWidthKana + 10;
+      const sprite = getPixelCardSprite(isWide, obj.styleVariant, swayDir);
+
+      // Integer-snapped coordinates + no fractional rotation keep pixel edges razor-sharp
+      const centerX = Math.round(obj.x + swayX);
+      const centerY = Math.round(obj.y);
+      const left = Math.round(centerX - sprite.anchorX);
+      const top = Math.round(centerY - sprite.anchorY);
 
       ctx.save();
-      ctx.translate(obj.x + swayX, obj.y);
-      ctx.rotate(tilt);
+      ctx.imageSmoothingEnabled = false;
 
-      const hw = obj.width / 2;
-      const hh = obj.height / 2;
+      // Subtle 16-bit falling breeze ticks drifting above card shoulders
+      if (!this.reducedMotion) {
+        const drift1 = Math.floor((this.animTime * 10 + obj.swayPhase * 3) % 4) * CARD_PIXEL_SCALE;
+        const drift2 = (drift1 + CARD_PIXEL_SCALE * 2) % (CARD_PIXEL_SCALE * 4);
+        ctx.fillStyle = 'rgba(255, 250, 232, 0.34)';
+        ctx.fillRect(
+          left + 2 * CARD_PIXEL_SCALE,
+          top - 2 * CARD_PIXEL_SCALE - drift1,
+          CARD_PIXEL_SCALE,
+          CARD_PIXEL_SCALE * 2,
+        );
+        ctx.fillRect(
+          left + (sprite.bodyArtW - 3) * CARD_PIXEL_SCALE,
+          top - 2 * CARD_PIXEL_SCALE - drift2,
+          CARD_PIXEL_SCALE,
+          CARD_PIXEL_SCALE,
+        );
+      }
 
-      // Crisp pixel drop shadow
-      ctx.fillStyle = 'rgba(10, 7, 20, 0.55)';
-      ctx.fillRect(-hw + 4, -hh + 5, obj.width, obj.height);
+      ctx.drawImage(sprite.canvas, left, top, sprite.drawW, sprite.drawH);
 
-      // Outer dark ink pixel border
-      ctx.fillStyle = palette.border;
-      ctx.fillRect(-hw - 3, -hh - 3, obj.width + 6, obj.height + 6);
-
-      // Cream wooden-talisman face
-      ctx.fillStyle = palette.bg;
-      ctx.fillRect(-hw, -hh, obj.width, obj.height);
-
-      // Colorful top ribbon trim (cosmetic variety, never reveals answer)
-      ctx.fillStyle = palette.trim;
-      ctx.fillRect(-hw, -hh, obj.width, 8);
-      ctx.fillRect(-hw, hh - 5, obj.width, 5);
-
-      // Subtle inner cream highlight
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-hw + 4, -hh + 11, obj.width - 8, 3);
+      // Occasional 1-art-px glint on the top-left gold stud (cosmetic, uniform across all cards)
+      if (!this.reducedMotion && (this.animTime + obj.swayPhase) % 2.4 < 0.18) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(
+          left + 2 * CARD_PIXEL_SCALE,
+          top + 3 * CARD_PIXEL_SCALE,
+          CARD_PIXEL_SCALE,
+          CARD_PIXEL_SCALE,
+        );
+      }
 
       // Large, super-legible Japanese character(s) in textbook (Kyokasho / BR Wakaisho) font
       const len = [...obj.text].length;
-      const fontSize = len <= 1 ? 42 : len === 2 ? 30 : len === 3 ? 23 : 20;
-      ctx.fillStyle = '#1b1429';
+      let fontSize = len <= 1 ? 39 : len === 2 ? 29 : len === 3 ? 23 : len === 4 ? 20 : 16;
       ctx.font = `500 ${fontSize}px ${JP_TEXTBOOK_FONT}`;
+      while (fontSize > 12 && ctx.measureText(obj.text).width > sprite.maxTextWidth) {
+        fontSize -= 1;
+        ctx.font = `500 ${fontSize}px ${JP_TEXTBOOK_FONT}`;
+      }
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(obj.text, 0, 3);
+
+      // Subtle 1px paper emboss + crisp dark ink keeps kana/kanji maximally readable for learners
+      const textY = centerY + 1;
+      ctx.fillStyle = sprite.palette.inkShadow;
+      ctx.fillText(obj.text, centerX + 1, textY + 1);
+      ctx.fillStyle = '#1b1429';
+      ctx.fillText(obj.text, centerX, textY);
 
       ctx.restore();
     }
@@ -680,15 +730,25 @@ export class GameRenderer {
   }
 
   private drawRings(ctx: CanvasRenderingContext2D): void {
+    const p = CARD_PIXEL_SCALE;
     for (const r of this.rings) {
       const alpha = Math.max(0, r.life / r.maxLife);
+      const count = 12;
       ctx.save();
-      ctx.globalAlpha = alpha * 0.85;
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = 4 * alpha + 1;
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.globalAlpha = alpha * 0.9;
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count;
+        const bx = Math.round((r.x + Math.cos(angle) * r.radius) / p) * p;
+        const by = Math.round((r.y + Math.sin(angle) * r.radius) / p) * p;
+        ctx.fillStyle = i % 3 === 0 ? '#ffffff' : r.color;
+        if (i % 3 === 0) {
+          // 4 cardinal pixel plus-stars
+          ctx.fillRect(bx - p, by, p * 3, p);
+          ctx.fillRect(bx, by - p, p, p * 3);
+        } else {
+          ctx.fillRect(bx, by, p * 2, p * 2);
+        }
+      }
       ctx.restore();
     }
   }
@@ -785,14 +845,31 @@ export class GameRenderer {
 
     ctx.font = '900 26px "Courier New", monospace';
     const textW = ctx.measureText(banner.label).width;
-    const boxW = textW + 34;
-    const boxH = 44;
+    const p = CARD_PIXEL_SCALE;
+    const boxW = Math.ceil((textW + 38) / (p * 2)) * (p * 2);
+    const boxH = 48;
+    const hw = boxW / 2;
+    const hh = boxH / 2;
 
-    ctx.fillStyle = '#171526ee';
-    ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(-boxW / 2, -boxH / 2, boxW, boxH);
+    // Stepped pixel-notched banner plaque (matching the pixel cards)
+    ctx.fillStyle = 'rgba(10, 7, 20, 0.55)';
+    ctx.fillRect(-hw + p, -hh + p * 2, boxW, boxH - p);
+    ctx.fillStyle = '#171526f2';
+    ctx.fillRect(-hw + p, -hh, boxW - p * 2, boxH);
+    ctx.fillRect(-hw, -hh + p, boxW, boxH - p * 2);
+
+    // Accent pixel border with chamfered corners
+    ctx.fillStyle = accent;
+    ctx.fillRect(-hw + p, -hh, boxW - p * 2, p);
+    ctx.fillRect(-hw + p, hh - p, boxW - p * 2, p);
+    ctx.fillRect(-hw, -hh + p, p, boxH - p * 2);
+    ctx.fillRect(hw - p, -hh + p, p, boxH - p * 2);
+    // Corner pixel studs
+    ctx.fillStyle = '#fff9d6';
+    ctx.fillRect(-hw + p, -hh + p, p, p);
+    ctx.fillRect(hw - p * 2, -hh + p, p, p);
+    ctx.fillRect(-hw + p, hh - p * 2, p, p);
+    ctx.fillRect(hw - p * 2, hh - p * 2, p, p);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
