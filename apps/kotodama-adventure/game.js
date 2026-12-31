@@ -607,17 +607,29 @@ function startAttack(kind, now, direction = 0){
   queuedAttack = null
   if(direction) player.right = direction > 0
   const form = FORMS[player.form]
-  const skill = kind === 'uppercut'
-    ? {
-        ...form.skills.normal,
-        motionKey: 'uppercut',
-        activeStart: 0,
-        activeEnd: 0.24,
-        duration: 0.34,
-        cooldown: 0.34,
-        hitbox: { x: -26, y: -122, w: 100, h: 108 },
-      }
-    : form.skills[kind] || form.skills.normal
+  let skill = form.skills[kind] || form.skills.normal
+  if(kind === 'uppercut'){
+    skill = {
+      ...form.skills.normal,
+      motionKey: 'uppercut',
+      activeStart: 0,
+      activeEnd: 0.24,
+      duration: 0.34,
+      cooldown: 0.34,
+      hitbox: { x: -26, y: -122, w: 100, h: 108 },
+    }
+  }else if(player.flying && (kind === 'normal' || kind === 'dash')){
+    kind = 'hover'
+    skill = {
+      ...form.skills.normal,
+      motionKey: 'cast',
+      duration: 0.26,
+      activeStart: 0.04,
+      activeEnd: 0.22,
+      cooldown: 0.30,
+      projectile: { speed: 540, radius: 12, life: 0.62, pierce: false, color: form.badgeColor },
+    }
+  }
   player.attack = {
     kind,
     skill,
@@ -631,7 +643,7 @@ function startAttack(kind, now, direction = 0){
     player.vx = (player.right ? 1 : -1) * skill.dashSpeed * physics.moveSpeedScale
     applySquash(1.16, 0.88)
     spawnDust(player.x + player.w / 2, player.y + player.h, 5, 90, 45, '#ffe89e')
-  }else{
+  }else if(kind !== 'hover'){
     applySquash(1.08, 0.94)
   }
   if(kind === 'special') sfx.special()
@@ -846,6 +858,24 @@ function checkJumpRiddles(now){
   }
 }
 
+// Aim once at launch. Only targets inside the forward cone can bend a shot.
+function hoverShotAngle(x, y, facing, range){
+  let angle = 0
+  let nearest = range
+  for(const en of enemies){
+    if(en.purified || !ENEMY_TYPES[en.enemyTypeId].harmful) continue
+    const dx = (en.x + en.w / 2 - x) * facing
+    const dy = en.y + en.h / 2 - y
+    if(dx <= 0 || Math.abs(dy) > dx * 0.75) continue
+    const distance = Math.hypot(dx, dy)
+    if(distance < nearest){
+      nearest = distance
+      angle = Math.atan2(dy, dx)
+    }
+  }
+  return angle
+}
+
 function step(dt, now){
   updateShake(dt)
   updateParticles(dt)
@@ -898,7 +928,9 @@ function step(dt, now){
   if(!p.standing && holdingJump && p.canFlyThisAir && p.flightGauge > 0){
     p.flying = true
     p.flightGauge = Math.max(0, p.flightGauge - dt)
-    p.vy = Math.max(-form.flightRise, p.vy - (physics.gravity + form.flightRise * 3.8) * dt)
+    // Steady the shot without stopping horizontal steering or pausing flight cost.
+    const aiming = attackHeldSince || (p.attack?.kind === 'hover' && now < p.attack.end)
+    p.vy = aiming ? 0 : Math.max(-form.flightRise, p.vy - (physics.gravity + form.flightRise * 3.8) * dt)
     if(p.flightGauge <= 0) p.flying = false
   }else{
     p.flying = false
@@ -1080,7 +1112,7 @@ function step(dt, now){
     p.flightGauge = Math.min(form.flightCapacity, p.flightGauge + form.flightCapacity * 2.2 * dt)
   }
 
-  // Active melee attack hitbox & special projectile spawn
+  // Resolve melee strikes and launch ranged attacks.
   if(p.attack){
     if(now >= p.attack.end){
       p.attack = null
@@ -1088,35 +1120,42 @@ function step(dt, now){
       const elapsed = (now - p.attack.start) / 1000
       const sk = p.attack.skill
       if(elapsed >= sk.activeStart && elapsed <= sk.activeEnd){
-        const hx = p.right ? p.x + p.w / 2 + sk.hitbox.x : p.x + p.w / 2 - sk.hitbox.x - sk.hitbox.w
-        const hy = p.y + p.h + sk.hitbox.y
-        const box = { x: hx, y: hy, w: sk.hitbox.w, h: sk.hitbox.h }
-        for(const en of enemies){
-          if(en.purified || p.attack.hitIds.has(en.id)) continue
-          if(!ENEMY_TYPES[en.enemyTypeId].harmful) continue
-          if(overlap(box, en)){
-            p.attack.hitIds.add(en.id)
-            damageEnemy(en, sk.damage, now, {
-              dir: p.right ? 1 : -1,
-              melee: true,
-              heavy: p.attack.kind !== 'normal',
-              knockScale: p.attack.kind === 'special' ? 1.25 : p.attack.kind === 'dash' ? 1.15 : 1.0,
-            })
+        if(p.attack.kind !== 'hover'){
+          const hx = p.right ? p.x + p.w / 2 + sk.hitbox.x : p.x + p.w / 2 - sk.hitbox.x - sk.hitbox.w
+          const hy = p.y + p.h + sk.hitbox.y
+          const box = { x: hx, y: hy, w: sk.hitbox.w, h: sk.hitbox.h }
+          for(const en of enemies){
+            if(en.purified || p.attack.hitIds.has(en.id)) continue
+            if(!ENEMY_TYPES[en.enemyTypeId].harmful) continue
+            if(overlap(box, en)){
+              p.attack.hitIds.add(en.id)
+              damageEnemy(en, sk.damage, now, {
+                dir: p.right ? 1 : -1,
+                melee: true,
+                heavy: p.attack.kind !== 'normal',
+                knockScale: p.attack.kind === 'special' ? 1.25 : p.attack.kind === 'dash' ? 1.15 : 1.0,
+              })
+            }
           }
-        }
-        for(const br of breakables){
-          if(br.broken || p.attack.hitIds.has(br.id)) continue
-          if(overlap(box, br)){
-            p.attack.hitIds.add(br.id)
-            hitBreakable(br, sk.breakPower, now)
+          for(const br of breakables){
+            if(br.broken || p.attack.hitIds.has(br.id)) continue
+            if(overlap(box, br)){
+              p.attack.hitIds.add(br.id)
+              hitBreakable(br, sk.breakPower, now)
+            }
           }
         }
         if(sk.projectile && !p.attack.firedProjectile){
           p.attack.firedProjectile = true
+          const facing = p.right ? 1 : -1
+          const x = p.x + p.w / 2 + facing * 24
+          const y = p.y + p.h * 0.45
+          const speed = sk.projectile.speed
+          const angle = p.attack.kind === 'hover' ? hoverShotAngle(x, y, facing, speed * sk.projectile.life) : 0
           projectiles.push({
-            x: p.x + p.w / 2 + (p.right ? 24 : -24),
-            y: p.y + p.h * 0.45,
-            vx: (p.right ? 1 : -1) * sk.projectile.speed,
+            x, y,
+            vx: facing * speed * Math.cos(angle),
+            vy: speed * Math.sin(angle),
             radius: sk.projectile.radius,
             life: sk.projectile.life,
             pierce: sk.projectile.pierce,
@@ -1134,6 +1173,7 @@ function step(dt, now){
   for(let i = projectiles.length - 1; i >= 0; i--){
     const pr = projectiles[i]
     pr.x += pr.vx * dt
+    pr.y += pr.vy * dt
     pr.life -= dt
     const pBox = { x: pr.x - pr.radius, y: pr.y - pr.radius, w: pr.radius * 2, h: pr.radius * 2 }
     let remove = pr.life <= 0

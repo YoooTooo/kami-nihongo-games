@@ -15,7 +15,8 @@ function loadAsset(relPath){
 }
 
 const shrineBg = loadAsset('background/1.webp')
-const uppercutSheet = loadAsset(MOTIONS.uppercut.src)
+loadAsset(MOTIONS.uppercut.src)
+loadAsset(MOTIONS.cast.src)
 const OBJECT_META = {
   torii: { path: 'object/optimized/depth/torii.webp', fw: 384, fh: 384, pad: 0.06 },
   kanban: { path: 'object/optimized/depth/kanban.webp', fw: 384, fh: 384, pad: 0.05 },
@@ -411,6 +412,41 @@ function drawParticles(particles){
   ctx.restore()
 }
 
+// Body measurements in source pixels, excluding trails, rays and floor effects.
+// Anchor each pose at the feet so larger effect margins never enlarge the character.
+const poses = {
+  cutter: { center: 128, feet: 243, height: 220 },
+  'god-speed': { center: 130, feet: 232, height: 207 },
+  wave: { center: 122, feet: 244, height: 221 },
+  cast: { center: 132, feet: 241, height: 222 },
+  uppercut: { center: 134, feet: 218, height: 171 },
+  'holy-ray': [
+    { center: 129, feet: 248, height: 208 },
+    { center: 126, feet: 228, height: 190 },
+    { center: 126, feet: 184, height: 171 },
+    { center: 123, feet: 178, height: 134 },
+    { center: 125, feet: 242, height: 192 },
+  ],
+}
+
+function drawAttackPose(attack, time){
+  const key = attack.skill.motionKey
+  const motion = MOTIONS[key]
+  if(!motion) return false
+  const img = loadAsset(motion.src)
+  if(!img?.naturalWidth) return false
+  const progress = Math.max(0, Math.min(0.999, (time - attack.start) / (attack.end - attack.start)))
+  // The character already jumps in world space. Skip the wind-up and landing.
+  let frame = Math.floor(progress * motion.frames)
+  if(key === 'uppercut') frame = 4 + Math.floor(progress * 8)
+  if(key === 'cast') frame = 2 + Math.floor(progress * 4)
+  const pose = key === 'holy-ray' ? poses[key][frame] : poses[key]
+  const scale = 59 / pose.height
+  ctx.drawImage(img, frame * motion.fw, 0, motion.fw, motion.fh,
+    -pose.center * scale, 3 - pose.feet * scale, motion.fw * scale, motion.fh * scale)
+  return true
+}
+
 function drawPlayer(p, time, attackCharge){
   const form = FORMS[p.form] || FORMS.lux
   const baseImg = loadAsset(form.sprite)
@@ -451,37 +487,26 @@ function drawPlayer(p, time, attackCharge){
   // Subtle lean on sprint / turnaround skid + squash & stretch
   const lean = p.lean || 0
   if(Math.abs(lean) > 0.002) ctx.rotate(lean)
-  const sx = (p.scaleX || 1) * (p.right ? 1 : -1)
-  const sy = p.scaleY || 1
-  ctx.scale(sx, sy)
+  // Keep impact feedback subtle on the already animated attack sheets.
+  const stretch = p.attack || p.flying ? 0.25 : 1
+  const sx = 1 + ((p.scaleX || 1) - 1) * stretch
+  const sy = 1 + ((p.scaleY || 1) - 1) * stretch
+  ctx.scale(p.right ? sx : -sx, sy)
 
   // Attack animation: use real Amaterasu combat motion sheets for Amaterasu/Goddess
   if(p.attack && time < p.attack.end){
-    const elapsed = (time - p.attack.start) / 1000
     const skill = p.attack.skill
-    if(p.attack.kind === 'uppercut'){
-      // Skip the crouching wind-up. The jump physics already provide the lift.
-      const motion = MOTIONS.uppercut
-      const progress = Math.max(0, Math.min(1, elapsed / skill.duration))
-      const frame = 4 + Math.floor(progress * 8)
-      if(uppercutSheet?.naturalWidth){
-        ctx.drawImage(uppercutSheet, frame * motion.fw, 0, motion.fw, motion.fh, -50, -106, 112, 112)
-        ctx.restore()
-        return
-      }
+    if((p.form !== 'lux' || p.attack.kind === 'uppercut') && drawAttackPose(p.attack, time)){
+      ctx.restore()
+      return
     }
-    const motion = MOTIONS[skill.motionKey]
-    if(p.form !== 'lux' && motion && p.attack.kind !== 'uppercut'){
-      const mImg = loadAsset(motion.src)
-      if(mImg && mImg.naturalWidth){
-        const frac = Math.min(0.999, Math.max(0, elapsed / skill.duration))
-        const f = Math.floor(frac * motion.frames)
-        const drawW = Math.round(76 * (motion.fw / 256))
-        ctx.drawImage(mImg, f * motion.fw, 0, motion.fw, motion.fh, -drawW / 2 + 6, -68, drawW, 74)
-        ctx.restore()
-        return
-      }
+    if(p.attack.kind === 'hover'){
+      // Keep Lux's blonde flight sprite and let the projectile provide the flash.
+      if(baseImg?.naturalWidth) ctx.drawImage(baseImg, 11 * 256, 0, 256, 256, -32, -58, 64, 64)
+      ctx.restore()
+      return
     }
+    const elapsed = (time - p.attack.start) / 1000
     // Lux slash visual (keeps Lux sprite + crisp golden crescent arc)
     if(baseImg && baseImg.naturalWidth){
       ctx.drawImage(baseImg, 5 * 256, 0, 256, 256, -32, -58, 64, 64)
@@ -505,7 +530,9 @@ function drawPlayer(p, time, attackCharge){
   else if(p.walk) frame = 1 + (Math.floor(time / 95) % 4)
 
   if(baseImg && baseImg.naturalWidth){
-    ctx.drawImage(baseImg, frame * 256, 0, 256, 256, -32, -58, 64, 64)
+    // The forward flight pose is drawn smaller on the original strip.
+    const size = frame === 12 && p.form !== 'lux' ? 73 : 64
+    ctx.drawImage(baseImg, frame * 256, 0, 256, 256, -size / 2, -size + 6, size, size)
   }else{
     rect(ctx, -16, -54, 32, 54, form.badgeColor, 8)
   }

@@ -20,8 +20,8 @@ const COPY = {
       },
       {
         title: 'JUMP & FLY',
-        touch: 'Tap JUMP for a short hop, or hold for a high jump. Press and hold JUMP again in mid-air to Fly!',
-        kb: 'Tap Space / W for a short hop, hold for a high jump. Hold Space / W again in mid-air to Fly!',
+        touch: 'Tap JUMP for a short hop, or hold for a high jump. Press and hold JUMP again in mid-air to Fly! In flight, tap ATK to hover and shoot at enemies ahead.',
+        kb: 'Tap Space / W for a short hop, hold for a high jump. Hold Space / W again in mid-air to Fly! In flight, tap J to hover and shoot at enemies ahead.',
         target: 'jump',
       },
       {
@@ -52,8 +52,8 @@ const COPY = {
       },
       {
         title: 'ジャンプ・飛行',
-        touch: 'JUMP 短押しで小ジャンプ、長押しで大ジャンプ！空中で押し直して長押しすると飛べます。',
-        kb: 'Space / W の短押しで小ジャンプ、長押しで大ジャンプ！空中で押し直して長押しすると飛べます。',
+        touch: 'JUMP 短押しで小ジャンプ、長押しで大ジャンプ！空中で押し直して長押しすると飛べます。飛行中にATKで、高さを保って前の敵に光弾を撃ちます。',
+        kb: 'Space / W の短押しで小ジャンプ、長押しで大ジャンプ！空中で押し直して長押しすると飛べます。飛行中にJで、高さを保って前の敵に光弾を撃ちます。',
         target: 'jump',
       },
       {
@@ -84,8 +84,8 @@ const COPY = {
       },
       {
         title: 'SALTAR Y VOLAR',
-        touch: 'Toca JUMP para un salto corto o mantén para saltar alto. ¡Mantén JUMP en el aire para volar!',
-        kb: 'Pulsa Space / W para salto corto o mantén para salto alto. ¡Mantén Space / W en el aire para volar!',
+        touch: 'Toca JUMP para un salto corto o mantén para saltar alto. ¡Mantén JUMP en el aire para volar! En vuelo, pulsa ATK para mantener la altura y disparar hacia los enemigos de enfrente.',
+        kb: 'Pulsa Space / W para salto corto o mantén para salto alto. ¡Mantén Space / W en el aire para volar! En vuelo, pulsa J para mantener la altura y disparar hacia los enemigos de enfrente.',
         target: 'jump',
       },
       {
@@ -116,8 +116,8 @@ const COPY = {
       },
       {
         title: '跳跃与飞行',
-        touch: '轻点 JUMP 小跳，长按大跳！在空中再次按住 JUMP 即可飞行。',
-        kb: '轻按 Space / W 小跳，长按大跳！在空中再次按住 Space / W 即可飞行。',
+        touch: '轻点 JUMP 小跳，长按大跳！在空中再次按住 JUMP 即可飞行。 飞行时轻按 ATK 悬停，向前方敌人发射光弹。',
+        kb: '轻按 Space / W 小跳，长按大跳！在空中再次按住 Space / W 即可飞行。 飞行时轻按 J 悬停，向前方敌人发射光弹。',
         target: 'jump',
       },
       {
@@ -148,8 +148,8 @@ const COPY = {
       },
       {
         title: '점프와 비행',
-        touch: 'JUMP를 짧게 누르면 낮은 점프, 길게 누르면 높은 점프! 공중에서 다시 길게 누르면 날 수 있어요.',
-        kb: 'Space / W를 짧게 누르면 낮은 점프, 길게 누르면 높은 점프! 공중에서 다시 길게 누르면 날 수 있어요.',
+        touch: 'JUMP를 짧게 누르면 낮은 점프, 길게 누르면 높은 점프! 공중에서 다시 길게 누르면 날 수 있어요. 비행 중 ATK를 누르면 높이를 유지하며 앞에 있는 적에게 빛의 탄을 쏩니다.',
+        kb: 'Space / W를 짧게 누르면 낮은 점프, 길게 누르면 높은 점프! 공중에서 다시 길게 누르면 날 수 있어요. 비행 중 J를 누르면 높이를 유지하며 앞에 있는 적에게 빛의 탄을 쏩니다.',
         target: 'jump',
       },
       {
