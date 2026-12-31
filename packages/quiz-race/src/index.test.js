@@ -204,6 +204,18 @@ describe('QuizRaceSimulation v2 & v1 compatibility', () => {
     expect(custom.state.racers.zora.form).toBe('scooter');
   });
 
+  it('places depth duck obstacles such as torii gates alongside jump obstacles', () => {
+    const { state } = runWithAudio(
+      { ...DEFAULT_SCENARIO, stage: 1, durationMs: 15000, seed: 'quiz-shrine-torii:0' },
+      1000 / 30
+    );
+    const toriis = state.obstacles.filter((o) => o.kind === 'torii' && o.obstacleType === 'duck');
+    const groundObs = state.obstacles.filter((o) => o.obstacleType === 'jump');
+    expect(toriis.length).toBeGreaterThanOrEqual(2);
+    expect(groundObs.length).toBeGreaterThanOrEqual(4);
+    expect(state.winner).toBe('zora');
+  });
+
   it('rejects invalid scenarios', () => {
     expect(() => normalizeScenario({ ...DEFAULT_SCENARIO, winner: 'random' })).toThrow();
     expect(() => normalizeScenario({ ...DEFAULT_SCENARIO, racers: ['zora', 'lux'], winner: 'amaterasu' })).toThrow();

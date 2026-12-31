@@ -54,8 +54,9 @@ Each stage renders a matching 16-bit pixel-art 2-lane ground surface:
 - Stage `7`: ochre Yomi temple flagstones with glowing spirit embers.
 - Stage `8`: celestial celadon stone skyway bordered by billowing clouds.
 
-Obstacle sprites are loaded from `asset/object/optimized/stable/`:
-`kirikabu.webp`, `kibako.webp`, `oke.webp`, `andon.webp`.
+Obstacle sprites are loaded on demand from:
+- Ground (`jump`) obstacles (`asset/object/optimized/stable/`): `kirikabu.webp`, `kibako.webp`, `oke.webp`, `andon.webp`.
+- Depth overhead (`duck`) obstacles (`asset/object/optimized/depth/`, 2-layer back/front sandwich): `torii.webp`, `sakura.webp`, `take.webp`, `kanban.webp` (racers run cleanly underneath, or bonk into the crossbar on a mistimed jump).
 
 ## Power-Up / Evolution Choreography (v2.1+)
 

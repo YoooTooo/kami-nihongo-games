@@ -104,18 +104,15 @@ const STAGE_GROUND_THEMES = {
   },
 };
 
-const OBSTACLE_PATHS = {
-  kirikabu: '../object/optimized/stable/kirikabu.webp',
-  kibako: '../object/optimized/stable/kibako.webp',
-  oke: '../object/optimized/stable/oke.webp',
-  andon: '../object/optimized/stable/andon.webp',
-};
-
-const OBSTACLE_VISUAL_SCALE = {
-  kirikabu: 1.55,
-  oke: 1.25,
-  kibako: 1.0,
-  andon: 1.08,
+const OBSTACLE_SPECS = {
+  kirikabu: { path: '../object/optimized/stable/kirikabu.webp', depth: false, scale: 1.55 },
+  kibako: { path: '../object/optimized/stable/kibako.webp', depth: false, scale: 1.0 },
+  oke: { path: '../object/optimized/stable/oke.webp', depth: false, scale: 1.25 },
+  andon: { path: '../object/optimized/stable/andon.webp', depth: false, scale: 1.08 },
+  torii: { path: '../object/optimized/depth/torii.webp', depth: true, backSize: 550, frontSize: 600, footRatio: 357 / 384 },
+  sakura: { path: '../object/optimized/depth/sakura.webp', depth: true, backSize: 540, frontSize: 590, footRatio: 374 / 384 },
+  take: { path: '../object/optimized/depth/take.webp', depth: true, backSize: 520, frontSize: 570, footRatio: 356 / 384 },
+  kanban: { path: '../object/optimized/depth/kanban.webp', depth: true, backSize: 490, frontSize: 540, footRatio: 360 / 384 },
 };
 
 const ZORA_FORM_ASSETS = {
@@ -286,12 +283,13 @@ function collectScenarioAssetUrls(targetScenario) {
   const urls = new Set();
   const bgPath = STAGE_BACKGROUNDS[targetScenario.stage] ?? STAGE_BACKGROUNDS[1];
   urls.add(resolveAssetUrl(bgPath));
-  for (const obsPath of Object.values(OBSTACLE_PATHS)) {
-    urls.add(resolveAssetUrl(obsPath));
-  }
 
-  // Determine initial & reachable forms without mutating simulation state
+  // Determine initial, obstacle, and reachable evolution assets on demand
   const probeSim = new QuizRaceSimulation(targetScenario);
+  for (const obstacle of probeSim.obstacles) {
+    const obsSpec = OBSTACLE_SPECS[obstacle.kind] ?? OBSTACLE_SPECS.kirikabu;
+    urls.add(resolveAssetUrl(obsSpec.path));
+  }
   for (const racerId of targetScenario.racers) {
     const initForm = targetScenario.initialForms?.[racerId] ?? defaultFormForRacer(racerId);
     addFormAssets(urls, initForm);
@@ -797,7 +795,7 @@ function drawGoalTapeAndFrontPillar(state, cameraX) {
   ctx.restore();
 }
 
-function drawLaneObstacles(state, laneIndex, cameraX) {
+function drawLaneObstacles(state, laneIndex, cameraX, layer = 'back') {
   const laneId = state.racersOrder[laneIndex];
   const cfg = LANE_CONFIG[laneIndex];
   const trackPx = state.trackLengthPx || (state.scenario.durationMs / 1000) * BASE_SPEED_PX_PER_SEC;
@@ -805,14 +803,46 @@ function drawLaneObstacles(state, laneIndex, cameraX) {
   for (const obstacle of state.obstacles) {
     if (obstacle.lane !== laneId) continue;
     const screenX = Math.round(obstacle.progress * trackPx - cameraX);
-    if (screenX < -160 || screenX > CANVAS_W + 160) continue;
+    if (screenX < -380 || screenX > CANVAS_W + 380) continue;
 
     const kind = obstacle.kind || 'kirikabu';
-    const imgUrl = resolveAssetUrl(OBSTACLE_PATHS[kind] ?? OBSTACLE_PATHS.kirikabu);
-    const img = imageCache.get(imgUrl);
-    const scaleBoost = OBSTACLE_VISUAL_SCALE[kind] ?? 1.0;
-    const drawSize = Math.round(cfg.obstacleH * scaleBoost);
+    const obsSpec = OBSTACLE_SPECS[kind] ?? OBSTACLE_SPECS.kirikabu;
+    const isDepth = Boolean(obsSpec.depth);
+    if (!isDepth && layer === 'front') continue;
 
+    const imgUrl = resolveAssetUrl(obsSpec.path);
+    const img = imageCache.get(imgUrl);
+
+    if (isDepth) {
+      const drawSize = laneIndex === 0 ? obsSpec.backSize : obsSpec.frontSize;
+      const footPx = drawSize * obsSpec.footRatio;
+      let bonkShakeX = 0;
+      if (obstacle.hit && obstacle.hitAtMs !== null) {
+        const sinceHit = clamp((state.timeMs - obstacle.hitAtMs) / 420, 0, 1);
+        bonkShakeX = Math.sin(sinceHit * Math.PI * 6) * 9 * (1 - sinceHit);
+      }
+      ctx.save();
+      if (layer === 'back') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(screenX, cfg.groundY + 6, drawSize * 0.28, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (img && img.width > 0 && img.height > 0) {
+        const frame = layer === 'back' ? 0 : 1;
+        const fw = img.width / 2;
+        const fh = img.height;
+        const drawX = Math.round(screenX + bonkShakeX - drawSize / 2);
+        const drawY = Math.round(cfg.groundY + 14 - footPx);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, frame * fw, 0, fw, fh, drawX, drawY, drawSize, drawSize);
+        ctx.imageSmoothingEnabled = true;
+      }
+      ctx.restore();
+      continue;
+    }
+
+    const drawSize = Math.round(cfg.obstacleH * (obsSpec.scale ?? 1.0));
     let hitOffsetX = 0;
     let hitOffsetY = 0;
     let hitTilt = 0;
@@ -1449,10 +1479,16 @@ function render() {
   drawStageBackground(state, cameraX);
   drawTrackAndMarkers(state, cameraX);
 
-  drawLaneObstacles(state, 0, cameraX);
+  // Back lane (1P): ground & depth back-layer -> 1P racer -> depth front-layer
+  drawLaneObstacles(state, 0, cameraX, 'back');
   drawRacer(state, 0, cameraX);
-  drawLaneObstacles(state, 1, cameraX);
+  drawLaneObstacles(state, 0, cameraX, 'front');
+
+  // Front lane (2P): ground & depth back-layer -> 2P racer -> depth front-layer
+  drawLaneObstacles(state, 1, cameraX, 'back');
   drawRacer(state, 1, cameraX);
+  drawLaneObstacles(state, 1, cameraX, 'front');
+
   drawGoalTapeAndFrontPillar(state, cameraX);
 
   drawRaceProgressHud(state);

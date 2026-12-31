@@ -2,7 +2,8 @@
 /** @typedef {'lux'|'amaterasu'|'super'|'sweatsuit'|'uniform'|'scooter'} RacerForm */
 /** @typedef {'escape'|'comeback'|'close'} RacePattern */
 /** @typedef {'thinking'|'countdown'|'racing'|'finish'} RacePhase */
-/** @typedef {'kirikabu'|'kibako'|'oke'|'andon'} ObstacleKind */
+/** @typedef {'kirikabu'|'kibako'|'oke'|'andon'|'torii'|'sakura'|'take'|'kanban'} ObstacleKind */
+/** @typedef {'jump'|'duck'} ObstacleType */
 /**
  * @typedef {{
  *   racer: RacerId,
@@ -44,6 +45,7 @@
  *   lane: RacerId,
  *   laneIndex: 0|1,
  *   kind: ObstacleKind,
+ *   obstacleType: ObstacleType,
  *   progress: number,
  *   width: number,
  *   shouldHit: boolean,
@@ -84,12 +86,22 @@
  * }} NormalizedScenario
  */
 
-export const RENDER_API_VERSION = '2.1.0';
+export const RENDER_API_VERSION = '2.2.0';
 export const BASE_SPEED_PX_PER_SEC = 520;
 export const POWERUP_DURATION_MS = 760;
 export const SUPPORTED_RACERS = Object.freeze(/** @type {const} */ (['amaterasu', 'zora', 'lux', 'super']));
 export const SUPPORTED_FORMS = Object.freeze(/** @type {const} */ (['lux', 'amaterasu', 'super', 'sweatsuit', 'uniform', 'scooter']));
-const OBSTACLE_KINDS = Object.freeze(/** @type {const} */ (['kirikabu', 'kibako', 'oke', 'andon']));
+/** @type {Record<number, {jump: readonly ObstacleKind[], duck: readonly ObstacleKind[]}>} */
+const STAGE_OBSTACLE_POOLS = {
+  1: { jump: ['kirikabu', 'andon'], duck: ['torii'] },
+  2: { jump: ['kirikabu', 'kibako'], duck: ['torii', 'sakura', 'kanban'] },
+  3: { jump: ['kibako', 'oke'], duck: ['torii'] },
+  4: { jump: ['kirikabu', 'andon'], duck: ['torii', 'sakura'] },
+  5: { jump: ['kibako', 'oke'], duck: ['take', 'kanban', 'torii'] },
+  6: { jump: ['oke', 'andon', 'kibako'], duck: ['torii', 'sakura', 'take', 'kanban'] },
+  7: { jump: ['kirikabu', 'andon'], duck: ['torii'] },
+  8: { jump: ['kibako', 'andon'], duck: ['torii', 'sakura'] },
+};
 const FIXED_STEP_MS = 1000 / 60;
 const EPS = 1e-5;
 
@@ -519,6 +531,9 @@ export class QuizRaceSimulation {
     const [r0, r1] = this.scenario.racers;
     const winnerId = this.scenario.winner;
     const loserId = winnerId === r0 ? r1 : r0;
+    const pool = STAGE_OBSTACLE_POOLS[this.scenario.stage] ?? STAGE_OBSTACLE_POOLS[1];
+    const jumpPool = pool?.jump ?? ['kirikabu', 'andon'];
+    const duckPool = pool?.duck ?? ['torii'];
     /** @type {ObstacleState[]} */
     const list = [];
     let id = 0;
@@ -529,12 +544,21 @@ export class QuizRaceSimulation {
         const stagger = laneIndex === 1 ? stepP * 0.45 : 0;
         const jitter = this.random.range(-0.014, 0.014);
         const progress = clamp(startP + i * stepP + stagger + jitter, 0.12, 0.86);
-        const kind = OBSTACLE_KINDS[Math.floor(this.random.next() * OBSTACLE_KINDS.length)] ?? 'kirikabu';
+        // Mix ground (jump) and overhead depth (duck: torii/sakura/take/kanban) obstacles cleanly;
+        // guarantee at least one duck gate (e.g. torii) per lane when perLane >= 3.
+        const isDuck = i % 3 === 1 || (perLane >= 4 && i === perLane - 1 && laneIndex === 0);
+        /** @type {ObstacleType} */
+        const obstacleType = isDuck ? 'duck' : 'jump';
+        const kindPool = isDuck ? duckPool : jumpPool;
+        const kind = isDuck && i === 1 && duckPool.includes('torii')
+          ? 'torii'
+          : (kindPool[Math.floor(this.random.next() * kindPool.length)] ?? (isDuck ? 'torii' : 'kirikabu'));
         list.push({
           id: id++,
           lane,
           laneIndex: /** @type {0|1} */ (laneIndex),
           kind,
+          obstacleType,
           progress,
           width: clamp(72 / this.trackLengthPx, 0.008, 0.024),
           shouldHit: false,
@@ -760,19 +784,29 @@ export class QuizRaceSimulation {
       for (const obstacle of this.obstacles) {
         if (obstacle.lane !== id || obstacle.cleared) continue;
         if (racer.progress >= obstacle.progress - jumpLeadProgress) {
-          if (!racer.airborne && !obstacle.shouldHit) {
+          // For 'jump' (ground) obstacles: jump to clear, stay grounded to hit.
+          // For 'duck' (torii/overhead) obstacles: stay grounded to pass under cleanly, jump mistakenly to bonk!
+          const wantJump = obstacle.obstacleType === 'duck' ? obstacle.shouldHit : !obstacle.shouldHit;
+          if (!racer.airborne && wantJump) {
             racer.airborne = true;
             racer.vy = -0.0105;
             this.emitAudio('jump', id);
           }
           if (racer.progress >= obstacle.progress) {
             obstacle.cleared = true;
-            if (obstacle.shouldHit && !racer.airborne) {
+            const collided = obstacle.obstacleType === 'duck'
+              ? (obstacle.shouldHit && racer.airborne)
+              : (obstacle.shouldHit && !racer.airborne);
+            if (collided) {
               obstacle.hit = true;
               obstacle.hitAtMs = Math.round(this.timeMs);
               racer.hits++;
               racer.hitMs = 460;
               racer.slowdown += hitSlowdownAmount;
+              if (obstacle.obstacleType === 'duck' && racer.vy < 0) {
+                // Bonked head on Torii crossbar: arrest upward lift cleanly
+                racer.vy = 0.0025;
+              }
               this.emitAudio('hit', id);
               this.eventLog.push({
                 type: 'collision',

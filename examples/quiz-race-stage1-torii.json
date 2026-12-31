@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "seed": "quiz-shrine-torii:0",
+  "racers": ["zora", "lux"],
+  "winner": "zora",
+  "pattern": "comeback",
+  "thinkingMs": 4000,
+  "countdownMs": 2000,
+  "durationMs": 15000,
+  "finishHoldMs": 1400,
+  "stage": 1,
+  "powerUps": true,
+  "title": "神社",
+  "answer": "じんじゃ  VS  しんしゃ"
+}
