@@ -26,8 +26,8 @@ const COPY = {
       },
       {
         title: 'ATTACK & POWERS',
-        touch: 'Tap ATK to slash. Hold left or right and tap ATK repeatedly to chain dashes. Tap ATK as you jump up for an uppercut. After awakening, hold and release ATK for a special!',
-        kb: 'Tap J to slash. Hold left or right and tap J repeatedly to chain dashes. Tap J as you jump up for an uppercut. After awakening, hold and release J for a special!',
+        touch: 'Tap ATK to slash. Hold left or right and tap ATK repeatedly to chain dashes. Press ATK and JUMP in either order for an uppercut! After awakening, hold and release ATK for a special!',
+        kb: 'Tap J to slash. Hold left or right and tap J repeatedly to chain dashes. Press J and Space in either order for an uppercut! After awakening, hold and release J for a special!',
         target: 'attack',
       },
       {
@@ -58,8 +58,8 @@ const COPY = {
       },
       {
         title: 'こうげき・必殺技',
-        touch: 'ATKで攻撃！ 左右を押したままATK連打で連続ダッシュ。ジャンプ上昇中にATKでアッパー！ 覚醒後はATKが光るまで長押しして離すと必殺技。',
-        kb: 'Jで攻撃！ 左右を押したままJ連打で連続ダッシュ。ジャンプ上昇中にJでアッパー！ 覚醒後はJが光るまで長押しして離すと必殺技。',
+        touch: 'ATKで攻撃！ 左右を押したままATK連打で連続ダッシュ。ATKとJUMPを続けて押すと昇竜拳！ どちらが先でもOK。 覚醒後はATKが光るまで長押しして離すと必殺技。',
+        kb: 'Jで攻撃！ 左右を押したままJ連打で連続ダッシュ。JとSpaceを続けて押すと昇竜拳！ どちらが先でもOK。 覚醒後はJが光るまで長押しして離すと必殺技。',
         target: 'attack',
       },
       {
@@ -90,8 +90,8 @@ const COPY = {
       },
       {
         title: 'ATACAR',
-        touch: 'Pulsa ATK para atacar. Mantén una dirección y pulsa ATK varias veces para encadenar embestidas. Pulsa ATK al subir en un salto para un gancho. Tras despertar, carga ATK y suelta para el especial.',
-        kb: 'Pulsa J para atacar. Mantén una dirección y pulsa J varias veces para encadenar embestidas. Pulsa J al subir en un salto para un gancho. Tras despertar, carga J y suelta para el especial.',
+        touch: 'Pulsa ATK para atacar. Mantén una dirección y pulsa ATK varias veces para encadenar embestidas. Pulsa ATK y JUMP en cualquier orden para un gancho. Tras despertar, carga ATK y suelta para el especial.',
+        kb: 'Pulsa J para atacar. Mantén una dirección y pulsa J varias veces para encadenar embestidas. Pulsa J y Space en cualquier orden para un gancho. Tras despertar, carga J y suelta para el especial.',
         target: 'attack',
       },
       {
@@ -122,8 +122,8 @@ const COPY = {
       },
       {
         title: '攻击与必杀技',
-        touch: '轻按 ATK 攻击。按住左右方向并连点 ATK 可连续冲刺斩。跳跃上升时按 ATK 使出升龙斩！觉醒后长按 ATK 蓄满松开发动必杀技。',
-        kb: '轻按 J 攻击。按住左右方向并连点 J 可连续冲刺斩。跳跃上升时按 J 使出升龙斩！觉醒后长按 J 蓄满松开发动必杀技。',
+        touch: '轻按 ATK 攻击。按住左右方向并连点 ATK 可连续冲刺斩。连续按 ATK 和 JUMP 使出升龙拳，顺序不限！觉醒后长按 ATK 蓄满松开发动必杀技。',
+        kb: '轻按 J 攻击。按住左右方向并连点 J 可连续冲刺斩。连续按 J 和 Space 使出升龙拳，顺序不限！觉醒后长按 J 蓄满松开发动必杀技。',
         target: 'attack',
       },
       {
@@ -154,8 +154,8 @@ const COPY = {
       },
       {
         title: '공격과 필살기',
-        touch: 'ATK로 공격! 좌우 방향을 누른 채 ATK를 연타하면 연속 돌진해요. 점프 상승 중 ATK로 올려치기! 각성 후 ATK를 길게 눌러 충전하고 떼면 필살기!',
-        kb: 'J로 공격! 좌우 방향을 누른 채 J를 연타하면 연속 돌진해요. 점프 상승 중 J로 올려치기! 각성 후 J를 길게 눌러 충전하고 떼면 필살기!',
+        touch: 'ATK로 공격! 좌우 방향을 누른 채 ATK를 연타하면 연속 돌진해요. ATK와 JUMP를 순서에 상관없이 연달아 누르면 올려치기! 각성 후 ATK를 길게 눌러 충전하고 떼면 필살기!',
+        kb: 'J로 공격! 좌우 방향을 누른 채 J를 연타하면 연속 돌진해요. J와 Space를 순서에 상관없이 연달아 누르면 올려치기! 각성 후 J를 길게 눌러 충전하고 떼면 필살기!',
         target: 'attack',
       },
       {

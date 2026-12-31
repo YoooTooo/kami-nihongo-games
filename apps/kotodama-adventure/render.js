@@ -15,6 +15,7 @@ function loadAsset(relPath){
 }
 
 const shrineBg = loadAsset('background/1.webp')
+const uppercutSheet = loadAsset(MOTIONS.uppercut.src)
 const OBJECT_META = {
   torii: { path: 'object/optimized/depth/torii.webp', fw: 384, fh: 384, pad: 0.06 },
   kanban: { path: 'object/optimized/depth/kanban.webp', fw: 384, fh: 384, pad: 0.05 },
@@ -459,27 +460,18 @@ function drawPlayer(p, time, attackCharge){
     const elapsed = (time - p.attack.start) / 1000
     const skill = p.attack.skill
     if(p.attack.kind === 'uppercut'){
-      // Sweep from waist height to above the head, mirrored with the player.
-      const progress = Math.min(1, elapsed / skill.activeEnd)
-      const angle = 0.25 - progress * 2.15
-      ctx.save()
-      ctx.translate(0, -47)
-      ctx.strokeStyle = '#ffcb56'
-      ctx.lineWidth = 9
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.arc(0, 0, 59, angle, angle + 1.35)
-      ctx.stroke()
-      ctx.strokeStyle = '#fffce2'
-      ctx.lineWidth = 4
-      ctx.stroke()
-      ctx.restore()
-      ctx.translate(0, -33)
-      ctx.rotate(-progress * 0.95)
-      ctx.translate(0, 33)
+      // Skip the crouching wind-up. The jump physics already provide the lift.
+      const motion = MOTIONS.uppercut
+      const progress = Math.max(0, Math.min(1, elapsed / skill.duration))
+      const frame = 4 + Math.floor(progress * 8)
+      if(uppercutSheet?.naturalWidth){
+        ctx.drawImage(uppercutSheet, frame * motion.fw, 0, motion.fw, motion.fh, -50, -106, 112, 112)
+        ctx.restore()
+        return
+      }
     }
     const motion = MOTIONS[skill.motionKey]
-    if(p.form !== 'lux' && motion){
+    if(p.form !== 'lux' && motion && p.attack.kind !== 'uppercut'){
       const mImg = loadAsset(motion.src)
       if(mImg && mImg.naturalWidth){
         const frac = Math.min(0.999, Math.max(0, elapsed / skill.duration))

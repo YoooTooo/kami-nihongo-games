@@ -22,8 +22,8 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | Jump (variable height) | `Space` / `W` / `↑` | Tap `JUMP` |
 | Fly (mid-air) | Release Jump in air, then press & hold `Space` / `W` | Release & hold `JUMP` in air |
 | Normal / Dash Attack | Tap `J` or `Z`. Hold left or right and tap repeatedly to chain dashes. | Hold ◀ or ▶ and tap `ATK` repeatedly to chain dashes. |
-| Uppercut | Tap `J` or `Z` while rising from a jump. | Tap `ATK` while rising from a jump. |
-| Power / Special Attack | Hold & release `J` or press `K` / `X` | Hold & release `ATK` |
+| Uppercut | Press `J` or `Z` just before jumping or during the rise through the apex. | Press `ATK` then `JUMP` within 0.26 s, or tap `ATK` during the jump up to the apex. |
+| Power / Special Attack | After awakening, charge `J` for 0.467 s and release, or press `K` / `X` | After awakening, hold `ATK` for 0.467 s and release |
 | Read hint / Clear at Goal | Jump into 💬 from below. Use `E` or `↑` at the torii. | Hit 💬 from below. Tap `ACT` at the torii. |
 | Quiz Answers | `1–4`, `Backspace` (Sentence), `Enter` / `Space` (Continue), `Esc` (Back to Explore) | Tap choices / tiles |
 | Mute Sound & Speech | Top-right `🔊 / 🔇` button | Top-right `🔊 / 🔇` button |

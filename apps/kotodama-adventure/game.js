@@ -33,9 +33,11 @@ let activePuzzle = null
 let coyote = 0
 let jumpBuffer = 0
 let attackHeldSince = 0
+let recentAttackUntil = 0
+const UPPERCUT_WINDOW_MS = 260
 let queuedAttack = null
 const ATTACK_BUFFER_MS = 140
-const SPECIAL_CHARGE_MS = 700
+const SPECIAL_CHARGE_MS = 467
 let attackCooldownUntil = 0
 let impactTimer = 0
 let respawnFlash = 0
@@ -72,7 +74,7 @@ resize()
 
 function clearInputs(){
   held.clear()
-  attackHeldSince = 0
+  attackHeldSince = recentAttackUntil = 0
   queuedAttack = null
   if(player) player.flying = false
 }
@@ -593,7 +595,9 @@ function finishStage(){
 
 function startAttack(kind, now, direction = 0){
   if(mode !== 'playing') return
-  if(now < attackCooldownUntil){
+  // Jump can cancel a slash or dash immediately, but never a charged skill.
+  const cancel = kind === 'uppercut' && (player.attack?.kind === 'normal' || player.attack?.kind === 'dash')
+  if(now < attackCooldownUntil && !cancel){
     // Keep one recent tap so a slightly early press can chain into the next strike.
     if(attackCooldownUntil - now <= ATTACK_BUFFER_MS){
       queuedAttack = { kind, direction, expires: now + ATTACK_BUFFER_MS }
@@ -604,7 +608,15 @@ function startAttack(kind, now, direction = 0){
   if(direction) player.right = direction > 0
   const form = FORMS[player.form]
   const skill = kind === 'uppercut'
-    ? { ...form.skills.normal, hitbox: { x: -22, y: -114, w: 90, h: 100 } }
+    ? {
+        ...form.skills.normal,
+        motionKey: 'uppercut',
+        activeStart: 0,
+        activeEnd: 0.24,
+        duration: 0.34,
+        cooldown: 0.34,
+        hitbox: { x: -26, y: -122, w: 100, h: 108 },
+      }
     : form.skills[kind] || form.skills.normal
   player.attack = {
     kind,
@@ -877,6 +889,8 @@ function step(dt, now){
     applySquash(0.84, 1.18)
     spawnDust(p.x + p.w / 2, p.y + p.h, 5, 110, 48)
     sfx.jump()
+    const chargingSpecial = form.skills.special && attackHeldSince && now - attackHeldSince >= SPECIAL_CHARGE_MS
+    if(!chargingSpecial && (attackHeldSince || now <= recentAttackUntil)) triggerUppercut(now)
     checkJumpRiddles(now)
   }
 
@@ -1282,6 +1296,14 @@ function step(dt, now){
 }
 
 // Input handling (Keyboard + multi-touch Pointer Events)
+function triggerUppercut(now){
+  // Consume this press so releasing ATK cannot also fire a slash or special.
+  attackHeldSince = recentAttackUntil = 0
+  const actions = [...held.values()]
+  const direction = Number(actions.includes('right')) - Number(actions.includes('left'))
+  startAttack('uppercut', now, direction)
+}
+
 function pressAction(key, action){
   if(mode !== 'playing') return
   held.set(key, action)
@@ -1294,6 +1316,10 @@ function pressAction(key, action){
     }
   }else if(action === 'attack'){
     attackHeldSince = now
+    recentAttackUntil = 0
+    if(!player.standing && player.jumpedThisAir && !player.flying && player.vy < 120){
+      triggerUppercut(now)
+    }
   }else if(action === 'special'){
     const form = FORMS[player.form]
     startAttack(form.skills.special ? 'special' : 'normal', now)
@@ -1310,22 +1336,23 @@ function releaseAction(key, action){
       // Variable jump height: releasing early while ascending trims upward velocity cleanly
       if(player.vy < -120) player.vy *= physics.jumpCutMult
     }
-  }else if(action === 'attack' && held.get(key) === 'attack'){
+  }else if(action === 'attack' && held.get(key) === 'attack' && attackHeldSince){
     const now = performance.now()
-    const heldMs = attackHeldSince ? now - attackHeldSince : 0
+    const heldMs = now - attackHeldSince
     attackHeldSince = 0
     if(mode === 'playing'){
       const form = FORMS[player.form]
       const actions = [...held.values()]
       const direction = Number(actions.includes('right')) - Number(actions.includes('left'))
       if(heldMs >= SPECIAL_CHARGE_MS && form.skills.special){
+        recentAttackUntil = 0
         startAttack('special', now)
-      }else if(!player.flying && (player.vy < 0 || (player.standing && jumpBuffer > 0))){
-        startAttack('uppercut', now, direction)
-      }else if(direction && form.skills.dash){
-        startAttack('dash', now, direction)
       }else{
-        startAttack('normal', now)
+        recentAttackUntil = now + UPPERCUT_WINDOW_MS
+        // If both buttons were tapped between physics ticks, let the jump consume ATK.
+        if(jumpBuffer <= 0 || (!player.standing && coyote <= 0)){
+          startAttack(direction && form.skills.dash ? 'dash' : 'normal', now, direction)
+        }
       }
     }
   }

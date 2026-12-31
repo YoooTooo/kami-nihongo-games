@@ -154,6 +154,7 @@ export const FORMS = {
 }
 
 export const MOTIONS = {
+  uppercut: { src: 'charactor/amaterasu/motions/uppercut.webp', frames: 16, fw: 256, fh: 256 },
   cutter: { src: 'charactor/amaterasu/motions/cutter.webp', frames: 5, fw: 256, fh: 256 },
   wave: { src: 'charactor/amaterasu/motions/wave.webp', frames: 5, fw: 256, fh: 256 },
   'god-speed': { src: 'charactor/amaterasu/motions/god-speed.webp', frames: 5, fw: 265, fh: 256 },
