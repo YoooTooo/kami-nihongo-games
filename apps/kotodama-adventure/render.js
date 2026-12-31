@@ -410,7 +410,7 @@ function drawParticles(particles){
   ctx.restore()
 }
 
-function drawPlayer(p, time){
+function drawPlayer(p, time, attackCharge){
   const form = FORMS[p.form] || FORMS.lux
   const baseImg = loadAsset(form.sprite)
   const blink = p.invulnUntil > time && Math.floor(time / 65) % 2 === 0
@@ -418,6 +418,17 @@ function drawPlayer(p, time){
   ctx.save()
   ctx.translate(p.x + p.w / 2, p.y + p.h)
   if(blink) ctx.globalAlpha = 0.45
+
+  if(attackCharge > 0){
+    rect(ctx, -27, -78, 54, 8, '#343047', 4)
+    rect(ctx, -25, -76, 50 * attackCharge, 4, '#ffe478', 2)
+    if(attackCharge >= 1){
+      let lang = 'en'
+      try{ lang = localStorage.getItem('amaterasu-language-v2') || 'en' }catch{}
+      const release = { en: 'Release!', ja: 'はなす！', es: '¡Suelta!', zh: '松开！', ko: '놓으세요!' }
+      label(ctx, release[lang] || release.en, 0, -91, 14, '#fff4a8')
+    }
+  }
 
   // Awakening aura pillar
   if(p.awakenUntil > time){
@@ -490,7 +501,7 @@ function drawPlayer(p, time){
 }
 
 export function draw(world, time){
-  const { stage, player, blocks, breakables, pickups, enemies, projectiles, effects, particles, camera, hud, prompt } = world
+  const { stage, player, blocks, breakables, pickups, enemies, projectiles, effects, particles, camera, hud, prompt, attackCharge } = world
   const width = ctx.canvas.width
   const height = ctx.canvas.height
   ctx.imageSmoothingEnabled = false
@@ -587,8 +598,34 @@ export function draw(world, time){
   for(const h of stage.hints){
     if(h.x + 80 >= camera.x && h.x - 80 <= camera.x + width){
       drawObj('kanban', h.x, h.y + 4, 78, 0)
-      label(ctx, '読', h.x, h.y - 44, 15, '#ffe694')
+      if(stage.isTestStage) label(ctx, '読', h.x, h.y - 44, 15, '#ffe694')
     }
+  }
+
+  function guide(x, y, text, color = '#ffe694'){
+    ctx.font = 'bold 17px system-ui'
+    const w = ctx.measureText(text).width + 24
+    rect(ctx, x - w / 2, y - 21, w, 30, '#171526ed', 10)
+    label(ctx, text, x, y, 17, color)
+  }
+
+  for(const r of stage.riddles){
+    if(r.kind !== 'jump-in-zone') continue
+    if(r.zone.x > camera.x + width || r.zone.x + r.zone.w < camera.x) continue
+    const count = hud.riddleCounts.get(r.id) || 0
+    if(count >= r.requiredCount) continue
+    const z = r.zone
+    for(let i = 0; i < 28; i++){
+      const x = z.x + (i + 0.5) * z.w / 28
+      rect(ctx, x, z.y + z.h - 21 - (i * 7 % 9), 7, 4, i % 2 ? '#ffa5cb' : '#fff1f7', 2)
+    }
+    guide(z.x + z.w / 2, z.y - 12, `🌸 JUMP  ${count}/${r.requiredCount}`, '#ffcee3')
+  }
+
+  if(!stage.isTestStage){
+    if(player.x < 330) guide(160, 244, '↑ JUMP')
+    guide(1850, 365, '🔑 ↓')
+    guide(2470, 514, '↑ EXIT')
   }
 
   // Checkpoints (except initial start)
@@ -610,16 +647,23 @@ export function draw(world, time){
     if(t < 1) drawBurst(b.x + 24, by + 24, t)
     const isLocked = b.state === 'locked'
     const isSolved = b.state === 'solved'
-    const borderCol = t < 0.35 ? '#fff7ab' : isLocked ? '#f3b63f' : '#342e58'
-    const fillCol = isSolved ? '#3e7f77' : isLocked ? '#5a3954' : '#7954bf'
+    const key = b.reward?.itemId === 'key-shrine'
+    const gold = key || b.requiredItem === 'key-shrine'
+    if(key && !isSolved) guide(b.x + 24, by - 16, '🔑')
+    const borderCol = t < 0.35 ? '#fff7ab' : gold ? '#ffcf54' : '#342e58'
+    const fillCol = isSolved ? '#3e7f77' : b.hint ? '#19768b' : gold ? '#71411a' : '#7954bf'
     rect(ctx, b.x, by, 48, 48, borderCol, 10)
     rect(ctx, b.x + 2, by + 2, 44, 40, fillCol, 8)
-    label(ctx, isSolved ? '✓' : isLocked ? '🔒' : '?', b.x + 24, by + 33, isLocked ? 22 : 30)
+    label(ctx, isSolved ? '✓' : b.hint ? '💬' : isLocked ? '🔒' : gold && !key ? '🔓' : '?', b.x + 24, by + 33, isLocked ? 22 : 30)
   }
 
   // Breakables
   for(const br of breakables){
-    if(!br.broken) drawBreakable(br, time)
+    if(br.broken) continue
+    drawBreakable(br, time)
+    if(!stage.isTestStage && br.kind === 'crate') guide(br.x + br.w / 2, br.y - 14, '⚔ ATK / J')
+    if(!stage.isTestStage && br.kind === 'rock') guide(br.x + br.w / 2, br.y - 16, '🪞 + ATK')
+    if(!stage.isTestStage && br.kind === 'seal') guide(br.x + br.w / 2, br.y - 16, '☀ + ATK')
   }
 
   // Pickups (relics, keys, collectibles, healing)
@@ -633,7 +677,7 @@ export function draw(world, time){
   }
 
   // Player
-  drawPlayer(player, time)
+  drawPlayer(player, time, attackCharge)
 
   // Projectiles
   for(const pr of projectiles){

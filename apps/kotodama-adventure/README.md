@@ -21,9 +21,9 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | Move Left / Right | `A` / `D` or `←` / `→` | Hold `◀` / `▶` |
 | Jump (variable height) | `Space` / `W` / `↑` | Tap `JUMP` |
 | Fly (mid-air) | Release Jump in air, then press & hold `Space` / `W` | Release & hold `JUMP` in air |
-| Normal / Dash Attack | Tap `J` or `Z` (while moving = Dash Attack) | Tap `ATK` |
+| Normal / Dash Attack | Tap `J` or `Z`. For a dash, double-tap a direction and attack while holding it. | Tap `ATK`. For a dash, double-tap ◀ or ▶ and hold the second tap while attacking. |
 | Power / Special Attack | Hold & release `J` or press `K` / `X` | Hold & release `ATK` |
-| Read Sign / Clear at Goal | `E` or `↑` (near signboard / torii) | Tap contextual `ACT` button |
+| Read hint / Clear at Goal | Jump into 💬 from below. Use `E` or `↑` at the torii. | Hit 💬 from below. Tap `ACT` at the torii. |
 | Quiz Answers | `1–4`, `Backspace` (Sentence), `Enter` / `Space` (Continue), `Esc` (Back to Explore) | Tap choices / tiles |
 | Mute Sound & Speech | Top-right `🔊 / 🔇` button | Top-right `🔊 / 🔇` button |
 
@@ -49,12 +49,12 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | Form | Base Strip (`asset/charactor/amaterasu/`) | Flight Capacity | Break Power | Skill ID | Input | Motion Asset (`asset/charactor/amaterasu/motions/`) | Damage | Cooldown |
 |---|---|---:|---:|---|---|---|---:|---:|
 | **Lux** (`lux`) | `lux.png` (14×256, flight frames 11–12) | 2.0s | 1 (Wood) | `lux-slash` | Tap Attack | `lux.png` + crescent slash overlay | 1 | 0.28s |
-| **Lux** (`lux`) | `lux.png` | 2.0s | 1 (Wood) | `lux-dash` | Move + Attack | `lux.png` + dash impulse | 1 | 0.36s |
+| **Lux** (`lux`) | `lux.png` | 2.0s | 1 (Wood) | `lux-dash` | Double-tap direction, hold second tap + Attack | `lux.png` + dash impulse | 1 | 0.36s |
 | **Amaterasu** (`amaterasu`) | `nomal.png` (14×256, flight frames 11–12) | 4.0s | 2 (Rock) | `ama-cutter` | Tap Attack | `cutter.webp` (5×256) | 2 | 0.25s |
-| **Amaterasu** (`amaterasu`) | `nomal.png` | 4.0s | 2 (Rock) | `ama-god-speed` | Move + Attack | `god-speed.webp` (5×265) | 2 | 0.34s |
+| **Amaterasu** (`amaterasu`) | `nomal.png` | 4.0s | 2 (Rock) | `ama-god-speed` | Double-tap direction, hold second tap + Attack | `god-speed.webp` (5×265) | 2 | 0.34s |
 | **Amaterasu** (`amaterasu`) | `nomal.png` | 4.0s | 2 (Rock) | `ama-wave` | Hold Attack / `K` | `wave.webp` (5×256) + Sun Orb projectile | 2 | 0.48s |
 | **Goddess Amaterasu** (`goddess`) | `super.png` (14×256, flight frames 11–12) | 8.0s | 3 (Seal) | `god-cutter` | Tap Attack | `cutter.webp` (5×256) | 3 | 0.22s |
-| **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-speed-burst` | Move + Attack | `god-speed.webp` (5×265) | 3 | 0.30s |
+| **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-speed-burst` | Double-tap direction, hold second tap + Attack | `god-speed.webp` (5×265) | 3 | 0.30s |
 | **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-holy-ray` | Hold Attack / `K` | `holy-ray.webp` (5×256) + wide AoE + piercing orb | 4 | 0.55s |
 
 ## Enemy Catalog & AI Mapping (All 10 Types with Real Sprites)
@@ -86,14 +86,14 @@ The Collection catalog (`COLLECTIBLE_CATALOG`) registers all **72 Japanese cultu
 | Collectible (4/5) | `kitsune-mask` | 狐のお面 (Kitsune Mask) | Awakening High Ledge behind Lv2 Rock (`x=2405, y=224`) | Amaterasu (`breakPower >= 2`) |
 | Collectible (5/5) | `maneki-neko` | 招き猫 (Maneki-Neko) | Sky Sanctuary behind Lv3 Seal (`x=3785, y=-136`) | Goddess Amaterasu (`breakPower >= 3` + 8s flight) |
 | Awakening Relic 1 | `relic-mirror` | 八咫鏡 (Sacred Mirror) | Sakura 3-jump stage riddle (`x=1320`) OR `?` Block #3 (`n5-order-01`) | Lux |
-| Key | `key-shrine` | 神社の鍵 (Shrine Key) | Underground Cellar `?` Block #4 (`n5-items-01`) | Lux |
+| Key | `key-shrine` | 神社の鍵 (Shrine Key) | Granted directly by the gold Underground Cellar `?` Block #4 (`n5-items-01`) | Lux |
 | Awakening Relic 2 | `relic-magatama` | 八尺瓊勾玉 (Sun Magatama) | High Ledge Locked `?` Block #7 (`n5-amida-02`, consumes Shrine Key on solve) | Amaterasu + Shrine Key |
 | Consumable | `heal-dango` | 回復だんご (Healing Dango) | Reward from non-key `?` blocks (distinct green `+♥` badge) | Any |
 
 ### Verified Routes (Zero Softlocks)
 
 - **Normal CLEAR Route:** Start as **Lux** (`x=100`) → run/jump across `y=444`/`396` terrain → skip all `?` blocks & collectibles → reach Goal Torii (`x=4100`) → press `E` / `↑` / `ACT` to **CLEAR** with 0 answers and 0 collectibles.
-- **PERFECT Route:** Collect `omamori` & break crate for `daruma` (Lux) → solve Sakura 3-jump riddle or `?` Block #3 for **Sacred Mirror (Amaterasu)** → enter Underground Cellar (`x=1800..1900`), solve `?` Block #4 for **Shrine Key**, break cellar rock for `onigiri` → fly to High Ledge (`y=260`), break rock for `kitsune-mask` → unlock `?` Block #7 with Shrine Key for **Sun Magatama (Goddess Amaterasu)** → fly up Sky Sanctuary clouds (`kasa-cloud` / `balloon`), break Lv3 Seal for `maneki-neko` → interact with Goal Torii for **★ PERFECT CLEAR ★**.
+- **PERFECT Route:** Collect `omamori` & collect `daruma` on the wooden platform (Lux) → solve Sakura 3-jump riddle or `?` Block #3 for **Sacred Mirror (Amaterasu)** → enter Underground Cellar (`x=1800..1900`), solve `?` Block #4 for **Shrine Key**, break cellar rock for `onigiri` → fly to High Ledge (`y=260`), break rock for `kitsune-mask` → unlock `?` Block #7 with Shrine Key for **Sun Magatama (Goddess Amaterasu)** → fly up Sky Sanctuary cloud platforms, break Lv3 Seal for `maneki-neko` → interact with Goal Torii for **★ PERFECT CLEAR ★**.
 
 ## Placeholder Assets & Future Scope
 

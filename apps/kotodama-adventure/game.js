@@ -33,6 +33,10 @@ let activePuzzle = null
 let coyote = 0
 let jumpBuffer = 0
 let attackHeldSince = 0
+let lastDirection = null
+let lastDirectionAt = 0
+let dashReadyUntil = 0
+const SPECIAL_CHARGE_MS = 700
 let attackCooldownUntil = 0
 let impactTimer = 0
 let respawnFlash = 0
@@ -70,6 +74,9 @@ resize()
 function clearInputs(){
   held.clear()
   attackHeldSince = 0
+  lastDirection = null
+  lastDirectionAt = 0
+  dashReadyUntil = 0
   if(player) player.flying = false
 }
 
@@ -284,7 +291,10 @@ function resetStage(targetMode = 'playing', stageId = stage.id){
     awakenUntil: 0,
     attack: null,
   }
-  blocks = stage.blocks.map(b => ({
+  const messages = stage.isTestStage ? [] : stage.hints.map(hint => ({
+    x: hint.x - c.tile / 2, y: hint.y - 168, hint,
+  }))
+  blocks = [...stage.blocks, ...messages].map(b => ({
     ...b,
     w: c.tile,
     h: c.tile,
@@ -419,7 +429,7 @@ function grantItem(pickup, now){
     }
     sfx.collect()
     addEffect(pickup.x, pickup.y, '#ffd166', '#ffffff')
-    showToast(`🔑 Got ${item.en}! Locked ? block unlocked!`, '#ffd166', 2800)
+    showToast(`🔑 鍵を入手！右上の錠前へ / Find the lock above ↗`, '#ffd166', 2800)
     return
   }
 
@@ -449,6 +459,11 @@ function triggerBlock(block, now){
   if(block.state === 'solved' || block.state === 'answering') return
   block.hit = now
 
+  if(block.hint){
+    sfx.bump()
+    openHint(block.hint)
+    return
+  }
   if(block.state === 'locked'){
     if(block.requiredItem === 'key-shrine' && inventoryKeys > 0){
       block.state = 'available'
@@ -489,7 +504,11 @@ function openQuizModal(block, q){
         if(spec?.category === 'relic' && awakenedForms.has(spec.targetForm) && block.reward.fallbackItemId){
           rewardId = block.reward.fallbackItemId
         }
-        spawnPickup(rewardId, block.x + block.w / 2, block.y - 34)
+        if(rewardId === 'key-shrine'){
+          grantItem({ itemId: rewardId, x: player.x, y: player.y }, performance.now())
+        }else{
+          spawnPickup(rewardId, block.x + block.w / 2, block.y - 34)
+        }
       }
     },
     onClose: closeQuiz,
@@ -799,12 +818,9 @@ function checkJumpRiddles(now){
         solvedRiddles.add(r.id)
         sfx.riddle()
         addEffect(r.reward.x, r.reward.y, '#ffe478', '#ff9ebb', 600)
-        if(!awakenedForms.has(ALL_ITEMS[r.reward.itemId]?.targetForm)){
-          spawnPickup(r.reward.itemId, r.reward.x, r.reward.y)
-        }
-        showToast(r.banner, '#ffe478', 3200)
-      }else{
-        showToast(`🌸 Sakura Riddle: ${next} / ${r.requiredCount} jumps!`, '#ffd1e3', 1200)
+        const alreadyAwake = awakenedForms.has(ALL_ITEMS[r.reward.itemId]?.targetForm)
+        if(!alreadyAwake) spawnPickup(r.reward.itemId, r.reward.x, r.reward.y)
+        showToast(alreadyAwake ? '🌸 桜の封印が解けた！ / Sakura seal lifted!' : r.banner, '#ffe478', 3200)
       }
     }
   }
@@ -1228,9 +1244,9 @@ function step(dt, now){
 
   // Context prompt (Signboards & Goal Torii — player chooses when to clear!)
   activeContext = null
-  if(Math.abs((p.x + p.w / 2) - stage.goal.x) < 62 && Math.abs((p.y + p.h) - stage.goal.y) < 90){
-    activeContext = { type: 'goal', label: '⛩ Press E / ↑ or tap ACT to Clear Stage!' }
-  }else{
+  if(Math.abs((p.x + p.w / 2) - stage.goal.x) < 150 && Math.abs((p.y + p.h) - stage.goal.y) < 90){
+    activeContext = { type: 'goal', label: '⛩ ACT / E でクリア · Finish' }
+  }else if(stage.isTestStage){
     for(const h of stage.hints){
       if(Math.abs((p.x + p.w / 2) - h.x) < 52 && Math.abs((p.y + p.h) - h.y) < 70){
         activeContext = { type: 'hint', data: h, label: `📖 ${h.title} — Press E / ↑ or tap ACT` }
@@ -1254,7 +1270,15 @@ function pressAction(key, action){
   if(mode !== 'playing') return
   held.set(key, action)
   const now = performance.now()
-  if(action === 'jump'){
+  if(action === 'left' || action === 'right'){
+    if(lastDirection === action && now - lastDirectionAt < 300){
+      dashReadyUntil = now + 600
+    }else{
+      dashReadyUntil = 0
+    }
+    lastDirection = action
+    lastDirectionAt = now
+  }else if(action === 'jump'){
     // Always buffer jump on press so pressing just before landing triggers immediately!
     jumpBuffer = physics.jumpBuffer
     if(!player.standing && coyote <= 0 && player.flightGauge > 0){
@@ -1286,13 +1310,14 @@ function releaseAction(key, action){
       const form = FORMS[player.form]
       const actions = [...held.values()]
       const moving = actions.includes('left') || actions.includes('right')
-      if(heldMs >= 260 && form.skills.special){
+      if(heldMs >= SPECIAL_CHARGE_MS && form.skills.special){
         startAttack('special', now)
-      }else if(moving && form.skills.dash){
+      }else if(moving && now < dashReadyUntil && form.skills.dash){
         startAttack('dash', now)
       }else{
         startAttack('normal', now)
       }
+      dashReadyUntil = 0
     }
   }
   held.delete(key)
@@ -1600,8 +1625,12 @@ function loop(now){
     effects,
     particles,
     camera,
+    attackCharge: mode === 'playing' && attackHeldSince && FORMS[player.form]?.skills.special
+      ? Math.min(1, (now - attackHeldSince) / SPECIAL_CHARGE_MS)
+      : 0,
     prompt: mode === 'playing' ? activeContext?.label : null,
     hud: {
+      riddleCounts,
       hearts: player.hearts,
       maxHearts: c.maxHearts,
       collectedCount: collectedPlacements.size,
