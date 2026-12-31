@@ -458,6 +458,26 @@ function drawPlayer(p, time, attackCharge){
   if(p.attack && time < p.attack.end){
     const elapsed = (time - p.attack.start) / 1000
     const skill = p.attack.skill
+    if(p.attack.kind === 'uppercut'){
+      // Sweep from waist height to above the head, mirrored with the player.
+      const progress = Math.min(1, elapsed / skill.activeEnd)
+      const angle = 0.25 - progress * 2.15
+      ctx.save()
+      ctx.translate(0, -47)
+      ctx.strokeStyle = '#ffcb56'
+      ctx.lineWidth = 9
+      ctx.lineCap = 'round'
+      ctx.beginPath()
+      ctx.arc(0, 0, 59, angle, angle + 1.35)
+      ctx.stroke()
+      ctx.strokeStyle = '#fffce2'
+      ctx.lineWidth = 4
+      ctx.stroke()
+      ctx.restore()
+      ctx.translate(0, -33)
+      ctx.rotate(-progress * 0.95)
+      ctx.translate(0, 33)
+    }
     const motion = MOTIONS[skill.motionKey]
     if(p.form !== 'lux' && motion){
       const mImg = loadAsset(motion.src)

@@ -33,9 +33,8 @@ let activePuzzle = null
 let coyote = 0
 let jumpBuffer = 0
 let attackHeldSince = 0
-let lastDirection = null
-let lastDirectionAt = 0
-let dashReadyUntil = 0
+let queuedAttack = null
+const ATTACK_BUFFER_MS = 140
 const SPECIAL_CHARGE_MS = 700
 let attackCooldownUntil = 0
 let impactTimer = 0
@@ -74,9 +73,7 @@ resize()
 function clearInputs(){
   held.clear()
   attackHeldSince = 0
-  lastDirection = null
-  lastDirectionAt = 0
-  dashReadyUntil = 0
+  queuedAttack = null
   if(player) player.flying = false
 }
 
@@ -594,10 +591,21 @@ function finishStage(){
   showClearCard()
 }
 
-function startAttack(kind, now){
-  if(mode !== 'playing' || now < attackCooldownUntil) return
+function startAttack(kind, now, direction = 0){
+  if(mode !== 'playing') return
+  if(now < attackCooldownUntil){
+    // Keep one recent tap so a slightly early press can chain into the next strike.
+    if(attackCooldownUntil - now <= ATTACK_BUFFER_MS){
+      queuedAttack = { kind, direction, expires: now + ATTACK_BUFFER_MS }
+    }
+    return
+  }
+  queuedAttack = null
+  if(direction) player.right = direction > 0
   const form = FORMS[player.form]
-  const skill = form.skills[kind] || form.skills.normal
+  const skill = kind === 'uppercut'
+    ? { ...form.skills.normal, hitbox: { x: -22, y: -114, w: 90, h: 100 } }
+    : form.skills[kind] || form.skills.normal
   player.attack = {
     kind,
     skill,
@@ -880,6 +888,14 @@ function step(dt, now){
     if(p.flightGauge <= 0) p.flying = false
   }else{
     p.flying = false
+  }
+
+  if(queuedAttack && now >= attackCooldownUntil){
+    const next = queuedAttack
+    queuedAttack = null
+    if(now <= next.expires && (!next.direction || next.direction === dir)){
+      startAttack(next.kind, now, next.direction)
+    }
   }
 
   // Horizontal movement: acceleration, deceleration inertia, turnaround brake, ground vs air control
@@ -1270,15 +1286,7 @@ function pressAction(key, action){
   if(mode !== 'playing') return
   held.set(key, action)
   const now = performance.now()
-  if(action === 'left' || action === 'right'){
-    if(lastDirection === action && now - lastDirectionAt < 300){
-      dashReadyUntil = now + 600
-    }else{
-      dashReadyUntil = 0
-    }
-    lastDirection = action
-    lastDirectionAt = now
-  }else if(action === 'jump'){
+  if(action === 'jump'){
     // Always buffer jump on press so pressing just before landing triggers immediately!
     jumpBuffer = physics.jumpBuffer
     if(!player.standing && coyote <= 0 && player.flightGauge > 0){
@@ -1309,15 +1317,16 @@ function releaseAction(key, action){
     if(mode === 'playing'){
       const form = FORMS[player.form]
       const actions = [...held.values()]
-      const moving = actions.includes('left') || actions.includes('right')
+      const direction = Number(actions.includes('right')) - Number(actions.includes('left'))
       if(heldMs >= SPECIAL_CHARGE_MS && form.skills.special){
         startAttack('special', now)
-      }else if(moving && now < dashReadyUntil && form.skills.dash){
-        startAttack('dash', now)
+      }else if(!player.flying && (player.vy < 0 || (player.standing && jumpBuffer > 0))){
+        startAttack('uppercut', now, direction)
+      }else if(direction && form.skills.dash){
+        startAttack('dash', now, direction)
       }else{
         startAttack('normal', now)
       }
-      dashReadyUntil = 0
     }
   }
   held.delete(key)

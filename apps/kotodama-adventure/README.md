@@ -21,7 +21,8 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | Move Left / Right | `A` / `D` or `←` / `→` | Hold `◀` / `▶` |
 | Jump (variable height) | `Space` / `W` / `↑` | Tap `JUMP` |
 | Fly (mid-air) | Release Jump in air, then press & hold `Space` / `W` | Release & hold `JUMP` in air |
-| Normal / Dash Attack | Tap `J` or `Z`. For a dash, double-tap a direction and attack while holding it. | Tap `ATK`. For a dash, double-tap ◀ or ▶ and hold the second tap while attacking. |
+| Normal / Dash Attack | Tap `J` or `Z`. Hold left or right and tap repeatedly to chain dashes. | Hold ◀ or ▶ and tap `ATK` repeatedly to chain dashes. |
+| Uppercut | Tap `J` or `Z` while rising from a jump. | Tap `ATK` while rising from a jump. |
 | Power / Special Attack | Hold & release `J` or press `K` / `X` | Hold & release `ATK` |
 | Read hint / Clear at Goal | Jump into 💬 from below. Use `E` or `↑` at the torii. | Hit 💬 from below. Tap `ACT` at the torii. |
 | Quiz Answers | `1–4`, `Backspace` (Sentence), `Enter` / `Space` (Continue), `Esc` (Back to Explore) | Tap choices / tiles |
@@ -49,12 +50,12 @@ Open `http://localhost:8000/apps/kotodama-adventure/` in a browser.
 | Form | Base Strip (`asset/charactor/amaterasu/`) | Flight Capacity | Break Power | Skill ID | Input | Motion Asset (`asset/charactor/amaterasu/motions/`) | Damage | Cooldown |
 |---|---|---:|---:|---|---|---|---:|---:|
 | **Lux** (`lux`) | `lux.png` (14×256, flight frames 11–12) | 2.0s | 1 (Wood) | `lux-slash` | Tap Attack | `lux.png` + crescent slash overlay | 1 | 0.28s |
-| **Lux** (`lux`) | `lux.png` | 2.0s | 1 (Wood) | `lux-dash` | Double-tap direction, hold second tap + Attack | `lux.png` + dash impulse | 1 | 0.36s |
+| **Lux** (`lux`) | `lux.png` | 2.0s | 1 (Wood) | `lux-dash` | Move + Attack | `lux.png` + dash impulse | 1 | 0.36s |
 | **Amaterasu** (`amaterasu`) | `nomal.png` (14×256, flight frames 11–12) | 4.0s | 2 (Rock) | `ama-cutter` | Tap Attack | `cutter.webp` (5×256) | 2 | 0.25s |
-| **Amaterasu** (`amaterasu`) | `nomal.png` | 4.0s | 2 (Rock) | `ama-god-speed` | Double-tap direction, hold second tap + Attack | `god-speed.webp` (5×265) | 2 | 0.34s |
+| **Amaterasu** (`amaterasu`) | `nomal.png` | 4.0s | 2 (Rock) | `ama-god-speed` | Move + Attack | `god-speed.webp` (5×265) | 2 | 0.34s |
 | **Amaterasu** (`amaterasu`) | `nomal.png` | 4.0s | 2 (Rock) | `ama-wave` | Hold Attack / `K` | `wave.webp` (5×256) + Sun Orb projectile | 2 | 0.48s |
 | **Goddess Amaterasu** (`goddess`) | `super.png` (14×256, flight frames 11–12) | 8.0s | 3 (Seal) | `god-cutter` | Tap Attack | `cutter.webp` (5×256) | 3 | 0.22s |
-| **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-speed-burst` | Double-tap direction, hold second tap + Attack | `god-speed.webp` (5×265) | 3 | 0.30s |
+| **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-speed-burst` | Move + Attack | `god-speed.webp` (5×265) | 3 | 0.30s |
 | **Goddess Amaterasu** (`goddess`) | `super.png` | 8.0s | 3 (Seal) | `god-holy-ray` | Hold Attack / `K` | `holy-ray.webp` (5×256) + wide AoE + piercing orb | 4 | 0.55s |
 
 ## Enemy Catalog & AI Mapping (All 10 Types with Real Sprites)

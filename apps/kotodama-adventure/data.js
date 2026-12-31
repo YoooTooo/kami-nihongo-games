@@ -30,7 +30,7 @@ export const FORMS = {
       },
       dash: {
         id: 'lux-dash',
-        inputPattern: 'Double-tap direction, hold second tap + Attack',
+        inputPattern: 'Move + Attack',
         motionKey: 'god-speed',
         duration: 0.26,
         activeStart: 0.04,
@@ -71,7 +71,7 @@ export const FORMS = {
       },
       dash: {
         id: 'ama-god-speed',
-        inputPattern: 'Double-tap direction, hold second tap + Attack',
+        inputPattern: 'Move + Attack',
         motionKey: 'god-speed',
         duration: 0.26,
         activeStart: 0.03,
@@ -125,7 +125,7 @@ export const FORMS = {
       },
       dash: {
         id: 'god-speed-burst',
-        inputPattern: 'Double-tap direction, hold second tap + Attack',
+        inputPattern: 'Move + Attack',
         motionKey: 'god-speed',
         duration: 0.24,
         activeStart: 0.03,
