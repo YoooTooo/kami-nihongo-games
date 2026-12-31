@@ -482,6 +482,10 @@ function drawPlayer(p, time, attackCharge){
     ctx.globalAlpha = 0.32 + 0.14 * Math.sin(time / 70)
     disc(ctx, 0, -28, 30, form.badgeColor)
     ctx.restore()
+    // Enlarge flight and casting poses around the same body center.
+    ctx.translate(0, -28)
+    ctx.scale(1.1, 1.1)
+    ctx.translate(0, 28)
   }
 
   // Subtle lean on sprint / turnaround skid + squash & stretch
