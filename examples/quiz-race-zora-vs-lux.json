@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "seed": "quiz-20261230:0",
+  "racers": ["zora", "lux"],
+  "winner": "zora",
+  "pattern": "comeback",
+  "thinkingMs": 5000,
+  "countdownMs": 2000,
+  "durationMs": 15000,
+  "finishHoldMs": 1200,
+  "stage": 2,
+  "title": "銀行",
+  "answer": "ぎんこう  VS  ぎんごう"
+}
