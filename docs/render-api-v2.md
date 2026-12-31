@@ -47,8 +47,23 @@ python3 -m http.server 8000
 Stage backgrounds (`stage: 1..8`) are loaded on demand from `asset/background/`:
 `1.webp`, `2.webp`, `3.webp`, `4-01.webp`, `5-00.webp`, `6.webp`, `7.webp`, `8.webp`.
 
+Each stage renders a matching 16-bit pixel-art 2-lane ground surface:
+- Stages `1`, `2`, `4`, `6`: shrine stone paving (`石畳`) with sakura petals and granite divider slabs.
+- Stage `3`: cedar wooden bridge (`木製桟橋`) over ocean water with iron rivets and center oak beam.
+- Stage `5`: warm dusk country road with stone curbs and road markings.
+- Stage `7`: ochre Yomi temple flagstones with glowing spirit embers.
+- Stage `8`: celestial celadon stone skyway bordered by billowing clouds.
+
 Obstacle sprites are loaded from `asset/object/optimized/stable/`:
 `kirikabu.webp`, `kibako.webp`, `oke.webp`, `andon.webp`.
+
+## Power-Up / Evolution Choreography (v2.1+)
+
+When `powerUps` is `true` (default in v2) or an array of explicit cues, racers evolve mid-race using their full transformation sheets:
+- `zora`: `sweatsuit` → `uniform` (`sweatsuit_to_uniform.png`) → `scooter` (`uniform_to_scooter.png`, then rides `scooter_dash_jump.png` with cyan speed streaks).
+- `lux` / `amaterasu`: `lux` (`lux.png`) → `amaterasu` (`nomal.png`) → `super` (`super.png` with golden aura & speed streaks).
+
+See [`examples/quiz-race-stage3-powerup.json`](../examples/quiz-race-stage3-powerup.json).
 
 ## Scenario JSON Schema (v2, Backward-Compatible with v1)
 
@@ -80,7 +95,9 @@ Obstacle sprites are loaded from `asset/object/optimized/stable/`:
 | `countdownMs` | `number` | no | `2000` (v2) / `0` (v1) | `0`–`10000` ms. Divided evenly into `3` → `2` → `1` beats before `GO!`. |
 | `durationMs` | `number` | yes | — | `3000`–`120000` ms. Active racing duration from `GO!` to finish tape; obstacle density and lead separation scale automatically. |
 | `finishHoldMs` | `number` | no | `1200` (v2) / `0` (v1) | `0`–`10000` ms. Post-finish celebration hold before `finished` becomes `true`. |
-| `stage` | `integer` | no | `1` | Clamped to `1`–`8`. Selects stage background and BGM track metadata. |
+| `stage` | `integer` | no | `1` | Clamped to `1`–`8`. Selects stage background, pixel-art ground theme, and BGM track metadata. |
+| `powerUps` | `boolean \| PowerUpCue[]` | no | `true` (v2) / `false` (v1) | Auto-choreographs mid-race evolutions (`true`), disables them (`false`), or schedules explicit `{ racer, atRatio, toForm }` cues. |
+| `initialForms` | `Record<RacerId, RacerForm>` | no | — | Optional starting form override (`lux`, `amaterasu`, `super`, `sweatsuit`, `uniform`, `scooter`). |
 | `title` | `string` | no | `""` | Preserved in state metadata for compatibility (not drawn over `Y = 0..328`). |
 | `answer` | `string` | no | `""` | Preserved in state metadata for compatibility (not drawn over `Y = 0..328`). |
 | `thinkingSprites` | `Record<RacerId, string>` | no | — | Optional per-racer override URL/path for custom thinking images. |
@@ -149,6 +166,7 @@ All timestamps (`atMs`) are integer milliseconds elapsed since `initialize()`.
 | `jump` | `{ "type": "jump", "racer": "zora", "atMs": 8883 }` | Racer leaps to clear an obstacle. |
 | `land` | `{ "type": "land", "racer": "zora", "atMs": 9633 }` | Racer touches back down on the lane. |
 | `hit` | `{ "type": "hit", "racer": "lux", "atMs": 17483 }` | Racer collides with an obstacle. |
+| `powerup` | `{ "type": "powerup", "racer": "zora", "fromForm": "uniform", "toForm": "scooter", "atMs": 11500 }` | Racer triggers a mid-race evolution / power-up. |
 | `finish` | `{ "type": "finish", "racer": "zora", "atMs": 22000 }` | Winner crosses the finish tape (start of `finish` hold). |
 | `bgm` | `{ "type": "bgm", "action": "start", "track": "stage2", "atMs": 0 }` / `{ "type": "bgm", "action": "stop", "atMs": 23200 }` | Simulation start and completion (end of `finishHoldMs`). |
 

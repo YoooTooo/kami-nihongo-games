@@ -1,11 +1,30 @@
 /** @typedef {'amaterasu'|'zora'|'lux'|'super'} RacerId */
+/** @typedef {'lux'|'amaterasu'|'super'|'sweatsuit'|'uniform'|'scooter'} RacerForm */
 /** @typedef {'escape'|'comeback'|'close'} RacePattern */
 /** @typedef {'thinking'|'countdown'|'racing'|'finish'} RacePhase */
 /** @typedef {'kirikabu'|'kibako'|'oke'|'andon'} ObstacleKind */
 /**
  * @typedef {{
+ *   racer: RacerId,
+ *   atRatio: number,
+ *   toForm: RacerForm,
+ * }} PowerUpCue
+ */
+/**
+ * @typedef {{
+ *   fromForm: RacerForm,
+ *   toForm: RacerForm,
+ *   elapsedMs: number,
+ *   durationMs: number,
+ * }} ActivePowerUp
+ */
+/**
+ * @typedef {{
  *   id: RacerId,
  *   lane: 0|1,
+ *   form: RacerForm,
+ *   powerUp: ActivePowerUp|null,
+ *   powerUpCount: number,
  *   progress: number,
  *   finishCoast: number,
  *   y: number,
@@ -40,6 +59,8 @@
  *   track?: string,
  *   value?: number,
  *   racer?: RacerId,
+ *   fromForm?: RacerForm,
+ *   toForm?: RacerForm,
  *   atMs: number,
  * }} AudioEvent
  */
@@ -57,13 +78,17 @@
  *   stage: number,
  *   title: string,
  *   answer: string,
+ *   powerUps: boolean|PowerUpCue[],
+ *   initialForms?: Partial<Record<RacerId, RacerForm>>,
  *   thinkingSprites?: Partial<Record<RacerId, string>>,
  * }} NormalizedScenario
  */
 
-export const RENDER_API_VERSION = '2.0.0';
+export const RENDER_API_VERSION = '2.1.0';
 export const BASE_SPEED_PX_PER_SEC = 520;
+export const POWERUP_DURATION_MS = 760;
 export const SUPPORTED_RACERS = Object.freeze(/** @type {const} */ (['amaterasu', 'zora', 'lux', 'super']));
+export const SUPPORTED_FORMS = Object.freeze(/** @type {const} */ (['lux', 'amaterasu', 'super', 'sweatsuit', 'uniform', 'scooter']));
 const OBSTACLE_KINDS = Object.freeze(/** @type {const} */ (['kirikabu', 'kibako', 'oke', 'andon']));
 const FIXED_STEP_MS = 1000 / 60;
 const EPS = 1e-5;
@@ -79,6 +104,7 @@ export const DEFAULT_SCENARIO = Object.freeze({
   durationMs: 15000,
   finishHoldMs: 1200,
   stage: 2,
+  powerUps: true,
   title: '銀行',
   answer: 'ぎんこう  VS  ぎんごう',
 });
@@ -89,6 +115,27 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 /** @param {unknown} value @returns {value is RacerId} */
 export const isSupportedRacer = (value) =>
   typeof value === 'string' && SUPPORTED_RACERS.includes(/** @type {RacerId} */ (value));
+
+/** @param {unknown} value @returns {value is RacerForm} */
+export const isSupportedForm = (value) =>
+  typeof value === 'string' && SUPPORTED_FORMS.includes(/** @type {RacerForm} */ (value));
+
+/** @param {RacerId} id @returns {RacerForm} */
+export function defaultFormForRacer(id) {
+  if (id === 'zora') return 'uniform';
+  if (id === 'lux') return 'lux';
+  if (id === 'super') return 'super';
+  return 'amaterasu';
+}
+
+/** @param {RacerForm} form @returns {RacerForm|null} */
+function nextEvolutionForm(form) {
+  if (form === 'sweatsuit') return 'uniform';
+  if (form === 'uniform') return 'scooter';
+  if (form === 'lux') return 'amaterasu';
+  if (form === 'amaterasu') return 'super';
+  return null;
+}
 
 /** @param {number|string} value */
 const hashSeed = (value) => {
@@ -188,6 +235,52 @@ export function normalizeScenario(raw) {
 
   const stage = clamp(Math.trunc(Number(value.stage) || 1), 1, 8);
 
+  /** @type {boolean|PowerUpCue[]} */
+  let powerUps = version === 1 ? false : true;
+  if (value.powerUps !== undefined) {
+    if (typeof value.powerUps === 'boolean') {
+      powerUps = value.powerUps;
+    } else if (Array.isArray(value.powerUps)) {
+      /** @type {PowerUpCue[]} */
+      const cues = [];
+      for (const item of value.powerUps) {
+        if (!item || typeof item !== 'object') throw new TypeError('powerUps entries must be objects');
+        const obj = /** @type {Record<string, unknown>} */ (item);
+        const racer = obj.racer;
+        const toForm = obj.toForm;
+        const atRatio = Number(obj.atRatio);
+        if (!isSupportedRacer(racer) || !racers.includes(racer)) {
+          throw new TypeError(`powerUp.racer must be one of ${racers.join(', ')}`);
+        }
+        if (!isSupportedForm(toForm)) {
+          throw new TypeError(`powerUp.toForm must be one of ${SUPPORTED_FORMS.join(', ')}`);
+        }
+        if (!Number.isFinite(atRatio) || atRatio < 0.05 || atRatio > 0.92) {
+          throw new RangeError('powerUp.atRatio must be between 0.05 and 0.92');
+        }
+        cues.push({ racer, atRatio, toForm });
+      }
+      cues.sort((a, b) => a.atRatio - b.atRatio);
+      powerUps = cues;
+    } else {
+      throw new TypeError('powerUps must be a boolean or an array of cues');
+    }
+  }
+
+  /** @type {Partial<Record<RacerId, RacerForm>>|undefined} */
+  let initialForms;
+  if (value.initialForms && typeof value.initialForms === 'object' && !Array.isArray(value.initialForms)) {
+    const map = /** @type {Record<string, unknown>} */ (value.initialForms);
+    /** @type {Partial<Record<RacerId, RacerForm>>} */
+    const cleaned = {};
+    for (const key of Object.keys(map)) {
+      if (isSupportedRacer(key) && isSupportedForm(map[key])) {
+        cleaned[key] = map[key];
+      }
+    }
+    if (Object.keys(cleaned).length > 0) initialForms = cleaned;
+  }
+
   /** @type {Partial<Record<RacerId, string>>|undefined} */
   let thinkingSprites;
   if (value.thinkingSprites && typeof value.thinkingSprites === 'object' && !Array.isArray(value.thinkingSprites)) {
@@ -214,9 +307,11 @@ export function normalizeScenario(raw) {
     durationMs,
     finishHoldMs,
     stage,
+    powerUps,
     title: String(value.title ?? ''),
     answer: String(value.answer ?? ''),
   };
+  if (initialForms) normalized.initialForms = initialForms;
   if (thinkingSprites) normalized.thinkingSprites = thinkingSprites;
   return normalized;
 }
@@ -279,16 +374,18 @@ export class QuizRaceSimulation {
 
     /** @type {AudioEvent[]} */
     this.audioEvents = [];
-    /** @type {{type:string,racer:RacerId,atMs:number,obstacleId:number}[]} */
+    /** @type {{type:string,racer:RacerId,atMs:number,obstacleId?:number,fromForm?:RacerForm,toForm?:RacerForm}[]} */
     this.eventLog = [];
     this.random = new RaceRandom(this.scenario.seed);
 
     /** @type {Record<string, RacerState>} */
     this.racers = {};
     this.scenario.racers.forEach((id, index) => {
-      this.racers[id] = this.makeRacer(id, /** @type {0|1} */ (index));
+      const initForm = this.scenario.initialForms?.[id] ?? defaultFormForRacer(id);
+      this.racers[id] = this.makeRacer(id, /** @type {0|1} */ (index), initForm);
     });
     this.obstacles = this.makeObstacles();
+    this.powerUpSchedule = this.buildPowerUpSchedule();
 
     this.emittedThinkingStart = false;
     this.lastCountdownEmitted = 0;
@@ -337,11 +434,14 @@ export class QuizRaceSimulation {
     return racer;
   }
 
-  /** @param {RacerId} id @param {0|1} lane */
-  makeRacer(id, lane) {
+  /** @param {RacerId} id @param {0|1} lane @param {RacerForm} form */
+  makeRacer(id, lane, form) {
     return /** @type {RacerState} */ ({
       id,
       lane,
+      form,
+      powerUp: null,
+      powerUpCount: 0,
       progress: 0,
       finishCoast: 0,
       y: 0,
@@ -354,6 +454,59 @@ export class QuizRaceSimulation {
       finished: false,
       finishMs: null,
     });
+  }
+
+  /** @returns {{racer:RacerId, atRatio:number, toForm:RacerForm, triggered:boolean}[]} */
+  buildPowerUpSchedule() {
+    if (this.scenario.powerUps === false) return [];
+    if (Array.isArray(this.scenario.powerUps)) {
+      return this.scenario.powerUps.map((cue) => ({ ...cue, triggered: false }));
+    }
+
+    const [r0, r1] = this.scenario.racers;
+    const winnerId = this.scenario.winner;
+    const loserId = winnerId === r0 ? r1 : r0;
+    const winnerForm = this.getRacer(winnerId).form;
+    const loserForm = this.getRacer(loserId).form;
+
+    /** @type {{racer:RacerId, atRatio:number, toForm:RacerForm, triggered:boolean}[]} */
+    const schedule = [];
+
+    /** @param {RacerId} id @param {RacerForm} cur @param {boolean} finalJump */
+    const pickTarget = (id, cur, finalJump) => {
+      if (id === 'lux' && cur === 'lux' && finalJump) return 'super';
+      return nextEvolutionForm(cur);
+    };
+
+    if (this.scenario.pattern === 'comeback') {
+      // Early leader transforms first (~30%), then trailing winner triggers dramatic comeback power-up (~60%)!
+      const loserNext = nextEvolutionForm(loserForm);
+      if (loserNext) schedule.push({ racer: loserId, atRatio: 0.30, toForm: loserNext, triggered: false });
+
+      if (winnerForm === 'lux' && this.scenario.durationMs >= 13000) {
+        schedule.push({ racer: winnerId, atRatio: 0.48, toForm: 'amaterasu', triggered: false });
+        schedule.push({ racer: winnerId, atRatio: 0.72, toForm: 'super', triggered: false });
+      } else {
+        const winnerNext = pickTarget(winnerId, winnerForm, true);
+        if (winnerNext) schedule.push({ racer: winnerId, atRatio: 0.58, toForm: winnerNext, triggered: false });
+      }
+    } else if (this.scenario.pattern === 'escape') {
+      const winnerNext = pickTarget(winnerId, winnerForm, true);
+      if (winnerNext) schedule.push({ racer: winnerId, atRatio: 0.34, toForm: winnerNext, triggered: false });
+      const loserNext = nextEvolutionForm(loserForm);
+      if (loserNext && this.scenario.durationMs >= 10000) {
+        schedule.push({ racer: loserId, atRatio: 0.58, toForm: loserNext, triggered: false });
+      }
+    } else {
+      // Close race: both power up mid-race for an intense photo-finish sprint!
+      const loserNext = nextEvolutionForm(loserForm);
+      if (loserNext) schedule.push({ racer: loserId, atRatio: 0.36, toForm: loserNext, triggered: false });
+      const winnerNext = pickTarget(winnerId, winnerForm, true);
+      if (winnerNext) schedule.push({ racer: winnerId, atRatio: 0.52, toForm: winnerNext, triggered: false });
+    }
+
+    schedule.sort((a, b) => a.atRatio - b.atRatio);
+    return schedule;
   }
 
   /** @returns {ObstacleState[]} */
@@ -397,12 +550,10 @@ export class QuizRaceSimulation {
       o.id = idx;
     });
 
-    // Assign deterministic, pattern-aligned hits so obstacle drama reinforces the race narrative.
     const winnerObs = list.filter((o) => o.lane === winnerId && o.progress <= 0.78);
     const loserObs = list.filter((o) => o.lane === loserId && o.progress <= 0.8);
 
     if (this.scenario.pattern === 'comeback') {
-      // Winner takes an early stumble; loser hits a pivotal mid-late obstacle as winner surges past.
       const earlyWinner = winnerObs.find((o) => o.progress >= 0.2 && o.progress <= 0.46) ?? winnerObs[0];
       if (earlyWinner) earlyWinner.shouldHit = true;
       const lateLoser =
@@ -410,7 +561,6 @@ export class QuizRaceSimulation {
         loserObs[loserObs.length - 1];
       if (lateLoser) lateLoser.shouldHit = true;
     } else if (this.scenario.pattern === 'escape') {
-      // Loser stumbles once or twice while winner jumps cleanly.
       const firstLoser = loserObs.find((o) => o.progress >= 0.2 && o.progress <= 0.5) ?? loserObs[0];
       if (firstLoser) firstLoser.shouldHit = true;
       if (loserObs.length >= 4) {
@@ -418,7 +568,6 @@ export class QuizRaceSimulation {
         if (secondLoser && this.random.next() < 0.75) secondLoser.shouldHit = true;
       }
     } else {
-      // Close race: balanced stumbles (one mid-early each if enough obstacles).
       if (winnerObs.length >= 3) {
         const wHit = winnerObs.find((o) => o.progress >= 0.22 && o.progress <= 0.48);
         if (wHit) wHit.shouldHit = true;
@@ -456,7 +605,6 @@ export class QuizRaceSimulation {
     const previousTime = this.timeMs;
     let nextTime = this.timeMs + dt;
 
-    // Snap cleanly onto phase boundaries within floating-point tolerance so 30fps/60fps align cleanly.
     const boundaries = [this.thinkingEndMs, this.countdownEndMs, this.raceEndMs, this.totalDurationMs];
     for (const boundary of boundaries) {
       if (Math.abs(nextTime - boundary) <= 1e-4) {
@@ -487,7 +635,6 @@ export class QuizRaceSimulation {
       const countVal = 3 - beatIndex;
       this.countdownValue = countVal;
       if (this.lastCountdownEmitted === 0 || countVal < this.lastCountdownEmitted) {
-        // Emit any missed countdown beats in strict 3 -> 2 -> 1 order if dt was large.
         const startEmit = this.lastCountdownEmitted === 0 ? 3 : this.lastCountdownEmitted - 1;
         for (let v = startEmit; v >= countVal; v--) {
           const beatAt = this.thinkingEndMs + (3 - v) * beatMs;
@@ -498,7 +645,6 @@ export class QuizRaceSimulation {
       return;
     }
 
-    // Flush any remaining countdown beats before entering racing if a large step skipped over them.
     if (this.scenario.countdownMs > 0 && this.lastCountdownEmitted !== 1) {
       const beatMs = this.scenario.countdownMs / 3;
       const startEmit = this.lastCountdownEmitted === 0 ? 3 : this.lastCountdownEmitted - 1;
@@ -509,14 +655,13 @@ export class QuizRaceSimulation {
       this.lastCountdownEmitted = 1;
     }
 
-    // Emit 'go' at the exact start of the racing phase.
     if (!this.emittedGo) {
       this.emittedGo = true;
       this.countdownValue = null;
       this.audioEvents.push({ type: 'go', atMs: Math.round(this.countdownEndMs) });
     }
 
-    // 3. Finish hold phase (already crossed goal line)
+    // 3. Finish hold phase
     if (this.emittedFinish) {
       this.phase = 'finish';
       this.finishElapsedMs = Math.max(0, this.timeMs - this.raceEndMs);
@@ -537,6 +682,41 @@ export class QuizRaceSimulation {
     const raceDt = Math.max(0, this.raceTimeMs - prevRaceTime);
     const t = this.raceTimeMs / this.scenario.durationMs;
 
+    // Trigger scheduled power-ups cleanly when racer is grounded and not stunned
+    for (const cue of this.powerUpSchedule) {
+      if (cue.triggered || t < cue.atRatio) continue;
+      const racer = this.getRacer(cue.racer);
+      if (racer.form === cue.toForm) {
+        cue.triggered = true;
+        continue;
+      }
+      // Wait briefly if mid-hit so hit & power-up animations don't collide, but trigger by atRatio + 0.08
+      if (racer.hitMs > 0 && t < cue.atRatio + 0.08) continue;
+      cue.triggered = true;
+      const fromForm = racer.form;
+      racer.powerUp = {
+        fromForm,
+        toForm: cue.toForm,
+        elapsedMs: 0,
+        durationMs: POWERUP_DURATION_MS,
+      };
+      racer.powerUpCount++;
+      this.audioEvents.push({
+        type: 'powerup',
+        racer: cue.racer,
+        fromForm,
+        toForm: cue.toForm,
+        atMs: Math.round(this.timeMs),
+      });
+      this.eventLog.push({
+        type: 'powerup',
+        racer: cue.racer,
+        fromForm,
+        toForm: cue.toForm,
+        atMs: Math.round(this.timeMs),
+      });
+    }
+
     const jumpLeadProgress = clamp(180 / this.trackLengthPx, 0.015, 0.08);
     const slowdownDecay = (34 / this.trackLengthPx) / 1000;
     const hitSlowdownAmount = clamp(92 / this.trackLengthPx, 0.008, 0.032);
@@ -546,9 +726,19 @@ export class QuizRaceSimulation {
       const before = racer.progress;
       const isWinner = id === this.scenario.winner;
 
+      if (racer.powerUp) {
+        racer.powerUp.elapsedMs += raceDt;
+        if (racer.powerUp.elapsedMs >= racer.powerUp.durationMs * 0.55) {
+          racer.form = racer.powerUp.toForm;
+        }
+        if (racer.powerUp.elapsedMs >= racer.powerUp.durationMs) {
+          racer.form = racer.powerUp.toForm;
+          racer.powerUp = null;
+        }
+      }
+
       racer.slowdown = Math.max(0, racer.slowdown - raceDt * slowdownDecay);
       const targetProgress = progressCurve(this.scenario.pattern, isWinner, t, this.trackLengthPx);
-      // Taper slowdown out cleanly during final 18% so winner never misses the finish tape.
       const slowdownWeight = t > 0.82 ? clamp((1 - t) / 0.18, 0, 1) : 1;
       racer.progress = Math.max(before, clamp(targetProgress - racer.slowdown * slowdownWeight, 0, isWinner ? 1 : 0.985));
 
@@ -601,7 +791,6 @@ export class QuizRaceSimulation {
       }
     }
 
-    // Legacy v1 'start' event compatibility when running pure v1 scenarios
     if (this.scenario.version === 1 && !this.emittedLegacyStart && prevRaceTime < 1000 && this.raceTimeMs >= 1000) {
       this.emittedLegacyStart = true;
       this.emitAudio('start', this.scenario.winner);
@@ -641,6 +830,13 @@ export class QuizRaceSimulation {
 
     for (const id of this.scenario.racers) {
       const racer = this.getRacer(id);
+      if (racer.powerUp) {
+        racer.powerUp.elapsedMs += dt;
+        if (racer.powerUp.elapsedMs >= racer.powerUp.durationMs) {
+          racer.form = racer.powerUp.toForm;
+          racer.powerUp = null;
+        }
+      }
       if (racer.hitMs > 0) racer.hitMs = Math.max(0, racer.hitMs - dt);
       if (racer.landMs > 0) racer.landMs = Math.max(0, racer.landMs - dt);
       if (racer.airborne) {

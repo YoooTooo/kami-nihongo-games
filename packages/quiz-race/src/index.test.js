@@ -173,6 +173,37 @@ describe('QuizRaceSimulation v2 & v1 compatibility', () => {
     expect(state.racers.zora.progress).toBeLessThan(1);
   });
 
+  it('triggers deterministic power-ups in v2 and supports powerUps=false or explicit cues', () => {
+    const { state, audio } = runWithAudio(
+      { ...DEFAULT_SCENARIO, racers: ['zora', 'lux'], winner: 'lux', pattern: 'comeback', stage: 3, powerUps: true },
+      1000 / 30
+    );
+    const powerEvents = audio.filter((e) => e.type === 'powerup');
+    expect(powerEvents.length).toBeGreaterThanOrEqual(2);
+    expect(state.racers.zora.form).toBe('scooter');
+    expect(state.racers.lux.form).toBe('super');
+    expect(state.winner).toBe('lux');
+
+    const disabled = runWithAudio({ ...DEFAULT_SCENARIO, powerUps: false }, 1000 / 30);
+    expect(disabled.audio.filter((e) => e.type === 'powerup')).toHaveLength(0);
+    expect(disabled.state.racers.zora.form).toBe('uniform');
+    expect(disabled.state.racers.lux.form).toBe('lux');
+
+    const custom = runWithAudio(
+      {
+        ...DEFAULT_SCENARIO,
+        initialForms: { zora: 'sweatsuit' },
+        powerUps: [
+          { racer: 'zora', atRatio: 0.25, toForm: 'uniform' },
+          { racer: 'zora', atRatio: 0.6, toForm: 'scooter' },
+        ],
+      },
+      1000 / 30
+    );
+    expect(custom.audio.filter((e) => e.type === 'powerup').map((e) => e.toForm)).toEqual(['uniform', 'scooter']);
+    expect(custom.state.racers.zora.form).toBe('scooter');
+  });
+
   it('rejects invalid scenarios', () => {
     expect(() => normalizeScenario({ ...DEFAULT_SCENARIO, winner: 'random' })).toThrow();
     expect(() => normalizeScenario({ ...DEFAULT_SCENARIO, racers: ['zora', 'lux'], winner: 'amaterasu' })).toThrow();

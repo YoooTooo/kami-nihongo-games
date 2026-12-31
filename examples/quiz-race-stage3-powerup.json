@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "seed": "quiz-wave-powerup:0",
+  "racers": ["zora", "lux"],
+  "winner": "lux",
+  "pattern": "comeback",
+  "thinkingMs": 4000,
+  "countdownMs": 2000,
+  "durationMs": 15000,
+  "finishHoldMs": 1400,
+  "stage": 3,
+  "powerUps": true,
+  "title": "海",
+  "answer": "うみ  VS  うめ"
+}
