@@ -12,8 +12,8 @@ import {
   type RoomCredentials,
   type Transport,
 } from '@kami-nihongo/multiplayer';
-import { GAME_CONFIG as C, type VocabLevel } from './config.js';
-import type { CombatResult, MatchState, PlayerId, VerifiedAnswer } from './engine.js';
+import { GAME_CONFIG as C, type QuizLevel, type QuizMode } from './config.js';
+import type { BattleResult, MatchState, PlayerId, VerifiedAnswer } from './engine.js';
 import type { AppLanguage } from './i18n.js';
 import type { ClientQuestionPayload } from './vocab.js';
 
@@ -30,8 +30,9 @@ export type StatsSnapshot = {
   times: number[];
   attacks: number;
   guards: number;
-  clashes: number;
-  criticals: number;
+  dodges: number;
+  specials: number;
+  counters: number;
 };
 
 export interface DuelConnectionDetails {
@@ -67,7 +68,7 @@ export type AnswerValidationContext = {
   alreadyAnswered: boolean;
   scheduledOpenHostMs: number;
   serverReceivedHostMs: number;
-  answerLimitMs: number;
+  maxAnswerMs: number;
   arrivalGraceMs: number;
   rttMs: number;
 };
@@ -84,13 +85,14 @@ export type AnswerValidationOutcome =
 export type DuelWireMessage =
   | { type: 'ping'; payload: { id: string; clientSentAt: number } }
   | { type: 'pong'; payload: { id: string; clientSentAt: number; hostReceivedAt: number; hostSentAt: number } }
-  | { type: 'lobby-ready'; payload: { ready: boolean; level?: VocabLevel; language?: AppLanguage; imagesEnabled?: boolean } }
+  | { type: 'lobby-ready'; payload: { ready: boolean; quizMode?: QuizMode; level?: QuizLevel; language?: AppLanguage; imagesEnabled?: boolean } }
   | { type: 'client_ready'; payload: { matchId: string; ready: boolean; language: AppLanguage; imagesEnabled: boolean } }
   | {
       type: 'match_start';
       payload: {
         matchId: string;
-        level: VocabLevel;
+        quizMode: QuizMode;
+        level: QuizLevel;
         languages: Record<PlayerId, AppLanguage>;
         imagesEnabled: boolean;
         matchState: MatchState;
@@ -116,8 +118,6 @@ export type DuelWireMessage =
         matchState: MatchState;
         roundRemainingMs: number;
         suddenDeath: boolean;
-        afterClash: boolean;
-        clashStreak: number;
       };
     }
   | {
@@ -128,10 +128,8 @@ export type DuelWireMessage =
         questionInstanceId: string;
         question: ClientQuestionPayload;
         scheduledOpenHostMs: number;
-        answerLimitMs: number;
         roundRemainingMs: number;
         suddenDeath: boolean;
-        afterClash: boolean;
         rescheduleCount: number;
       };
     }
@@ -160,6 +158,18 @@ export type DuelWireMessage =
       };
     }
   | {
+      type: 'defense_open';
+      payload: {
+        matchId: string;
+        roundId: number;
+        questionInstanceId: string;
+        firstCorrectBy: PlayerId;
+        defenseDeadlineHostMs: number;
+        defenseWindowMs: number;
+        roundRemainingMs: number;
+      };
+    }
+  | {
       type: 'answer_submit';
       payload: AnswerSubmission;
     }
@@ -172,13 +182,14 @@ export type DuelWireMessage =
         questionInstanceId: string;
         correctChoiceId: string;
         correctJa: string;
-        result: CombatResult;
+        correctJaRuby?: string;
+        explanation?: string;
+        result: BattleResult;
         answers: Partial<Record<PlayerId, VerifiedAnswer>>;
         matchStateBefore: MatchState;
         matchStateAfter: MatchState;
         roundRemainingMs: number;
         suddenDeath: boolean;
-        clashStreak: number;
         stats: Record<PlayerId, StatsSnapshot>;
         invalidated?: boolean;
         invalidationReason?: string;
@@ -216,6 +227,7 @@ const VALID_TYPES = new Set<DuelWireMessage['type']>([
   'question_prepare',
   'question_reschedule',
   'question_ready',
+  'defense_open',
   'answer_submit',
   'question_result',
   'round_end',
@@ -246,25 +258,12 @@ export function resolveSignalingUrl(options?: {
   return DEFAULT_SIGNALING_URL;
 }
 
-/**
- * Bounded network arrival grace after server answer deadline.
- * Never grants extra thinking time—only covers in-flight packet delivery.
- */
 export function computeArrivalGraceMs(rttMs: number): number {
   const safeRtt = Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0;
   const estimatedOneWay = Math.round(safeRtt * 0.75) + 80;
   return Math.max(C.online.minArrivalGraceMs, Math.min(C.online.maxArrivalGraceMs, estimatedOneWay));
 }
 
-/**
- * Server-authoritative validation for a player's submitted answer (v0.2 spec §8.4).
- *
- * - Rejects stale/future questions, wrong match/round, duplicate answers, invalid choices,
- *   false starts, and non-finite / negative / over-limit reaction times.
- * - Cross-checks reported reaction time against server receive time & RTT/clock tolerance
- *   without penalizing normal network transit delay.
- * - Flags anomalies for diagnostics without auto-banning on a single fast answer.
- */
 export function validateSubmittedAnswer(
   playerId: PlayerId,
   submission: AnswerSubmission,
@@ -289,7 +288,7 @@ export function validateSubmittedAnswer(
     return { ok: false, reason: 'invalid_choice' };
   }
   const reported = submission.responseTimeMs;
-  if (!Number.isFinite(reported) || reported < 0 || reported > ctx.answerLimitMs) {
+  if (!Number.isFinite(reported) || reported < 0 || reported > ctx.maxAnswerMs) {
     return { ok: false, reason: 'invalid_time' };
   }
 
@@ -297,18 +296,16 @@ export function validateSubmittedAnswer(
   if (serverElapsedMs < -C.online.clockToleranceMs) {
     return { ok: false, reason: 'false_start' };
   }
-  if (serverElapsedMs > ctx.answerLimitMs + ctx.arrivalGraceMs) {
+  if (serverElapsedMs > ctx.maxAnswerMs + ctx.arrivalGraceMs) {
     return { ok: false, reason: 'past_deadline' };
   }
 
   const anomalies: AnswerAnomaly[] = [];
   const safeRtt = Number.isFinite(ctx.rttMs) && ctx.rttMs > 0 ? ctx.rttMs : 0;
-  // Because one-way delay cannot be known exactly from RTT, allow up to full RTT + clockTolerance
-  // between client's measured reaction time and server receive time.
   const maxTransitDelta = Math.min(C.online.maxArrivalGraceMs + 150, Math.round(safeRtt) + C.online.clockToleranceMs);
-  const clampedServerElapsed = Math.max(0, Math.min(ctx.answerLimitMs, Math.round(serverElapsedMs)));
+  const clampedServerElapsed = Math.max(0, Math.min(ctx.maxAnswerMs, Math.round(serverElapsedMs)));
   const minPlausible = Math.max(0, clampedServerElapsed - maxTransitDelta);
-  const maxPlausible = Math.min(ctx.answerLimitMs, clampedServerElapsed + C.online.clockToleranceMs);
+  const maxPlausible = Math.min(ctx.maxAnswerMs, clampedServerElapsed + C.online.clockToleranceMs);
 
   let verifiedMs = Math.round(reported);
   if (verifiedMs < minPlausible) {
@@ -420,18 +417,11 @@ export class DuelOnlineClient extends EventTarget {
     return this.#syncSampleCount;
   }
 
-  /**
-   * Current timestamp in the Host's wall clock.
-   * On the Host returns local Date.now(); on the Guest applies the synced clock offset.
-   */
   hostNow(localNow = Date.now()): number {
     if (this.#credentials?.role === 'host') return localNow;
     return this.#clock.hostNow(localNow);
   }
 
-  /**
-   * Collect multiple RTT/clock-offset samples before starting a synchronized match.
-   */
   async ensureClockSync(
     minSamples: number = C.online.minClockSyncSamples,
     timeoutMs: number = C.online.clockSyncTimeoutMs,
@@ -508,9 +498,6 @@ export class DuelOnlineClient extends EventTarget {
     return this.openTransport(credentials, new WebRtcTransport({ role: credentials.role, signaling }), signaling);
   }
 
-  /**
-   * Attach an already-configured Transport (e.g. InMemoryTransport in unit tests).
-   */
   async attachTransportForTest(credentials: RoomCredentials, transport: Transport): Promise<DuelConnectionDetails> {
     this.close(false);
     this.#credentials = credentials;

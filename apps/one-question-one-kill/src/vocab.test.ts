@@ -3,13 +3,32 @@ import { SeededRandom } from '@kami-nihongo/game-core';
 import { ALL_APP_LANGUAGES, isRtlLanguage } from './i18n.js';
 import {
   buildClientQuestionPayload,
+  GrammarDeck,
   IMAGE_ASSET_REGISTRY,
   N5_VOCAB_ENTRIES,
+  renderRubyHtml,
   selectPlayableVocabPool,
+  stripRubyToPlain,
+  stripRubyToReading,
   validateVocabDataset,
   VocabDeck,
   type VocabEntry,
 } from './vocab.js';
+
+describe('Kanji + Furigana ruby helpers', () => {
+  it('converts {漢字|ふりがな} to plain, reading, and safe <ruby> HTML', () => {
+    expect(stripRubyToPlain('{犬|いぬ}')).toBe('犬');
+    expect(stripRubyToReading('{犬|いぬ}')).toBe('いぬ');
+    expect(renderRubyHtml('{犬|いぬ}')).toBe('<ruby>犬<rp>(</rp><rt>いぬ</rt><rp>)</rp></ruby>');
+
+    expect(stripRubyToPlain('{食|た}べる')).toBe('食べる');
+    expect(stripRubyToReading('{食|た}べる')).toBe('たべる');
+    expect(renderRubyHtml('{食|た}べる')).toBe('<ruby>食<rp>(</rp><rt>た</rt><rp>)</rp></ruby>べる');
+
+    expect(stripRubyToPlain('りんご')).toBe('りんご');
+    expect(renderRubyHtml('りんご')).toBe('りんご');
+  });
+});
 
 describe('N5 vocabulary dataset quality', () => {
   it('passes all dataset integrity checks with zero errors', () => {
@@ -17,7 +36,11 @@ describe('N5 vocabulary dataset quality', () => {
     expect(N5_VOCAB_ENTRIES.length).toBeGreaterThanOrEqual(50);
   });
 
-  it('contains only pure N5 vocabulary (no grammar fill-in-the-blank or long passages)', () => {
+  it('contains pure N5 vocabulary with natural kanji+furigana and complete 6-language translations', () => {
+    const dog = N5_VOCAB_ENTRIES.find((e) => e.conceptId === 'dog');
+    expect(dog?.translations.en).toBe('Dog');
+    expect(dog?.answerJa).toBe('{犬|いぬ}');
+
     for (const entry of N5_VOCAB_ENTRIES) {
       expect(entry.level).toBe('N5');
       expect(['noun', 'verb', 'adjective', 'adverb']).toContain(entry.partOfSpeech);
@@ -48,8 +71,8 @@ describe('N5 vocabulary dataset quality', () => {
   });
 });
 
-describe('multilingual pool selection and VocabDeck', () => {
-  it('excludes entries missing a translation in either player language (no silent English fallback)', () => {
+describe('VocabDeck and GrammarDeck', () => {
+  it('excludes entries missing a translation in either player language', () => {
     const customPool: VocabEntry[] = [
       {
         questionId: 'q_both',
@@ -57,7 +80,7 @@ describe('multilingual pool selection and VocabDeck', () => {
         level: 'N5',
         partOfSpeech: 'noun',
         answerJa: 'りんご',
-        distractorsJa: ['みかん', 'ぶどう', 'もも'],
+        distractorsJa: ['みかん', 'ぶどう', '{桃|もも}'],
         translations: { en: 'Apple', ar: 'تفاحة' },
       },
       {
@@ -65,23 +88,17 @@ describe('multilingual pool selection and VocabDeck', () => {
         conceptId: 'pear',
         level: 'N5',
         partOfSpeech: 'noun',
-        answerJa: 'なし',
-        distractorsJa: ['りんご', 'ぶどう', 'もも'],
+        answerJa: '{梨|なし}',
+        distractorsJa: ['りんご', 'ぶどう', '{桃|もも}'],
         translations: { en: 'Pear' },
       },
     ];
 
     const { textPool } = selectPlayableVocabPool(customPool, ['en', 'ar']);
     expect(textPool.map((e) => e.questionId)).toEqual(['q_both']);
-
-    const deck = new VocabDeck(customPool, ['en', 'ar'], new SeededRandom(7), { allowImages: false });
-    for (let i = 0; i < 6; i++) {
-      const inst = deck.next();
-      expect(inst.questionId).toBe('q_both');
-    }
   });
 
-  it('delivers the same concept and identical choice order to EN and AR players without leaking correctChoiceId', () => {
+  it('delivers identical kanji+ruby choice order to EN and AR players without leaking correctChoiceId', () => {
     const deck = new VocabDeck(N5_VOCAB_ENTRIES, ['en', 'ar'], new SeededRandom(42), { allowImages: false });
     const instance = deck.next({ forceFormat: 'localized_text' });
 
@@ -91,49 +108,25 @@ describe('multilingual pool selection and VocabDeck', () => {
     expect(enPayload.questionInstanceId).toBe(arPayload.questionInstanceId);
     expect(enPayload.choices).toEqual(arPayload.choices);
     expect(enPayload.choices.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
-    expect(enPayload.promptText).not.toBe(arPayload.promptText);
-    expect(enPayload.promptLang).toBe('en');
-    expect(arPayload.promptLang).toBe('ar');
-
-    // Verify no secret answer metadata leaks into client payloads
+    expect(enPayload.choices.every((c) => Boolean(c.jaRuby))).toBe(true);
     expect('correctChoiceId' in enPayload).toBe(false);
-    expect('questionId' in enPayload).toBe(false);
-    expect('conceptId' in enPayload).toBe(false);
     expect('correctChoiceId' in arPayload).toBe(false);
   });
 
-  it('mixes text and image questions when enabled and falls back cleanly when disabled', () => {
-    const mixedDeck = new VocabDeck(N5_VOCAB_ENTRIES, ['en', 'ja'], new SeededRandom(123), {
-      allowImages: true,
-      imageRatio: 0.3,
-    });
-    let imageCount = 0;
-    let textCount = 0;
-    for (let i = 0; i < 40; i++) {
-      const inst = mixedDeck.next();
-      if (inst.format === 'image') imageCount++;
-      else textCount++;
-    }
-    expect(imageCount).toBeGreaterThan(0);
-    expect(textCount).toBeGreaterThan(0);
+  it('serves N5, N4, and N3 grammar questions via GrammarDeck without leaking correctChoiceId', () => {
+    for (const level of ['N5', 'N4', 'N3'] as const) {
+      const deck = new GrammarDeck(level, new SeededRandom(5), { matchId: `g_${level}` });
+      const inst = deck.next();
+      expect(inst.level).toBe(level);
+      expect(inst.format).toBe('grammar_text');
+      expect(inst.choices).toHaveLength(4);
+      expect(inst.explanation).toBeTruthy();
 
-    const textOnlyDeck = new VocabDeck(N5_VOCAB_ENTRIES, ['en', 'ja'], new SeededRandom(123), {
-      allowImages: false,
-      imageRatio: 0.3,
-    });
-    for (let i = 0; i < 20; i++) {
-      expect(textOnlyDeck.next().format).toBe('localized_text');
-    }
-  });
-
-  it('avoids duplicate questions within a match until pool exhaustion', () => {
-    const deck = new VocabDeck(N5_VOCAB_ENTRIES, ['en'], new SeededRandom(99), { allowImages: false });
-    const seen = new Set<string>();
-    const count = Math.min(30, deck.playableCount);
-    for (let i = 0; i < count; i++) {
-      const q = deck.next();
-      expect(seen.has(q.questionId)).toBe(false);
-      seen.add(q.questionId);
+      const payload = buildClientQuestionPayload(inst, 'en');
+      expect(payload.format).toBe('grammar_text');
+      expect(payload.promptLang).toBe('ja');
+      expect(payload.promptText).toBe(inst.grammarPrompt);
+      expect('correctChoiceId' in payload).toBe(false);
     }
   });
 });

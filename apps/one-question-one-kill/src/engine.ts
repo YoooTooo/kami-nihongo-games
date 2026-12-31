@@ -4,7 +4,6 @@ export type PlayerId = 'player' | 'cpu';
 
 export type DuelPhase =
   | 'TITLE'
-  | 'MATCH_READY'
   | 'PRELOAD'
   | 'INTRO'
   | 'FACE_OFF'
@@ -13,7 +12,8 @@ export type DuelPhase =
   | 'ROUND_END'
   | 'RESULT';
 
-export type CombatOutcome = 'CLASH' | 'GUARD' | 'ATTACK' | 'CRITICAL' | 'NO_HIT';
+export type AttackRank = 'S' | 'A' | 'B' | 'C' | 'D';
+export type DefenseRank = 'DODGE' | 'JUST' | 'STRONG' | 'NORMAL' | 'FAILED' | 'BREAK' | null;
 
 export type VerifiedAnswer = {
   playerId: PlayerId;
@@ -36,35 +36,55 @@ export type MatchState = {
   winner: PlayerId | null;
 };
 
-export type CombatResult = {
+export type BattleResult = {
   resultId: string;
-  outcome: CombatOutcome;
   attackerId: PlayerId | null;
   defenderId: PlayerId | null;
+  attackRank: AttackRank | null;
+  defenseRank: DefenseRank;
+  attackType: 'none' | 'normal' | 'special';
   baseDamage: number;
   damageMultiplier: number;
-  damage: number;
+  finalDamage: number;
+  counterDamage: number;
   deltaMs: number | null;
   hpBefore: Record<PlayerId, number>;
   hpAfter: Record<PlayerId, number>;
   shieldBefore: Record<PlayerId, number>;
   shieldAfter: Record<PlayerId, number>;
+  isSpecialAttack: boolean;
+  isSpecialCounter: boolean;
   isKnockout: boolean;
   suddenDeathWin: boolean;
+  tie: boolean;
 };
 
-export type ResolveCombatOptions = {
+export type ResolveBattleOptions = {
   resultId?: string;
-  baseDamage?: number;
-  clashThresholdMs?: number;
-  guardThresholdMs?: number;
-  guardMultiplier?: number;
-  criticalMultiplier?: number;
+  rankGraceMs?: number;
+  defenseWindowMs?: number;
   suddenDeath?: boolean;
 };
 
 export function otherPlayer(id: PlayerId): PlayerId {
   return id === 'player' ? 'cpu' : 'player';
+}
+
+export function attackFor(elapsedMs: number): { rank: AttackRank; damage: number; label: string } {
+  const safeMs = Math.max(0, elapsedMs);
+  const item = C.attackRanks.find((x) => safeMs < x.underMs) ?? C.attackRanks[C.attackRanks.length - 1]!;
+  return { rank: item.rank as AttackRank, damage: item.damage, label: item.label };
+}
+
+export function defenseFor(
+  deltaMs: number,
+  defenseWindowMs: number = C.defenseWindowMs,
+): { rank: Exclude<DefenseRank, 'FAILED' | 'BREAK' | null>; multiplier: number; label: string } | null {
+  if (!Number.isFinite(deltaMs) || deltaMs < 0 || deltaMs > defenseWindowMs) return null;
+  const item = C.defenseRanks.find((x) => deltaMs < x.underMs);
+  return item
+    ? { rank: item.rank as Exclude<DefenseRank, 'FAILED' | 'BREAK' | null>, multiplier: item.multiplier, label: item.label }
+    : null;
 }
 
 function isValidCorrectAnswer(answer: VerifiedAnswer | undefined): answer is VerifiedAnswer {
@@ -78,29 +98,25 @@ function isValidCorrectAnswer(answer: VerifiedAnswer | undefined): answer is Ver
 }
 
 /**
- * Pure, deterministic combat resolver shared identically by CPU and Online 2P modes.
+ * Pure, deterministic combat resolver shared identically by CPU and Online 2P modes
+ * across both Vocab and Grammar modes.
  *
- * Rules (v0.2 spec §5.1):
- * - Both correct, |tA - tB| <= 100ms          -> CLASH (0 damage)
- * - Both correct, 100ms < |tA - tB| <= 300ms  -> GUARD (0.5 * D to slower)
- * - Both correct, |tA - tB| > 300ms           -> ATTACK (D to slower)
- * - Exactly one correct (other wrong/timeout) -> CRITICAL (1.5 * D to loser)
- * - Both wrong / timeout / mixed              -> NO_HIT (0 damage)
- *
- * Always uses verified reaction times (never packet arrival order).
- * Never stacks legacy shields or double-penalizes wrong answers under standard rules.
+ * - First valid correct answer attacks with rank S-D (based on responseTimeMs - rankGraceMs).
+ * - Defender who answers correctly within the strictly finite defenseWindowMs (1,200ms)
+ *   triggers DODGE / JUST / STRONG / NORMAL guard and gains +1 shield (max 4, carried across rounds).
+ * - Wrong defender answer triggers BREAK (1.5x damage).
+ * - No / late defender answer triggers FAILED (1.0x damage).
+ * - Full 4 shields unleashes Special Attack (60 dmg) or Special Counter (0 taken, 30 counter dmg).
+ * - Always resolves by verified reaction time (never packet arrival order).
  */
-export function resolveCombat(
+export function resolveBattle(
   fighters: Record<PlayerId, FighterState>,
   answers: Partial<Record<PlayerId, VerifiedAnswer>>,
-  options?: ResolveCombatOptions,
-): CombatResult {
+  options?: ResolveBattleOptions,
+): BattleResult {
   const resultId = options?.resultId ?? `res_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const baseDamage = options?.baseDamage ?? C.baseDamage;
-  const clashThresholdMs = options?.clashThresholdMs ?? C.clashThresholdMs;
-  const guardThresholdMs = options?.guardThresholdMs ?? C.guardThresholdMs;
-  const guardMultiplier = options?.guardMultiplier ?? C.guardDamageMultiplier;
-  const criticalMultiplier = options?.criticalMultiplier ?? C.criticalDamageMultiplier;
+  const rankGraceMs = options?.rankGraceMs ?? 0;
+  const defenseWindowMs = options?.defenseWindowMs ?? C.defenseWindowMs;
   const suddenDeath = Boolean(options?.suddenDeath);
 
   const hpBefore: Record<PlayerId, number> = {
@@ -112,91 +128,114 @@ export function resolveCombat(
     cpu: fighters.cpu.shield,
   };
 
-  const p = answers.player;
-  const c = answers.cpu;
-  const pCorrect = isValidCorrectAnswer(p);
-  const cCorrect = isValidCorrectAnswer(c);
+  const correct = (['player', 'cpu'] as const)
+    .map((id) => answers[id])
+    .filter(isValidCorrectAnswer)
+    .sort((a, b) => a.responseTimeMs - b.responseTimeMs);
 
-  // Neither player answered correctly
-  if (!pCorrect && !cCorrect) {
-    return {
-      resultId,
-      outcome: 'NO_HIT',
-      attackerId: null,
-      defenderId: null,
-      baseDamage: 0,
-      damageMultiplier: 0,
-      damage: 0,
-      deltaMs: null,
-      hpBefore,
-      hpAfter: { ...hpBefore },
-      shieldBefore,
-      shieldAfter: { ...shieldBefore },
-      isKnockout: false,
-      suddenDeathWin: false,
-    };
+  const tie = Boolean(correct[0] && correct[1] && Math.abs(correct[1].responseTimeMs - correct[0].responseTimeMs) <= C.exactTieMs);
+  if (!correct[0] || tie) {
+    return emptyResult(resultId, hpBefore, shieldBefore, tie);
   }
 
-  let outcome: CombatOutcome;
-  let attackerId: PlayerId | null;
-  let defenderId: PlayerId | null;
-  let damageMultiplier: number;
-  let damage: number;
+  const first = correct[0];
+  const attackerId = first.playerId;
+  const defenderId = otherPlayer(attackerId);
+  const defenderAnswer = answers[defenderId];
+
+  const attack = attackFor(Math.max(0, first.responseTimeMs - rankGraceMs));
+  const isSpecialAttack = shieldBefore[attackerId] >= C.maxShield;
+
+  let defenseRank: DefenseRank = 'FAILED';
+  let multiplier = 1;
   let deltaMs: number | null = null;
 
-  if (pCorrect && cCorrect) {
-    deltaMs = Math.abs(p.responseTimeMs - c.responseTimeMs);
-    if (deltaMs <= clashThresholdMs) {
-      outcome = 'CLASH';
-      attackerId = null;
-      defenderId = null;
-      damageMultiplier = 0;
-      damage = 0;
-    } else if (deltaMs <= guardThresholdMs) {
-      outcome = 'GUARD';
-      attackerId = p.responseTimeMs < c.responseTimeMs ? 'player' : 'cpu';
-      defenderId = otherPlayer(attackerId);
-      damageMultiplier = guardMultiplier;
-      damage = Math.round(baseDamage * damageMultiplier);
-    } else {
-      outcome = 'ATTACK';
-      attackerId = p.responseTimeMs < c.responseTimeMs ? 'player' : 'cpu';
-      defenderId = otherPlayer(attackerId);
-      damageMultiplier = 1;
-      damage = Math.round(baseDamage);
-    }
-  } else {
-    // Exactly one player answered correctly; the other was wrong or timed out
-    outcome = 'CRITICAL';
-    attackerId = pCorrect ? 'player' : 'cpu';
-    defenderId = otherPlayer(attackerId);
-    damageMultiplier = criticalMultiplier;
-    damage = Math.round(baseDamage * damageMultiplier);
+  const defenderCorrect = isValidCorrectAnswer(defenderAnswer);
+  if (defenderCorrect) {
+    deltaMs = Math.max(0, defenderAnswer.responseTimeMs - first.responseTimeMs);
   }
+  const timelyDefense = Boolean(defenderCorrect && deltaMs !== null && deltaMs <= defenseWindowMs);
+
+  if (defenderAnswer && !defenderAnswer.correct && !defenderAnswer.timedOut) {
+    defenseRank = 'BREAK';
+    multiplier = C.wrongAnswerMultiplier;
+  } else if (timelyDefense && deltaMs !== null) {
+    const defense = defenseFor(deltaMs, defenseWindowMs);
+    if (defense) {
+      defenseRank = defense.rank;
+      multiplier = defense.multiplier;
+    }
+  }
+
+  const isSpecialCounter = timelyDefense && shieldBefore[defenderId] >= C.maxShield;
+  const baseDamage = isSpecialAttack ? C.specialDamage : attack.damage;
+  const finalDamage = isSpecialCounter ? 0 : Math.round(baseDamage * multiplier);
+  const counterDamage = isSpecialCounter ? C.counterDamage : 0;
 
   const hpAfter: Record<PlayerId, number> = { ...hpBefore };
-  if (defenderId && damage > 0) {
-    hpAfter[defenderId] = Math.max(0, hpAfter[defenderId] - damage);
-  }
+  hpAfter[defenderId] = Math.max(0, hpAfter[defenderId] - finalDamage);
+  hpAfter[attackerId] = Math.max(0, hpAfter[attackerId] - counterDamage);
+
+  const shieldAfter: Record<PlayerId, number> = { ...shieldBefore };
+  if (isSpecialAttack) shieldAfter[attackerId] = 0;
+  if (isSpecialCounter) shieldAfter[defenderId] = 0;
+  else if (timelyDefense) shieldAfter[defenderId] = Math.min(C.maxShield, shieldAfter[defenderId] + 1);
 
   const isKnockout = hpAfter.player === 0 || hpAfter.cpu === 0;
-  const suddenDeathWin = suddenDeath && damage > 0 && attackerId !== null;
+  // In Sudden Death, first decisive hit (or counter) wins immediately; pure DODGE/tie continues!
+  const suddenDeathWin = suddenDeath && (finalDamage > 0 || counterDamage > 0);
 
   return {
     resultId,
-    outcome,
     attackerId,
     defenderId,
-    baseDamage: damage > 0 ? baseDamage : 0,
-    damageMultiplier,
-    damage,
+    attackRank: attack.rank,
+    defenseRank,
+    attackType: isSpecialAttack ? 'special' : 'normal',
+    baseDamage,
+    damageMultiplier: multiplier,
+    finalDamage,
+    counterDamage,
     deltaMs,
     hpBefore,
     hpAfter,
     shieldBefore,
-    shieldAfter: { ...shieldBefore },
+    shieldAfter,
+    isSpecialAttack,
+    isSpecialCounter,
     isKnockout,
     suddenDeathWin,
+    tie: false,
+  };
+}
+
+function emptyResult(
+  resultId: string,
+  hp: Record<PlayerId, number>,
+  shield: Record<PlayerId, number>,
+  tie: boolean,
+): BattleResult {
+  return {
+    resultId,
+    attackerId: null,
+    defenderId: null,
+    attackRank: null,
+    defenseRank: null,
+    attackType: 'none',
+    baseDamage: 0,
+    damageMultiplier: 0,
+    finalDamage: 0,
+    counterDamage: 0,
+    deltaMs: tie ? 0 : null,
+    hpBefore: { ...hp },
+    hpAfter: { ...hp },
+    shieldBefore: { ...shield },
+    shieldAfter: { ...shield },
+    isSpecialAttack: false,
+    isSpecialCounter: false,
+    isKnockout: false,
+    suddenDeathWin: false,
+    tie,
   };
 }
 
@@ -226,10 +265,11 @@ export class MatchEngine {
   }
 
   /**
-   * Idempotently applies a resolved CombatResult.
+   * Idempotently applies a resolved BattleResult.
    * Re-submitting the same resultId never reduces HP or awards a round twice.
+   * Shields carry over across rounds (classic rule).
    */
-  apply(result: CombatResult): boolean {
+  apply(result: BattleResult): boolean {
     if (this.state.finished) return false;
     if (result.resultId && this.appliedResultIds.has(result.resultId)) return false;
     if (result.resultId) this.appliedResultIds.add(result.resultId);
@@ -239,8 +279,9 @@ export class MatchEngine {
       this.state.fighters[id].shield = result.shieldAfter[id];
     }
 
-    if (result.suddenDeathWin && result.attackerId) {
-      this.winRound(result.attackerId);
+    if (result.suddenDeathWin) {
+      const winner: PlayerId | null = result.isSpecialCounter ? result.defenderId : result.attackerId;
+      if (winner) this.winRound(winner);
     } else if (result.isKnockout) {
       const winner: PlayerId = this.state.fighters.player.hp === 0 ? 'cpu' : 'player';
       this.winRound(winner);
@@ -271,9 +312,6 @@ export class MatchEngine {
     this.state.round += 1;
     for (const id of ['player', 'cpu'] as const) {
       this.state.fighters[id].hp = C.maxHp;
-      if (!C.enableLegacyShieldsAndSpecials) {
-        this.state.fighters[id].shield = 0;
-      }
     }
   }
 }

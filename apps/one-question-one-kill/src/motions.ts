@@ -87,7 +87,7 @@ const registration: Record<string, [number, number, number]> = {
 export const impactMs = 360;
 export const clashImpactMs = 210;
 const duration = GAME_CONFIG.animationMs.battle;
-const clashDuration = GAME_CONFIG.animationMs.clash;
+const clashDuration = 520;
 
 export function prepareDuel(): void {
   for (const key of CORE_DUEL_KEYS) {
