@@ -12,15 +12,17 @@ import {
   type RoomCredentials,
   type Transport,
 } from '@kami-nihongo/multiplayer';
-import type { Question } from '@kami-nihongo/quiz-engine';
-import type { Answer, BattleResult, MatchState, PlayerId } from './engine.js';
+import { GAME_CONFIG as C, type VocabLevel } from './config.js';
+import type { CombatResult, MatchState, PlayerId, VerifiedAnswer } from './engine.js';
+import type { AppLanguage } from './i18n.js';
+import type { ClientQuestionPayload } from './vocab.js';
 
 export { buildInviteUrl, formatRoomCode, isValidRoomCode, parseInviteRoomCode, renderQrSvg, sanitizeRoomCode };
 
 export const DEFAULT_SIGNALING_URL = 'https://kami-nihongo-signaling.kamixnihongo.workers.dev';
 
-export type Level = 'N5' | 'N4' | 'N3';
 export type DuelRole = PlayerRole;
+
 export type StatsSnapshot = {
   correct: number;
   wrong: number;
@@ -28,9 +30,8 @@ export type StatsSnapshot = {
   times: number[];
   attacks: number;
   guards: number;
-  dodges: number;
-  specials: number;
-  counters: number;
+  clashes: number;
+  criticals: number;
 };
 
 export interface DuelConnectionDetails {
@@ -39,58 +40,154 @@ export interface DuelConnectionDetails {
   localSlot: PlayerId;
 }
 
+export type AnswerDiagnostics = {
+  openDriftMs: number;
+  hiddenDuringQuestion: boolean;
+  inputType: 'pointer' | 'keyboard';
+};
+
+export type AnswerAnomaly = 'backdated' | 'suspicious_fast' | 'high_open_drift' | 'tab_hidden';
+
+export type AnswerSubmission = {
+  matchId: string;
+  roundId: number;
+  questionInstanceId: string;
+  choiceId: string;
+  responseTimeMs: number;
+  diagnostics: AnswerDiagnostics;
+};
+
+export type AnswerValidationContext = {
+  matchId: string;
+  roundId: number;
+  questionInstanceId: string;
+  phase: string;
+  validChoiceIds: readonly string[];
+  correctChoiceId: string;
+  alreadyAnswered: boolean;
+  scheduledOpenHostMs: number;
+  serverReceivedHostMs: number;
+  answerLimitMs: number;
+  arrivalGraceMs: number;
+  rttMs: number;
+};
+
+export type AnswerValidationOutcome =
+  | { ok: false; reason: 'wrong_match' | 'wrong_round' | 'wrong_question' | 'not_open' | 'duplicate' | 'invalid_choice' | 'invalid_time' | 'past_deadline' | 'false_start' }
+  | {
+      ok: true;
+      verified: VerifiedAnswer;
+      anomalies: AnswerAnomaly[];
+      shouldInvalidateQuestion: boolean;
+    };
+
 export type DuelWireMessage =
   | { type: 'ping'; payload: { id: string; clientSentAt: number } }
   | { type: 'pong'; payload: { id: string; clientSentAt: number; hostReceivedAt: number; hostSentAt: number } }
-  | { type: 'lobby-ready'; payload: { ready: boolean; level?: Level } }
-  | { type: 'match-start'; payload: { level: Level; matchState: MatchState; stats: Record<PlayerId, StatsSnapshot> } }
-  | { type: 'round-intro'; payload: { round: number; matchState: MatchState; roundRemainingMs: number; suddenDeath: boolean; reason: 'round' | 'sudden-death' } }
-  | { type: 'wait'; payload: { matchState: MatchState; roundRemainingMs: number; suddenDeath: boolean } }
+  | { type: 'lobby-ready'; payload: { ready: boolean; level?: VocabLevel; language?: AppLanguage; imagesEnabled?: boolean } }
+  | { type: 'client_ready'; payload: { matchId: string; ready: boolean; language: AppLanguage; imagesEnabled: boolean } }
   | {
-      type: 'question';
+      type: 'match_start';
       payload: {
-        token: number;
-        question: Question;
+        matchId: string;
+        level: VocabLevel;
+        languages: Record<PlayerId, AppLanguage>;
+        imagesEnabled: boolean;
+        matchState: MatchState;
+        stats: Record<PlayerId, StatsSnapshot>;
+      };
+    }
+  | {
+      type: 'round_intro';
+      payload: {
+        matchId: string;
+        round: number;
+        matchState: MatchState;
         roundRemainingMs: number;
         suddenDeath: boolean;
-        firstAnswerMs: number;
-        readingBonusMs: number;
-        rankGraceMs: number;
+        reason: 'round' | 'sudden-death';
       };
     }
   | {
-      type: 'rival-status';
+      type: 'face_off';
       payload: {
-        token: number;
-        firstCorrectBy: PlayerId;
-        defenseRemainingMs: number;
+        matchId: string;
+        round: number;
+        matchState: MatchState;
         roundRemainingMs: number;
+        suddenDeath: boolean;
+        afterClash: boolean;
+        clashStreak: number;
       };
     }
   | {
-      type: 'battle';
+      type: 'question_prepare';
       payload: {
-        token: number;
-        result: BattleResult;
-        answers: Partial<Record<PlayerId, Answer>>;
+        matchId: string;
+        roundId: number;
+        questionInstanceId: string;
+        question: ClientQuestionPayload;
+        scheduledOpenHostMs: number;
+        answerLimitMs: number;
+        roundRemainingMs: number;
+        suddenDeath: boolean;
+        afterClash: boolean;
+        rescheduleCount: number;
+      };
+    }
+  | {
+      type: 'question_reschedule';
+      payload: {
+        matchId: string;
+        roundId: number;
+        questionInstanceId: string;
+        scheduledOpenHostMs: number;
+        rescheduleCount: number;
+        fallbackPromptText?: string;
+        fallbackPromptLang?: AppLanguage;
+        fallbackFormat?: 'localized_text';
+      };
+    }
+  | {
+      type: 'question_ready';
+      payload: {
+        matchId: string;
+        roundId: number;
+        questionInstanceId: string;
+        ready: boolean;
+        assetFailed?: boolean;
+        decodeMs?: number;
+      };
+    }
+  | {
+      type: 'answer_submit';
+      payload: AnswerSubmission;
+    }
+  | {
+      type: 'question_result';
+      payload: {
+        matchId: string;
+        roundId: number;
+        resultId: string;
+        questionInstanceId: string;
+        correctChoiceId: string;
+        correctJa: string;
+        result: CombatResult;
+        answers: Partial<Record<PlayerId, VerifiedAnswer>>;
         matchStateBefore: MatchState;
         matchStateAfter: MatchState;
         roundRemainingMs: number;
         suddenDeath: boolean;
+        clashStreak: number;
         stats: Record<PlayerId, StatsSnapshot>;
+        invalidated?: boolean;
+        invalidationReason?: string;
       };
     }
   | {
-      type: 'sudden-death-miss';
+      type: 'round_end';
       payload: {
-        token: number;
-        answers: Partial<Record<PlayerId, Answer>>;
-        stats: Record<PlayerId, StatsSnapshot>;
-      };
-    }
-  | {
-      type: 'round-end';
-      payload: {
+        matchId: string;
         winner: PlayerId;
         reason: 'ko' | 'time-up' | 'sudden-death';
         matchState: MatchState;
@@ -98,13 +195,13 @@ export type DuelWireMessage =
       };
     }
   | {
-      type: 'match-end';
+      type: 'match_end';
       payload: {
+        matchId: string;
         matchState: MatchState;
         stats: Record<PlayerId, StatsSnapshot>;
       };
     }
-  | { type: 'answer'; payload: { token: number; choiceId: string; elapsedMs: number } }
   | { type: 'rematch-ready'; payload: { ready: boolean } }
   | { type: 'leave'; payload: { reason: 'exit' | 'title' } };
 
@@ -112,16 +209,17 @@ const VALID_TYPES = new Set<DuelWireMessage['type']>([
   'ping',
   'pong',
   'lobby-ready',
-  'match-start',
-  'round-intro',
-  'wait',
-  'question',
-  'rival-status',
-  'battle',
-  'sudden-death-miss',
-  'round-end',
-  'match-end',
-  'answer',
+  'client_ready',
+  'match_start',
+  'round_intro',
+  'face_off',
+  'question_prepare',
+  'question_reschedule',
+  'question_ready',
+  'answer_submit',
+  'question_result',
+  'round_end',
+  'match_end',
   'rematch-ready',
   'leave',
 ]);
@@ -149,26 +247,103 @@ export function resolveSignalingUrl(options?: {
 }
 
 /**
- * Clamp a guest's self-reported reaction time against the host's observed elapsed time
- * and measured round-trip latency so network transit delay does not penalize the guest,
- * while preventing arbitrarily backdated timestamps.
+ * Bounded network arrival grace after server answer deadline.
+ * Never grants extra thinking time—only covers in-flight packet delivery.
  */
-export function clampGuestElapsedMs(
-  reportedElapsedMs: number,
-  hostElapsedMs: number,
-  roundTripMs: number,
-  maxWindowMs: number,
-): number {
-  const safeMax = Math.max(0, Math.round(maxWindowMs));
-  const safeHost = Math.max(0, Math.min(safeMax, Math.round(Number.isFinite(hostElapsedMs) ? hostElapsedMs : safeMax)));
-  if (!Number.isFinite(reportedElapsedMs) || reportedElapsedMs < 0) {
-    return safeHost;
+export function computeArrivalGraceMs(rttMs: number): number {
+  const safeRtt = Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0;
+  const estimatedOneWay = Math.round(safeRtt * 0.75) + 80;
+  return Math.max(C.online.minArrivalGraceMs, Math.min(C.online.maxArrivalGraceMs, estimatedOneWay));
+}
+
+/**
+ * Server-authoritative validation for a player's submitted answer (v0.2 spec §8.4).
+ *
+ * - Rejects stale/future questions, wrong match/round, duplicate answers, invalid choices,
+ *   false starts, and non-finite / negative / over-limit reaction times.
+ * - Cross-checks reported reaction time against server receive time & RTT/clock tolerance
+ *   without penalizing normal network transit delay.
+ * - Flags anomalies for diagnostics without auto-banning on a single fast answer.
+ */
+export function validateSubmittedAnswer(
+  playerId: PlayerId,
+  submission: AnswerSubmission,
+  ctx: AnswerValidationContext,
+): AnswerValidationOutcome {
+  if (submission.matchId !== ctx.matchId) {
+    return { ok: false, reason: 'wrong_match' };
   }
-  const safeRtt = Number.isFinite(roundTripMs) && roundTripMs > 0 ? roundTripMs : 0;
-  const maxCompensation = Math.min(450, Math.max(120, Math.round(safeRtt) + 80));
-  const minAllowed = Math.max(0, safeHost - maxCompensation);
-  const maxAllowed = Math.min(safeMax, safeHost + 60);
-  return Math.round(Math.min(maxAllowed, Math.max(minAllowed, reportedElapsedMs)));
+  if (submission.roundId !== ctx.roundId) {
+    return { ok: false, reason: 'wrong_round' };
+  }
+  if (submission.questionInstanceId !== ctx.questionInstanceId) {
+    return { ok: false, reason: 'wrong_question' };
+  }
+  if (ctx.phase !== 'QUESTION_OPEN') {
+    return { ok: false, reason: 'not_open' };
+  }
+  if (ctx.alreadyAnswered) {
+    return { ok: false, reason: 'duplicate' };
+  }
+  if (!ctx.validChoiceIds.includes(submission.choiceId)) {
+    return { ok: false, reason: 'invalid_choice' };
+  }
+  const reported = submission.responseTimeMs;
+  if (!Number.isFinite(reported) || reported < 0 || reported > ctx.answerLimitMs) {
+    return { ok: false, reason: 'invalid_time' };
+  }
+
+  const serverElapsedMs = ctx.serverReceivedHostMs - ctx.scheduledOpenHostMs;
+  if (serverElapsedMs < -C.online.clockToleranceMs) {
+    return { ok: false, reason: 'false_start' };
+  }
+  if (serverElapsedMs > ctx.answerLimitMs + ctx.arrivalGraceMs) {
+    return { ok: false, reason: 'past_deadline' };
+  }
+
+  const anomalies: AnswerAnomaly[] = [];
+  const safeRtt = Number.isFinite(ctx.rttMs) && ctx.rttMs > 0 ? ctx.rttMs : 0;
+  // Because one-way delay cannot be known exactly from RTT, allow up to full RTT + clockTolerance
+  // between client's measured reaction time and server receive time.
+  const maxTransitDelta = Math.min(C.online.maxArrivalGraceMs + 150, Math.round(safeRtt) + C.online.clockToleranceMs);
+  const clampedServerElapsed = Math.max(0, Math.min(ctx.answerLimitMs, Math.round(serverElapsedMs)));
+  const minPlausible = Math.max(0, clampedServerElapsed - maxTransitDelta);
+  const maxPlausible = Math.min(ctx.answerLimitMs, clampedServerElapsed + C.online.clockToleranceMs);
+
+  let verifiedMs = Math.round(reported);
+  if (verifiedMs < minPlausible) {
+    anomalies.push('backdated');
+    verifiedMs = minPlausible;
+  } else if (verifiedMs > maxPlausible) {
+    verifiedMs = maxPlausible;
+  }
+
+  if (verifiedMs < C.online.suspiciousFastThresholdMs) {
+    anomalies.push('suspicious_fast');
+  }
+
+  let shouldInvalidateQuestion = false;
+  const openDrift = submission.diagnostics?.openDriftMs;
+  if (Number.isFinite(openDrift) && Math.abs(openDrift) > C.online.maxAllowedOpenDriftMs) {
+    anomalies.push('high_open_drift');
+    shouldInvalidateQuestion = true;
+  }
+  if (submission.diagnostics?.hiddenDuringQuestion) {
+    anomalies.push('tab_hidden');
+    shouldInvalidateQuestion = true;
+  }
+
+  return {
+    ok: true,
+    verified: {
+      playerId,
+      choiceId: submission.choiceId,
+      correct: submission.choiceId === ctx.correctChoiceId,
+      responseTimeMs: verifiedMs,
+    },
+    anomalies,
+    shouldInvalidateQuestion,
+  };
 }
 
 export function parseDuelWireMessage(raw: string): DuelWireMessage | null {
@@ -213,6 +388,7 @@ export class DuelOnlineClient extends EventTarget {
   #credentials: RoomCredentials | null = null;
   #pingTimers: number[] = [];
   #waitAbort: AbortController | null = null;
+  #syncSampleCount = 0;
 
   constructor(signalingUrl = resolveSignalingUrl()) {
     super();
@@ -234,6 +410,72 @@ export class DuelOnlineClient extends EventTarget {
 
   get roundTripMs(): number {
     return this.#clock.roundTripMs;
+  }
+
+  get clockOffsetMs(): number {
+    return this.#clock.offsetMs;
+  }
+
+  get syncSampleCount(): number {
+    return this.#syncSampleCount;
+  }
+
+  /**
+   * Current timestamp in the Host's wall clock.
+   * On the Host returns local Date.now(); on the Guest applies the synced clock offset.
+   */
+  hostNow(localNow = Date.now()): number {
+    if (this.#credentials?.role === 'host') return localNow;
+    return this.#clock.hostNow(localNow);
+  }
+
+  /**
+   * Collect multiple RTT/clock-offset samples before starting a synchronized match.
+   */
+  async ensureClockSync(
+    minSamples: number = C.online.minClockSyncSamples,
+    timeoutMs: number = C.online.clockSyncTimeoutMs,
+  ): Promise<{ samples: number; rttMs: number; offsetMs: number }> {
+    if (!this.connected) {
+      return { samples: this.#syncSampleCount, rttMs: this.roundTripMs, offsetMs: this.clockOffsetMs };
+    }
+    if (this.#syncSampleCount >= minSamples) {
+      return { samples: this.#syncSampleCount, rttMs: this.roundTripMs, offsetMs: this.clockOffsetMs };
+    }
+
+    const sendPing = () => {
+      if (!this.connected) return;
+      this.trySend({
+        type: 'ping',
+        payload: { id: String(Math.random()).slice(2, 10), clientSentAt: Date.now() },
+      });
+    };
+
+    const setTimer = typeof window !== 'undefined' ? window.setTimeout.bind(window) : setTimeout;
+    const clearTimer = typeof window !== 'undefined' ? window.clearTimeout.bind(window) : clearTimeout;
+
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimer(timeoutId);
+        this.removeEventListener('sync-sample', onSample);
+        resolve({ samples: this.#syncSampleCount, rttMs: this.roundTripMs, offsetMs: this.clockOffsetMs });
+      };
+
+      const onSample = () => {
+        if (this.#syncSampleCount >= minSamples) {
+          finish();
+        } else {
+          setTimer(sendPing, 60);
+        }
+      };
+
+      const timeoutId = setTimer(finish, timeoutMs);
+      this.addEventListener('sync-sample', onSample);
+      sendPing();
+    });
   }
 
   async createRoom(onCreated?: (credentials: RoomCredentials) => void): Promise<DuelConnectionDetails> {
@@ -322,6 +564,7 @@ export class DuelOnlineClient extends EventTarget {
     this.#signaling?.close();
     this.#signaling = null;
     this.#credentials = null;
+    this.#syncSampleCount = 0;
   }
 
   private async openTransport(
@@ -330,6 +573,7 @@ export class DuelOnlineClient extends EventTarget {
     signaling: SignalingClient | null,
   ): Promise<DuelConnectionDetails> {
     this.#transport = transport;
+    this.#syncSampleCount = 0;
     transport.onMessage((data) => {
       const message = parseDuelWireMessage(data);
       if (!message) return;
@@ -353,6 +597,8 @@ export class DuelOnlineClient extends EventTarget {
           message.payload.hostSentAt,
           Date.now(),
         );
+        this.#syncSampleCount += 1;
+        this.dispatchEvent(new CustomEvent('sync-sample'));
         return;
       }
       this.dispatchEvent(new CustomEvent<DuelWireMessage>('message', { detail: message }));
@@ -386,9 +632,10 @@ export class DuelOnlineClient extends EventTarget {
     const setTimer = typeof window !== 'undefined' ? window.setTimeout.bind(window) : setTimeout;
     const setLoop = typeof window !== 'undefined' ? window.setInterval.bind(window) : setInterval;
     this.#pingTimers.push(
-      Number(setTimer(sendPing, 120)),
-      Number(setTimer(sendPing, 300)),
-      Number(setLoop(sendPing, 3_000)),
+      Number(setTimer(sendPing, 90)),
+      Number(setTimer(sendPing, 200)),
+      Number(setTimer(sendPing, 350)),
+      Number(setLoop(sendPing, 2_500)),
     );
   }
 
