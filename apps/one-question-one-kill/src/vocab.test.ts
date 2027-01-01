@@ -19,11 +19,11 @@ describe('Kanji + Furigana ruby helpers', () => {
   it('converts {漢字|ふりがな} to plain, reading, and safe <ruby> HTML', () => {
     expect(stripRubyToPlain('{犬|いぬ}')).toBe('犬');
     expect(stripRubyToReading('{犬|いぬ}')).toBe('いぬ');
-    expect(renderRubyHtml('{犬|いぬ}')).toBe('<ruby>犬<rp>(</rp><rt>いぬ</rt><rp>)</rp></ruby>');
+    expect(renderRubyHtml('{犬|いぬ}')).toBe('<ruby translate="no" class="notranslate">犬<rp>(</rp><rt>いぬ</rt><rp>)</rp></ruby>');
 
     expect(stripRubyToPlain('{食|た}べる')).toBe('食べる');
     expect(stripRubyToReading('{食|た}べる')).toBe('たべる');
-    expect(renderRubyHtml('{食|た}べる')).toBe('<ruby>食<rp>(</rp><rt>た</rt><rp>)</rp></ruby>べる');
+    expect(renderRubyHtml('{食|た}べる')).toBe('<ruby translate="no" class="notranslate">食<rp>(</rp><rt>た</rt><rp>)</rp></ruby>べる');
 
     expect(stripRubyToPlain('りんご')).toBe('りんご');
     expect(renderRubyHtml('りんご')).toBe('りんご');

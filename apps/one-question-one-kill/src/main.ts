@@ -2356,26 +2356,27 @@ function questionSlotMarkup(): string {
       ? `<span class="locked-pill">${tl('Locked', '回答済み', 'Enviado', '已锁定', '선택 완료', 'تم الإرسال')}</span>`
       : '';
 
-  return `<section class="question-slot">
-    <section class="question-card ${openFlashActive ? 'just-opened' : ''} ${isDefending ? 'defense-alert' : ''}">
+  return `<section class="question-slot notranslate" translate="no">
+    <section class="question-card notranslate ${openFlashActive ? 'just-opened' : ''} ${isDefending ? 'defense-alert' : ''}" translate="no">
       <div class="timer ${isDefenseOpen ? 'defense-window' : ''}"><i id="question-timer"></i></div>
       <div class="question-meta">
         <p class="category">${q.level} · ${posLabel(q.partOfSpeech)}${q.format === 'image' ? ` · ${tl('Image', 'イラスト', 'Imagen', '看图', '그림', 'صورة')}` : ''}</p>
         ${rightPill}
       </div>
       <div class="prompt-stage">${promptMarkup}</div>
-      <div class="choices" dir="ltr">
+      <div class="choices notranslate" dir="ltr" translate="no">
         ${q.choices.map((choice, idx) => {
           const picked = myChoiceId === choice.id;
           const isCorrect = isResolve && resolvedCorrectChoiceId === choice.id;
           const isWrongPicked = isResolve && picked && resolvedCorrectChoiceId !== null && choice.id !== resolvedCorrectChoiceId;
           const cls = [
+            'notranslate',
             picked && !isResolve ? 'selected' : '',
             isCorrect ? 'correct' : '',
             isWrongPicked ? 'incorrect' : '',
           ].filter(Boolean).join(' ');
           const labelHtml = choice.jaRuby ? renderRubyHtml(choice.jaRuby) : choice.ja;
-          return `<button type="button" lang="ja" dir="ltr" data-choice="${choice.id}" ${locked ? 'disabled' : ''} class="${cls}"><span>${idx + 1}</span><b class="choice-label">${labelHtml}</b></button>`;
+          return `<button type="button" lang="ja" dir="ltr" translate="no" data-choice="${choice.id}" ${locked ? 'disabled' : ''} class="${cls}"><span>${idx + 1}</span><b class="choice-label notranslate" translate="no">${labelHtml}</b></button>`;
         }).join('')}
       </div>
     </section>
@@ -2661,10 +2662,10 @@ function renderReviewSection(): string {
     const timeNote = item.responseTimeMs !== undefined ? ` (${(item.responseTimeMs / 1000).toFixed(2)}s)` : '';
     const expHtml = item.explanation ? `<p class="vocab-review-exp" lang="ja">${item.explanation}</p>` : '';
 
-    return `<article>
+    return `<article class="notranslate" translate="no">
       ${head}
-      <p class="vocab-review-line">${duelLabels.correct(lang)}: <b class="correct-text" lang="ja">${correctHtml}</b></p>
-      <p class="vocab-review-line">${duelLabels.picked(lang)}: <b class="${isMissed ? 'miss-text' : 'correct-text'}" lang="ja">${pickedHtml}</b>${timeNote}</p>
+      <p class="vocab-review-line">${duelLabels.correct(lang)}: <b class="correct-text notranslate" lang="ja" translate="no">${correctHtml}</b></p>
+      <p class="vocab-review-line">${duelLabels.picked(lang)}: <b class="${isMissed ? 'miss-text' : 'correct-text'} notranslate" lang="ja" translate="no">${pickedHtml}</b>${timeNote}</p>
       ${expHtml}
     </article>`;
   };

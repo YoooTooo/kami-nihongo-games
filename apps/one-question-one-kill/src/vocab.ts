@@ -101,7 +101,7 @@ export function renderRubyHtml(rubyText: string): string {
     }
     const base = escapeHtml(match[1]!);
     const reading = escapeHtml(match[2]!);
-    out += `<ruby>${base}<rp>(</rp><rt>${reading}</rt><rp>)</rp></ruby>`;
+    out += `<ruby translate="no" class="notranslate">${base}<rp>(</rp><rt>${reading}</rt><rp>)</rp></ruby>`;
     lastIndex = match.index + match[0].length;
   }
   if (lastIndex < rubyText.length) {
