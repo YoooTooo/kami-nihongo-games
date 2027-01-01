@@ -41,11 +41,9 @@ async function preloadAssets() {
     cannonStandby: '../../charactor/yuri-momoka/motions/cannon-standby.webp',
     cannonLoaded: '../../charactor/yuri-momoka/motions/cannon-loaded.webp',
     cannonLaunch: '../../charactor/yuri-momoka/motions/cannon-teacher-launch.webp',
-    teacherStandby: '../../charactor/toyo-sensei/motions/standby.webp',
-    teacherFlightLarge: '../../charactor/toyo-sensei/motions/cursed-flight-large.webp',
-    teacherFlightMed: '../../charactor/toyo-sensei/motions/cursed-flight-medium.webp',
-    teacherFlightSmall: '../../charactor/toyo-sensei/motions/cursed-flight-small.webp',
-    teacherFlight: '../../charactor/toyo-sensei/motions/flight.webp',
+    teacherStandby: '../../charactor/toyo-sensei/motions/cursed-standby.webp',
+    teacherFlight: '../../charactor/toyo-sensei/motions/clean-flight.webp',
+    cursedDoll: '../../charactor/toyo-sensei/motions/cursed-doll.webp',
     teacherRoll: '../../charactor/toyo-sensei/motions/roll-and-land.webp',
     teacherGroundRoll: '../../charactor/toyo-sensei/motions/ground-roll-1.webp',
     teacherSeated: '../../charactor/toyo-sensei/motions/seated.webp',
@@ -354,41 +352,73 @@ function drawSkyFlightScene(ctx, state, assets) {
     ctx.restore();
   }
 
-  // Draw Toyo-sensei flight / roll / seated sprite
-  let clipId = 'cursed-flight-large';
-  let img = assets.images.teacherFlightLarge;
-  let rot = state.pitchRad * 0.45;
+  // Separated Cursed Japanese Doll + dark violet aura trailing behind Toyo-sensei while cursed
+  const curseRatio = clamp(1 - state.flightProgress * 1.45, 0, 1);
+  const teacherDrawY = state.landed || state.phase === 'finishHold' ? Math.min(groundScreenY, 1460) : teacherScreenY;
+  if (curseRatio > 0.02 && !state.landed && state.phase !== 'finishHold') {
+    const dollX = teacherScreenX - (58 + (1 - curseRatio) * 35);
+    const dollY = teacherDrawY - 92 + Math.sin(state.timeMs * 0.006) * 14;
+    ctx.save();
+    const auraR = 110 + curseRatio * 95;
+    const aura = ctx.createRadialGradient(dollX, dollY, 16, dollX, dollY, auraR);
+    aura.addColorStop(0, `rgba(60, 12, 118, ${(0.55 * curseRatio).toFixed(3)})`);
+    aura.addColorStop(0.55, `rgba(156, 52, 245, ${(0.34 * curseRatio).toFixed(3)})`);
+    aura.addColorStop(1, 'rgba(62, 188, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(dollX, dollY, auraR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = clamp(0.24 + 0.68 * Math.pow(curseRatio, 0.7), 0, 0.92);
+    const dollFrames = getMotionFrames(assets.catalog, 'toyo-sensei', 'cursed-doll');
+    const dollIdx = curseRatio >= 0.55 ? (Math.floor(state.timeMs / 950) % 2) + 1 : Math.floor(state.timeMs / 1100) % 2;
+    drawMotionFrame(ctx, {
+      image: assets.images.cursedDoll,
+      frames: dollFrames,
+      frameIndex: dollIdx,
+      x: dollX,
+      y: dollY,
+      height: Math.round(210 + 115 * curseRatio),
+      facing: 1,
+      rotation: state.pitchRad * 0.25 + Math.sin(state.timeMs * 0.004) * 0.04,
+      tintGlow: '#9d4edd',
+    });
+    ctx.restore();
+  }
+
+  // Draw Toyo-sensei clean separated flight / roll / seated sprite
+  const flightLoop = [0, 1, 2, 3, 4, 3, 2, 1];
+  let clipId = 'clean-flight';
+  let img = assets.images.teacherFlight;
+  let rot = state.pitchRad * 0.42;
+  let frameIndex = flightLoop[Math.floor(state.timeMs / 95) % flightLoop.length];
   if (state.phase === 'finishHold') {
     clipId = 'seated';
     img = assets.images.teacherSeated;
     rot = 0;
+    frameIndex = 0;
   } else if (state.landed) {
     clipId = 'ground-roll-1';
     img = assets.images.teacherGroundRoll;
     rot = 0;
+    frameIndex = 0;
   } else if (state.bounceCount >= 1) {
     clipId = 'roll-and-land';
     img = assets.images.teacherRoll;
     rot = 0;
-  } else if (state.flightProgress > 0.45) {
-    clipId = 'flight';
-    img = assets.images.teacherFlight;
-  } else if (state.flightProgress > 0.22) {
-    clipId = 'cursed-flight-medium';
-    img = assets.images.teacherFlightMed;
+    frameIndex = Math.floor(state.timeMs / 120);
   }
 
   const frames = getMotionFrames(assets.catalog, 'toyo-sensei', clipId);
   drawMotionFrame(ctx, {
     image: img,
     frames,
-    frameIndex: Math.floor(state.timeMs / 90),
+    frameIndex,
     x: teacherScreenX,
-    y: state.landed || state.phase === 'finishHold' ? Math.min(groundScreenY, 1460) : teacherScreenY,
+    y: teacherDrawY,
     height: 295,
     facing: 1,
     rotation: rot,
-    tintGlow: !state.landed ? '#ffe566' : null,
+    tintGlow: !state.landed ? (curseRatio > 0.1 ? '#c77dff' : '#ffe566') : null,
   });
 }
 

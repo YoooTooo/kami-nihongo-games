@@ -85,12 +85,24 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 .col-card img{width:42px;height:42px;image-rendering:pixelated}
 .col-card small{font-weight:500;color:#bdb3d4;font-size:10px;line-height:1.3}
 
-/* Multi-touch handheld gamepad */
+/* Multi-touch handheld gamepad with Virtual Stick */
 #pad{position:absolute;bottom:0;left:0;right:0;display:none;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:2;padding:0 max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.pad-group{display:flex;gap:10px;align-items:flex-end}
+.pad-group{display:flex;align-items:flex-end}
 .pad-right{position:relative;display:flex;gap:12px;align-items:flex-end}
+.vstick{pointer-events:auto;position:relative;width:clamp(112px,24cqw,138px);height:clamp(112px,24cqw,138px);border-radius:50%;background:radial-gradient(circle at center,#252042d4 0%,#161328cc 72%,#0e0c1ce0 100%);border:3px solid #fff4cdd0;box-shadow:0 4px #090816aa,inset 0 0 14px #0a0817aa;touch-action:none;user-select:none}
+.vstick::before{content:"";position:absolute;inset:24%;border-radius:50%;border:1.5px dashed #fff4cd40;pointer-events:none}
+.vstick.active{border-color:#ffc94a;box-shadow:0 4px #090816aa,0 0 14px #ffc94a55,inset 0 0 14px #0a0817aa}
+.vstick-dir{position:absolute;font-size:13px;line-height:1;color:#fff4cd66;pointer-events:none;transition:color .08s,transform .08s}
+.vstick-dir.up{top:7px;left:50%;transform:translateX(-50%)}
+.vstick-dir.down{bottom:7px;left:50%;transform:translateX(-50%)}
+.vstick-dir.left{left:8px;top:50%;transform:translateY(-50%)}
+.vstick-dir.right{right:8px;top:50%;transform:translateY(-50%)}
+.vstick-dir.on{color:#ffc94a;text-shadow:0 0 8px #ffc94a}
+.vstick-knob{position:absolute;left:50%;top:50%;width:44%;height:44%;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#fff9e4 0%,#e5d7b8 48%,#8f82a8 100%);border:2.5px solid #fff4cd;box-shadow:0 3px 8px #070611cc;pointer-events:none;transition:transform .09s ease-out,background .1s}
+.vstick.active .vstick-knob{transition:none;background:radial-gradient(circle at 35% 30%,#fffbe6 0%,#ffd76b 55%,#d48f2c 100%);border-color:#fff8df}
 #pad button{pointer-events:auto;width:clamp(54px,13cqw,74px);height:clamp(54px,13cqw,74px);padding:0;margin:0;display:inline-grid;place-items:center;background:#1b1730cc;color:white;border:3px solid #fff4cdd8;border-radius:50%;box-shadow:0 4px #090816aa;font-size:19px;touch-action:none}
 #pad button[data-action="jump"]{background:#ffc94ae0;color:#241a35;font-size:14px}
+#pad button[data-action="jump"].flying{background:#7be3ffe8;color:#142336;border-color:#e5fbff;box-shadow:0 4px #090816aa,0 0 14px #7be3ff99}
 #pad button[data-action="attack"]{background:#e45749dc;color:#fff8df;font-size:14px;transform:translateY(-14px)}
 #pad button[data-action="act"]{position:absolute;right:4px;bottom:calc(100% + 12px);width:clamp(48px,11cqw,60px);height:clamp(48px,11cqw,60px);background:#33a874e6;color:#fff;font-size:12px}
 #pad button.pressed{transform:translateY(3px);box-shadow:none;filter:brightness(1.16)}
@@ -107,6 +119,7 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
  h2{font-size:clamp(16px,2.6cqw,24px)}
  .puz-btn,.word-pill{font-size:clamp(14px,2.1cqw,18px);min-height:40px;padding:8px 12px}
  .col-grid{max-height:48dvh}
+ .vstick{width:clamp(108px,17vw,132px);height:clamp(108px,17vw,132px)}
  #pad button{width:clamp(54px,9.5vw,68px);height:clamp(54px,9.5vw,68px);font-size:15px}
  #pad button[data-action="jump"]{width:clamp(60px,10.5vw,74px);height:clamp(60px,10.5vw,74px);font-size:14px}
  #pad button[data-action="act"]{width:52px;height:52px;font-size:12px;bottom:calc(100% + 10px)}
@@ -122,7 +135,8 @@ button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 @media(orientation:portrait){
  main{width:min(100vw,520px);height:100dvh;display:flex;flex-direction:column;background:#171526}
  canvas{aspect-ratio:auto;height:100%;min-height:0;flex:1}
- #pad{position:relative;bottom:auto;padding-top:16px;padding-bottom:max(18px,env(safe-area-inset-bottom));background:#171526}
+ #pad{position:relative;bottom:auto;padding-top:14px;padding-bottom:max(18px,env(safe-area-inset-bottom));background:#171526}
+ .vstick{width:clamp(112px,30cqw,134px);height:clamp(112px,30cqw,134px)}
  #pad button{padding:0;width:clamp(54px,16cqw,68px);height:clamp(54px,16cqw,68px);font-size:14px}
  #pad button[data-action="attack"]{transform:translateY(-6px)}
  #pad button[data-action="attack"].pressed{transform:translateY(-3px)}
@@ -172,8 +186,13 @@ main.tutorial-open #pad{z-index:9}
 <aside id="devPanel" hidden aria-label="Developer Game Feel Tuning Panel"></aside>
 <div id="pad">
   <div class="pad-group">
-    <button type="button" data-action="left">◀</button>
-    <button type="button" data-action="right">▶</button>
+    <div id="stick" class="vstick" role="group" aria-label="Move stick">
+      <span class="vstick-dir up" aria-hidden="true">▲</span>
+      <span class="vstick-dir down" aria-hidden="true">▼</span>
+      <span class="vstick-dir left" aria-hidden="true">◀</span>
+      <span class="vstick-dir right" aria-hidden="true">▶</span>
+      <div id="stickKnob" class="vstick-knob"></div>
+    </div>
   </div>
   <div class="pad-right">
     <button id="actBtn" type="button" data-action="act" hidden>ACT</button>
@@ -191,7 +210,7 @@ main.tutorial-open #pad{z-index:9}
   <h1>Kotodama Adventure</h1>
   <p>Explore the shrine, solve Japanese puzzles to awaken your powers, and collect hidden Japanese treasures!</p>
   <div id="stageMeta" class="stage-meta"></div>
-  <p id="help" class="sub">Move ← → / A D · Jump Space / W (Hold in air to Fly) · Attack J (after awakening, hold & release or use K) · E / ↑ Finish at gate</p>
+  <p id="help" class="sub">Move ← → / A D · Jump Space (Tap in air to Fly, steer with ↑↓←→ / WASD) · ↓ Drop platform · Attack J (↑+J Uppercut, hold for Special) · E Finish at gate</p>
   <div>
     <a id="siteHome" href="https://kamixnihongo.com/">⌂ Home</a>
     <button id="play" disabled>Play Stage 1</button>

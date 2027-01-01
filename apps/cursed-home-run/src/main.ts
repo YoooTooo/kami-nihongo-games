@@ -17,7 +17,7 @@ type CannonVisual = { id: CannonClipId; clip: MotionClip; frameIndex: number; co
 type TargetKind = 'cannon' | 'zora' | 'jelrinne';
 type QuestionLevel = 'N5' | 'N4' | 'N3';
 type MotionAsset = { clip: MotionClip; image: HTMLImageElement };
-type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; loop?: boolean; landing?: MotionAsset; hit?: MotionAsset; roll1?: MotionAsset; roll2?: MotionAsset; seated?: MotionAsset; landingStartedAt?: number; wasGrounded?: boolean; curseFlights?: { large: MotionAsset; medium: MotionAsset; small: MotionAsset } };
+type WorldCharacter = { character: string; motion: string; clip: MotionClip; image: HTMLImageElement; worldX: number; worldY: number; startedAt: number; frameMs: number; loop?: boolean; landing?: MotionAsset; hit?: MotionAsset; roll1?: MotionAsset; roll2?: MotionAsset; seated?: MotionAsset; landingStartedAt?: number; wasGrounded?: boolean };
 
 // Keep the frame definitions in the JS bundle. Only images are fetched at play time.
 const motionClips = motionData.characters as Record<string,Record<string,MotionClip>>;
@@ -30,17 +30,17 @@ const cannonImageUrls: Record<string, string> = {
 const gameMotionImageUrls: Record<string, string> = {
   'amaterasu/battle-ready': new URL('../../../asset/charactor/amaterasu/motions/battle-ready.webp', import.meta.url).href,
   'amaterasu/uppercut': new URL('../../../asset/charactor/amaterasu/motions/uppercut.webp', import.meta.url).href,
-  'toyo-sensei/standby': new URL('../../../asset/charactor/toyo-sensei/motions/standby.webp', import.meta.url).href,
-  'toyo-sensei/flight': new URL('../../../asset/charactor/toyo-sensei/motions/flight.webp', import.meta.url).href,
-  'toyo-sensei/cursed-flight-large': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-flight-large.webp', import.meta.url).href,
-  'toyo-sensei/cursed-flight-medium': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-flight-medium.webp', import.meta.url).href,
-  'toyo-sensei/cursed-flight-small': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-flight-small.webp', import.meta.url).href,
+  'toyo-sensei/cursed-standby': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-standby.webp', import.meta.url).href,
+  'toyo-sensei/clean-flight': new URL('../../../asset/charactor/toyo-sensei/motions/clean-flight.webp', import.meta.url).href,
+  'toyo-sensei/cursed-doll': new URL('../../../asset/charactor/toyo-sensei/motions/cursed-doll.webp', import.meta.url).href,
   'toyo-sensei/roll-and-land': new URL('../../../asset/charactor/toyo-sensei/motions/roll-and-land.webp', import.meta.url).href,
   'toyo-sensei/hit': new URL('../../../asset/charactor/toyo-sensei/motions/hit.webp', import.meta.url).href,
   'toyo-sensei/ground-roll-1': new URL('../../../asset/charactor/toyo-sensei/motions/ground-roll-1.webp', import.meta.url).href,
   'toyo-sensei/ground-roll-2': new URL('../../../asset/charactor/toyo-sensei/motions/ground-roll-2.webp', import.meta.url).href,
   'toyo-sensei/seated': new URL('../../../asset/charactor/toyo-sensei/motions/seated.webp', import.meta.url).href,
   'toyo-sensei/finish-1': new URL('../../../asset/charactor/toyo-sensei/motions/finish-1.webp', import.meta.url).href,
+  'toyo-sensei/finish-2': new URL('../../../asset/charactor/toyo-sensei/motions/finish-2.webp', import.meta.url).href,
+  'toyo-sensei/finish-3': new URL('../../../asset/charactor/toyo-sensei/motions/finish-3.webp', import.meta.url).href,
   'zora/battle-ready': new URL('../../../asset/charactor/zora/motions/battle-ready.webp', import.meta.url).href,
   'zora/scooter-attack': new URL('../../../asset/charactor/zora/motions/scooter-attack.webp', import.meta.url).href,
   'jelrinne/stand-right': new URL('../../../asset/charactor/jelrinne/motions/stand-right.webp', import.meta.url).href,
@@ -89,6 +89,16 @@ let worldPixelsPerMeter = 25;
 const motionImages = new Map<string, HTMLImageElement>();
 let worldCharacters: WorldCharacter[] = [];
 let teacherFlight: WorldCharacter | null = null;
+let cursedDollAsset: MotionAsset | null = null;
+let displayCurse: number = C.curseStart;
+let lastObservedCurse: number = C.curseStart;
+let purifyBurstAt = -Infinity;
+let purifiedDissolveAt = -Infinity;
+let displayPitch = 0;
+let flightAnimPhase = 0;
+let lastVisualTickAt = 0;
+let dollLagX = 0;
+let dollLagY = 0;
 let groundCharacter: WorldCharacter | null = null;
 let groundApproachLoading = false;
 let groundApproachFailedTarget = Infinity;
@@ -168,7 +178,7 @@ function resumeGame() {
   root.querySelector('#pause-overlay')?.remove();
   for (const task of activeTimers) scheduleTimer(task);
   if (phase === 'FLYING') { last = gameNow(); raf = requestAnimationFrame(flightLoop); }
-  else if (['COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) animateStandby();
+  else if (['COUNTDOWN', 'CHARGING', 'AIMING', 'LAUNCH_ANIMATION'].includes(phase)) animateStandby();
   const waiters = resumeWaiters.splice(0);
   waiters.forEach(resolve => resolve());
 }
@@ -233,9 +243,21 @@ function bindTitleControls() {
 
 async function loadMenuArt() {
   try {
-    const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'battle-ready'), loadWorldMotion('toyo-sensei', 'standby')]);
+    const [amaterasu, teacher, doll] = await Promise.all([
+      loadWorldMotion('amaterasu', 'battle-ready'),
+      loadWorldMotion('toyo-sensei', 'cursed-standby'),
+      loadWorldMotion('toyo-sensei', 'cursed-doll').catch(() => null),
+    ]);
     if (phase !== 'MENU') return;
-    worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
+    if (doll) cursedDollAsset = doll;
+    displayCurse = C.curseStart;
+    lastObservedCurse = C.curseStart;
+    purifyBurstAt = -Infinity;
+    purifiedDissolveAt = -Infinity;
+    worldCharacters = [
+      makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160),
+      makeWorldCharacter('toyo-sensei', 'cursed-standby', teacher, launchPosition, 0, 220),
+    ];
     root.querySelector('.stage-loading')?.remove();
     animateStandby();
   } catch (error) {
@@ -251,19 +273,47 @@ async function loadMenuArt() {
   }
 }
 
-// Standby is a one-way sequence (curse, pain, recovery, rest).
-// Use the resting cel at the menu, then build up the curse once on launch.
-function standbyFrame(count: number, elapsed: number) {
-  const rest = count - 1;
-  if (phase !== 'LAUNCH_ANIMATION' || reduceMovement.matches) return rest;
-  const remaining = contactFrame * launcherFrameMs - elapsed;
-  if (remaining > 380) return rest;
-  if (remaining > 200) return Math.max(0,rest - 1);
-  return remaining > 75 ? Math.min(1,rest) : 0;
+// Smooth eerie cadence for the separated Cursed Japanese Doll (0=stare, 1=sinister grin, 2=laugh).
+function cursedDollExpression(now: number, mode: 'standby' | 'flight' | 'ground', curseRatio: number) {
+  if (reduceMovement.matches) return mode === 'standby' ? 1 : curseRatio >= 0.5 ? 1 : 0;
+  if (mode === 'standby') {
+    if (phase === 'LAUNCH_ANIMATION' || phase === 'AIMING') {
+      return Math.sin(now * 0.008) > -0.15 ? 2 : 1;
+    }
+    if (phase === 'CHARGING' && now - lastPowerUpAt < 1100) {
+      return 2;
+    }
+    const cycle = (now % 7600) / 7600;
+    if (cycle < 0.42) return 0;
+    if (cycle < 0.78) return 1;
+    return phase === 'MENU' ? (cycle < 0.90 ? 2 : 1) : 2;
+  }
+  if (curseRatio >= 0.65) {
+    const cycle = (now % 2600) / 2600;
+    return cycle < 0.58 ? 1 : 2;
+  }
+  if (curseRatio >= 0.30) {
+    const cycle = (now % 3200) / 3200;
+    return cycle < 0.55 ? 0 : 1;
+  }
+  return 0;
+}
+
+// Separated standby expression for Toyo Sensei (0=drained, 1=glowing cursed eyes, 2=clutching head in agony).
+function isStandbyAgony(now: number) {
+  if (reduceMovement.matches) return false;
+  if (phase === 'AIMING' || phase === 'LAUNCH_ANIMATION' || phase === 'CANNON_SETUP') return true;
+  if (phase === 'CHARGING') {
+    if (now - lastPowerUpAt < 900) return true;
+    // Briefly clutch head when the doll breaks into its maniacal laugh.
+    const cycle = (now % 7600) / 7600;
+    if (cycle >= 0.78 && correct >= 3) return true;
+  }
+  return false;
 }
 
 function animateStandby() {
-  if (paused || !['MENU', 'COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) return;
+  if (paused || !['MENU', 'COUNTDOWN', 'CHARGING', 'AIMING', 'LAUNCH_ANIMATION'].includes(phase)) return;
   drawWorldSprites(0);
   raf = requestAnimationFrame(animateStandby);
 }
@@ -279,13 +329,15 @@ function countdown() {
     else later(startCharge, 500);
   };
   draw();
+  animateStandby();
 }
 
 function startCharge() {
   clearTimers();
   study.reset();
   phase = 'CHARGING';
-  void loadWorldMotion('toyo-sensei', 'flight').catch(()=>{ /* Retried at launch. */ });
+  void loadWorldMotion('toyo-sensei', 'clean-flight').catch(()=>{ /* Retried at launch. */ });
+  void loadWorldMotion('toyo-sensei', 'cursed-doll').then(d => { cursedDollAsset = d; }).catch(()=>{});
   void loadCannonClips().catch(()=>{ cannonLoad = null; });
   launchAngle = C.angleDeg;
   launchSeed = Date.now();
@@ -298,6 +350,14 @@ function startCharge() {
   lastAirHitTime = -1;
   lastBounceAt = 0;
   lastPowerUpAt = 0;
+  displayCurse = C.curseStart;
+  lastObservedCurse = C.curseStart;
+  purifyBurstAt = -Infinity;
+  purifiedDissolveAt = -Infinity;
+  displayPitch = 0;
+  flightAnimPhase = 0;
+  dollLagX = 0;
+  dollLagY = 0;
   encounterWorldX = null;
   cannonApproachLoading = false;
   cannonApproachFailed = false;
@@ -329,10 +389,18 @@ function chargeRemainingMs() {
 
 async function loadChargeArt() {
   try {
-    const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'battle-ready'), loadWorldMotion('toyo-sensei', 'standby')]);
+    const [amaterasu, teacher, doll] = await Promise.all([
+      loadWorldMotion('amaterasu', 'battle-ready'),
+      loadWorldMotion('toyo-sensei', 'cursed-standby'),
+      loadWorldMotion('toyo-sensei', 'cursed-doll').catch(() => null),
+    ]);
     await waitForResume();
     if (phase !== 'CHARGING' && phase !== 'AIMING') return;
-    worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
+    if (doll) cursedDollAsset = doll;
+    worldCharacters = [
+      makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160),
+      makeWorldCharacter('toyo-sensei', 'cursed-standby', teacher, launchPosition, 0, 220),
+    ];
     cancelAnimationFrame(raf);
     animateStandby();
   } catch (error) { console.error(error); }
@@ -505,19 +573,23 @@ async function launch(angleDeg = launchAngle) {
   engine = new HomeRunEngine(launchSeed);
   try {
     // A missing effect must never turn the launched teacher invisible.
-    const [amaterasu, standby, flight] = await Promise.all([
+    const [amaterasu, standby, flight, doll] = await Promise.all([
       loadWorldMotion('amaterasu', 'uppercut'),
-      loadWorldMotion('toyo-sensei', 'standby'),
-      loadWorldMotion('toyo-sensei', 'flight'),
+      loadWorldMotion('toyo-sensei', 'cursed-standby'),
+      loadWorldMotion('toyo-sensei', 'clean-flight'),
+      loadWorldMotion('toyo-sensei', 'cursed-doll').catch(() => null),
     ]);
     await waitForResume();
     if (phase !== 'LAUNCH_ANIMATION') return;
+    if (doll) cursedDollAsset = doll;
     const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, launcherFrameMs, false);
-    const teacher = makeWorldCharacter('toyo-sensei', 'standby', standby, launchPosition, 0, 90);
-    teacherFlight = makeWorldCharacter('toyo-sensei', 'flight', flight, 0, 0, 105);
+    const teacher = makeWorldCharacter('toyo-sensei', 'cursed-standby', standby, launchPosition, 0, 90);
+    teacherFlight = makeWorldCharacter('toyo-sensei', 'clean-flight', flight, 0, 0, 95);
     void attachFlightEffects(teacherFlight);
     worldCharacters = [launcher, teacher];
     renderWorld();
+    cancelAnimationFrame(raf);
+    animateStandby();
     playLaunchFrames(launcher, 0);
   } catch (error) {
     await waitForResume();
@@ -532,10 +604,7 @@ async function launch(angleDeg = launchAngle) {
 }
 
 async function attachFlightEffects(flight:WorldCharacter) {
-  const [large, medium, small, landing, hit, roll1, roll2, seated] = await Promise.all([
-    loadWorldMotion('toyo-sensei', 'cursed-flight-large').catch(()=>null),
-    loadWorldMotion('toyo-sensei', 'cursed-flight-medium').catch(()=>null),
-    loadWorldMotion('toyo-sensei', 'cursed-flight-small').catch(()=>null),
+  const [landing, hit, roll1, roll2, seated] = await Promise.all([
     loadWorldMotion('toyo-sensei', 'roll-and-land').catch(()=>null),
     loadWorldMotion('toyo-sensei', 'hit').catch(()=>null),
     loadWorldMotion('toyo-sensei', 'ground-roll-1').catch(()=>null),
@@ -548,8 +617,6 @@ async function attachFlightEffects(flight:WorldCharacter) {
   if (roll1) flight.roll1 = roll1;
   if (roll2) flight.roll2 = roll2;
   if (seated) flight.seated = seated;
-  const normal = {image:flight.image,clip:flight.clip};
-  flight.curseFlights = {large:large ?? normal,medium:medium ?? normal,small:small ?? normal};
 }
 
 // The fist reaches the target on the eighth cel of the uppercut.
@@ -1016,6 +1083,342 @@ function drawSageCloudPath(context: CanvasRenderingContext2D, ground: number, wi
   context.restore();
 }
 
+function updateCurseVisualState(now: number) {
+  const dt = lastVisualTickAt > 0 ? Math.min(0.05, Math.max(0, (now - lastVisualTickAt) / 1000)) : 1 / 60;
+  lastVisualTickAt = now;
+  const targetCurse = engine ? engine.state.curse : C.curseStart;
+  if (targetCurse < lastObservedCurse) {
+    purifyBurstAt = now;
+    if (targetCurse <= 0 && lastObservedCurse > 0) {
+      purifiedDissolveAt = now;
+    }
+    lastObservedCurse = targetCurse;
+  } else if (targetCurse > lastObservedCurse) {
+    lastObservedCurse = targetCurse;
+    displayCurse = targetCurse;
+  }
+  const lerpRate = Math.min(1, dt * 6);
+  displayCurse += (targetCurse - displayCurse) * lerpRate;
+  if (Math.abs(displayCurse - targetCurse) < 0.15) displayCurse = targetCurse;
+
+  if (engine && phase === 'FLYING' && !engine.state.grounded) {
+    const speed = Math.hypot(engine.state.vx, engine.state.vy);
+    const targetPitch = Math.max(-0.28, Math.min(0.24, -Math.atan2(engine.state.vy, Math.max(12, engine.state.vx)) * 0.42));
+    displayPitch += (targetPitch - displayPitch) * Math.min(1, dt * 9);
+    // Smooth speed-adaptive flailing cadence (~8.5 to 12.5 steps/sec) without frame jumps.
+    const cadence = reduceMovement.matches ? 0 : 8.2 + Math.min(4.8, speed * 0.055);
+    flightAnimPhase += dt * cadence;
+    const targetLagX = -Math.min(28, Math.max(8, engine.state.vx * 0.32));
+    const targetLagY = Math.max(-18, Math.min(18, engine.state.vy * 0.45));
+    dollLagX += (targetLagX - dollLagX) * Math.min(1, dt * 4.5);
+    dollLagY += (targetLagY - dollLagY) * Math.min(1, dt * 4.5);
+  } else {
+    displayPitch += (0 - displayPitch) * Math.min(1, dt * 10);
+    dollLagX += (0 - dollLagX) * Math.min(1, dt * 5);
+    dollLagY += (0 - dollLagY) * Math.min(1, dt * 5);
+  }
+}
+
+function drawCursedAuraBack(
+  context: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  scale: number,
+  now: number,
+  curseRatio: number,
+  mode: 'standby' | 'flight' | 'ground',
+  vx: number,
+  vy: number,
+) {
+  if (curseRatio <= 0.01) return;
+  const reduced = reduceMovement.matches;
+  const intensity = Math.min(1.15, 0.28 + curseRatio * 0.85);
+  const pulse = reduced ? 1 : 0.92 + 0.08 * Math.sin(now * 0.0052);
+  const launchFlare = phase === 'LAUNCH_ANIMATION' ? 1.22 : phase === 'AIMING' ? 1.12 : 1;
+  context.save();
+
+  if (mode === 'standby' || mode === 'ground') {
+    const centerY = py - (mode === 'standby' ? 112 : 68) * scale;
+    // Ominous dark-indigo ground miasma pool under Toyo Sensei's feet.
+    const poolRx = (72 + 26 * curseRatio) * scale * pulse;
+    const poolRy = 16 * scale;
+    const poolGrad = context.createRadialGradient(px, py - 2 * scale, poolRx * 0.1, px, py - 2 * scale, poolRx);
+    poolGrad.addColorStop(0, `rgba(28, 6, 52, ${(0.56 * intensity).toFixed(3)})`);
+    poolGrad.addColorStop(0.55, `rgba(116, 30, 198, ${(0.34 * intensity).toFixed(3)})`);
+    poolGrad.addColorStop(1, 'rgba(65, 16, 130, 0)');
+    context.fillStyle = poolGrad;
+    context.beginPath();
+    context.ellipse(px, py - 2 * scale, poolRx, poolRy, 0, 0, Math.PI * 2);
+    context.fill();
+
+    // Looming purple-cyan spectral aura behind the doll and Toyo Sensei.
+    const rx = (88 + 38 * curseRatio) * scale * pulse * launchFlare;
+    const ry = (132 + 44 * curseRatio) * scale * pulse * launchFlare;
+    const aura = context.createRadialGradient(px, centerY - 26 * scale, rx * 0.12, px, centerY - 12 * scale, Math.max(rx, ry));
+    aura.addColorStop(0, `rgba(68, 16, 130, ${(0.52 * intensity).toFixed(3)})`);
+    aura.addColorStop(0.42, `rgba(146, 46, 232, ${(0.34 * intensity).toFixed(3)})`);
+    aura.addColorStop(0.75, `rgba(54, 184, 245, ${(0.16 * intensity).toFixed(3)})`);
+    aura.addColorStop(1, 'rgba(40, 12, 84, 0)');
+    context.fillStyle = aura;
+    context.beginPath();
+    context.ellipse(px, centerY - 16 * scale, rx, ry, 0, 0, Math.PI * 2);
+    context.fill();
+
+    // Continuous 60fps rising cursed flame tongues & ghostly spirit wisps.
+    const count = reduced ? 6 : Math.round(7 + curseRatio * 7);
+    for (let i = 0; i < count; i++) {
+      const speed = 0.00055 + (i % 3) * 0.00018;
+      const life = reduced ? (i / count) : ((now * speed + i * 0.37) % 1);
+      const spread = ((i % 2 === 0 ? 1 : -1) * (20 + ((i * 29) % 62))) * scale;
+      const sway = reduced ? 0 : Math.sin(now * 0.0038 + i * 1.9 + life * 5.2) * 16 * scale;
+      const wx = px + spread * (1 - life * 0.32) + sway;
+      const wy = py - (14 + life * (215 + 45 * curseRatio)) * scale;
+      const rad = (11 + (1 - life) * 18) * scale * (0.65 + 0.35 * curseRatio);
+      const alpha = Math.sin(life * Math.PI) * 0.56 * intensity;
+      const isCyan = i % 3 === 0;
+      const grad = context.createRadialGradient(wx, wy, rad * 0.1, wx, wy, rad);
+      if (isCyan) {
+        grad.addColorStop(0, `rgba(116, 232, 255, ${(alpha * 0.85).toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(124, 52, 224, ${(alpha * 0.55).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(60, 12, 120, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(38, 8, 72, ${(alpha * 0.92).toFixed(3)})`);
+        grad.addColorStop(0.52, `rgba(162, 54, 244, ${(alpha * 0.72).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(92, 18, 170, 0)');
+      }
+      context.fillStyle = grad;
+      context.beginPath();
+      context.ellipse(wx, wy, rad * 0.78, rad * 1.28, sway * 0.015, 0, Math.PI * 2);
+      context.fill();
+    }
+  } else {
+    // Flight mode: streaming dark-violet & ghostly-cyan cursed miasma wake behind Toyo Sensei.
+    const speed = Math.max(8, Math.hypot(vx, vy));
+    const dirX = vx / speed;
+    const dirY = -vy / speed;
+    const glowR = (76 + 44 * curseRatio) * scale * pulse;
+    const glow = context.createRadialGradient(px - dirX * 14 * scale, py - 12 * scale, glowR * 0.12, px - dirX * 16 * scale, py - 10 * scale, glowR);
+    glow.addColorStop(0, `rgba(54, 12, 108, ${(0.48 * intensity).toFixed(3)})`);
+    glow.addColorStop(0.48, `rgba(148, 46, 238, ${(0.32 * intensity).toFixed(3)})`);
+    glow.addColorStop(0.8, `rgba(62, 198, 255, ${(0.14 * intensity).toFixed(3)})`);
+    glow.addColorStop(1, 'rgba(40, 10, 88, 0)');
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(px - dirX * 16 * scale, py - 10 * scale, glowR, 0, Math.PI * 2);
+    context.fill();
+
+    // Flowing dark-curse flame trail blowing smoothly opposite flight direction.
+    const trails = reduced ? 5 : Math.round(5 + curseRatio * 9);
+    const trailLen = (95 + 115 * curseRatio) * scale;
+    for (let i = 0; i < trails; i++) {
+      const life = reduced ? (i / trails) : ((now * (0.0014 + (i % 3) * 0.0003) + i / trails) % 1);
+      const perp = ((i % 2 === 0 ? 1 : -1) * (10 + ((i * 19) % 34))) * scale;
+      const wave = reduced ? 0 : Math.sin(now * 0.008 + i * 2.1 + life * 6.5) * 14 * scale;
+      const tx = px - dirX * (16 * scale + life * trailLen) + (-dirY) * (perp * (0.55 + life * 0.5) + wave);
+      const ty = py - 8 * scale - dirY * (16 * scale + life * trailLen) + dirX * (perp * (0.55 + life * 0.5) + wave);
+      const rad = (10 + (1 - life) * 20) * scale * (0.55 + 0.45 * curseRatio);
+      const alpha = (1 - life) * Math.min(1, life * 4.5) * 0.62 * intensity;
+      const grad = context.createRadialGradient(tx, ty, rad * 0.1, tx, ty, rad);
+      if (i % 3 === 0) {
+        grad.addColorStop(0, `rgba(110, 230, 255, ${(alpha * 0.8).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(128, 48, 228, ${(alpha * 0.55).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(54, 12, 114, 0)');
+      } else {
+        grad.addColorStop(0, `rgba(34, 6, 66, ${(alpha * 0.92).toFixed(3)})`);
+        grad.addColorStop(0.5, `rgba(166, 56, 246, ${(alpha * 0.7).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(84, 16, 158, 0)');
+      }
+      context.fillStyle = grad;
+      context.beginPath();
+      context.ellipse(tx, ty, rad * 1.35, rad * 0.78, Math.atan2(dirY, dirX), 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.restore();
+}
+
+function drawCursedDoll(
+  context: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  scale: number,
+  now: number,
+  curseRatio: number,
+  mode: 'standby' | 'flight' | 'ground',
+  vx: number,
+  vy: number,
+) {
+  if (!cursedDollAsset) return;
+  const dissolveAge = now - purifiedDissolveAt;
+  const dissolving = curseRatio <= 0.01 && dissolveAge >= 0 && dissolveAge < 780;
+  if (curseRatio <= 0.01 && !dissolving) return;
+
+  const { clip, image } = cursedDollAsset;
+  const frameIndex = Math.min(clip.frames.length - 1, cursedDollExpression(now, mode, curseRatio));
+  const frame = clip.frames[frameIndex];
+  if (!frame) return;
+
+  const reduced = reduceMovement.matches;
+  let dollX = px;
+  let dollY = py;
+  let dollScale = scale;
+  let dollAlpha = 0.88;
+  let dollRot = 0;
+
+  if (mode === 'standby') {
+    const sway = reduced ? 0 : Math.sin(now * 0.0021) * 6 * scale;
+    const bob = reduced ? 0 : Math.sin(now * 0.0033) * 7 * scale;
+    const surge = phase === 'LAUNCH_ANIMATION' ? 1.08 : phase === 'AIMING' ? 1.04 : 1;
+    dollX = px + 4 * scale + sway;
+    dollY = py - 154 * scale + bob;
+    dollScale = scale * (0.96 + 0.08 * curseRatio) * surge;
+    dollAlpha = Math.min(0.92, 0.78 + 0.14 * curseRatio);
+    dollRot = reduced ? 0 : Math.sin(now * 0.0017) * 0.045;
+  } else if (mode === 'ground') {
+    const sway = reduced ? 0 : Math.sin(now * 0.0026) * 5 * scale;
+    const bob = reduced ? 0 : Math.sin(now * 0.0039) * 6 * scale;
+    dollX = px - 6 * scale + sway;
+    dollY = py - 148 * scale + bob;
+    dollScale = scale * (0.64 + 0.36 * curseRatio);
+    dollAlpha = Math.min(0.88, 0.24 + 0.64 * Math.pow(curseRatio, 0.72));
+    dollRot = reduced ? 0 : Math.sin(now * 0.0022) * 0.05;
+  } else {
+    // Airborne flight: doll floats & clings just behind and above Toyo Sensei with smooth velocity lag!
+    const speed = Math.max(8, Math.hypot(vx, vy));
+    const dirX = vx / speed;
+    const dirY = -vy / speed;
+    const clingDist = (26 + (1 - curseRatio) * 28) * scale;
+    const bob = reduced ? 0 : Math.sin(now * 0.0056) * 7 * scale;
+    const sway = reduced ? 0 : Math.cos(now * 0.0039) * 4 * scale;
+    dollX = px - dirX * clingDist + dollLagX * scale * 0.55 + sway;
+    dollY = py - 46 * scale - dirY * clingDist * 0.45 + dollLagY * scale * 0.45 + bob;
+    dollScale = scale * (0.58 + 0.46 * curseRatio);
+    dollAlpha = Math.min(0.90, 0.22 + 0.68 * Math.pow(curseRatio, 0.68));
+    // Subtle flicker when curse is nearly broken (< 30%) so the player feels it losing its hold.
+    if (!reduced && curseRatio < 0.3) {
+      dollAlpha *= 0.72 + 0.28 * Math.sin(now * 0.022);
+    }
+    dollRot = Math.max(-0.18, Math.min(0.22, displayPitch * 0.42 + (reduced ? 0 : Math.sin(now * 0.004) * 0.04)));
+  }
+
+  if (dissolving) {
+    const t = Math.min(1, dissolveAge / 780);
+    dollY -= t * 95 * scale;
+    dollScale = scale * (0.68 + t * 0.22);
+    dollAlpha = (1 - t) * (1 - t) * 0.75;
+    dollRot += t * 0.14;
+  } else {
+    // Keep the doll's crown inside the top viewport edge even at peak altitude.
+    dollY = Math.max(frame.originY * dollScale + 4, dollY);
+  }
+
+  context.save();
+  context.translate(dollX, dollY);
+  if (dollRot) context.rotate(dollRot);
+  context.globalAlpha = Math.max(0, Math.min(1, dollAlpha));
+  context.shadowColor = dissolving ? 'rgba(255, 224, 150, 0.8)' : 'rgba(132, 42, 232, 0.72)';
+  context.shadowBlur = (dissolving ? 22 : 12 + 10 * curseRatio) * Math.max(0.5, scale);
+  context.drawImage(
+    image,
+    frame.x,
+    frame.y,
+    frame.w,
+    frame.h,
+    -frame.originX * dollScale,
+    -frame.originY * dollScale,
+    frame.w * dollScale,
+    frame.h * dollScale,
+  );
+  context.restore();
+}
+
+function drawCursedAuraFront(
+  context: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  scale: number,
+  now: number,
+  curseRatio: number,
+  mode: 'standby' | 'flight' | 'ground',
+  vx: number,
+  vy: number,
+) {
+  const reduced = reduceMovement.matches;
+  context.save();
+
+  // Subtle translucent curse wisps curling in front of Toyo Sensei so he sits inside the curse.
+  if (curseRatio > 0.05) {
+    const count = mode === 'flight' ? (curseRatio >= 0.6 ? 4 : 2) : 3;
+    const baseY = mode === 'standby' ? py - 76 * scale : mode === 'ground' ? py - 42 * scale : py + 4 * scale;
+    const speed = Math.max(8, Math.hypot(vx, vy));
+    const dirX = mode === 'flight' ? vx / speed : 0;
+    for (let i = 0; i < count; i++) {
+      const life = reduced ? (i / count) : ((now * (mode === 'flight' ? 0.0018 : 0.00075) + i * 0.41) % 1);
+      const side = i % 2 === 0 ? 1 : -1;
+      const wx = px + (mode === 'flight'
+        ? -dirX * (life * 64 - 18) * scale + Math.sin(now * 0.007 + i * 2.4) * 10 * scale
+        : side * (26 + Math.sin(now * 0.003 + i * 2.2) * 14) * scale);
+      const wy = baseY + (mode === 'flight'
+        ? side * (16 + Math.cos(now * 0.006 + i * 1.7) * 14) * scale
+        : (28 - life * 115) * scale);
+      const rad = (7 + (1 - life) * 9) * scale * (0.6 + 0.4 * curseRatio);
+      const alpha = Math.sin(life * Math.PI) * 0.36 * curseRatio;
+      const grad = context.createRadialGradient(wx, wy, 0, wx, wy, rad);
+      grad.addColorStop(0, i % 2 === 0 ? `rgba(190, 96, 255, ${alpha.toFixed(3)})` : `rgba(104, 224, 255, ${(alpha * 0.85).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(92, 24, 172, 0)');
+      context.fillStyle = grad;
+      context.beginPath();
+      context.arc(wx, wy, rad, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  // Purification sparkle burst whenever a bonus quiz reduces the curse (and extra bright at 0%).
+  const burstAge = now - purifyBurstAt;
+  if (burstAge >= 0 && burstAge < 700) {
+    const t = burstAge / 700;
+    const isFinal = displayCurse <= 1;
+    const ringR = (26 + t * (isFinal ? 135 : 85)) * scale;
+    const centerY = mode === 'flight' ? py - 6 * scale : py - 70 * scale;
+    context.strokeStyle = isFinal
+      ? `rgba(255, 236, 148, ${((1 - t) * 0.85).toFixed(3)})`
+      : `rgba(255, 198, 242, ${((1 - t) * 0.72).toFixed(3)})`;
+    context.lineWidth = (isFinal ? 5 : 3) * (1 - t * 0.6);
+    context.beginPath();
+    context.arc(px, centerY, ringR, 0, Math.PI * 2);
+    context.stroke();
+
+    const sparks = isFinal ? 12 : 7;
+    for (let i = 0; i < sparks; i++) {
+      const ang = (i / sparks) * Math.PI * 2 + t * 1.4;
+      const sx = px + Math.cos(ang) * ringR * 0.95;
+      const sy = centerY + Math.sin(ang) * ringR * 0.95;
+      context.fillStyle = i % 2 === 0
+        ? `rgba(255, 244, 170, ${(1 - t).toFixed(3)})`
+        : `rgba(255, 186, 224, ${(1 - t).toFixed(3)})`;
+      context.beginPath();
+      context.arc(sx, sy, (isFinal ? 4.5 : 3.2) * scale * (1 - t * 0.4), 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+
+  // Clean golden wind glints when flying completely purified (curse === 0%).
+  if (mode === 'flight' && curseRatio <= 0.01 && !reduced && vx > 4) {
+    for (let i = 0; i < 4; i++) {
+      const life = ((now * 0.0016 + i * 0.25) % 1);
+      const sx = px - (22 + life * 92) * scale;
+      const sy = py + (((i % 2 === 0 ? -1 : 1) * (14 + i * 8)) + Math.sin(now * 0.008 + i) * 6) * scale;
+      context.fillStyle = `rgba(255, 244, 178, ${(Math.sin(life * Math.PI) * 0.72).toFixed(3)})`;
+      context.beginPath();
+      context.arc(sx, sy, (2.2 + (1 - life) * 2.4) * scale, 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.restore();
+}
+
+const cleanFlightLoop = [0, 1, 2, 3, 4, 3, 2, 1];
+
 function drawWorldSprites(camera: number) {
   const canvas = document.querySelector<HTMLCanvasElement>('#world-sprites');
   const world = canvas?.parentElement;
@@ -1075,15 +1478,20 @@ function drawWorldSprites(camera: number) {
   if (cannonTeacher && phase === 'CANNON_SETUP') sprites.push(cannonTeacher);
   if (groundCharacter && !cannonVisual && skyOpacity < 0.75) sprites.push(groundCharacter);
   const now = gameNow();
+  updateCurseVisualState(now);
+  const curseRatio = Math.max(0, Math.min(1, displayCurse / C.curseStart));
+  const vx = engine?.state.vx ?? 0;
+  const vy = engine?.state.vy ?? 0;
+
   sprites.forEach(character => {
     const isTeacherFlight = character === teacherFlight;
+    const isTeacherStandby = character.character === 'toyo-sensei' && character.motion === 'cursed-standby';
     const elapsed = Math.max(0, now - character.startedAt);
     const landingElapsed = Math.max(0, now - (character.landingStartedAt ?? now));
     const grounded = Boolean(isTeacherFlight && engine?.state.grounded);
-    const justHitLaunch = Boolean(isTeacherFlight && phase === 'FLYING' && elapsed < 180 && character.hit);
+    const justHitLaunch = Boolean(isTeacherFlight && phase === 'FLYING' && elapsed < 160 && character.hit);
     const justBounced = Boolean(isTeacherFlight && phase === 'FLYING' && !grounded && now - lastBounceAt < 170 && character.landing);
     let activeAsset: MotionAsset = { clip: character.clip, image: character.image };
-    let curseTier: 'large' | 'medium' | 'small' | null = null;
     let isGroundPose = !isTeacherFlight || grounded || justHitLaunch || justBounced;
     if (isTeacherFlight) {
       if (grounded) {
@@ -1098,31 +1506,23 @@ function drawWorldSprites(camera: number) {
         activeAsset = character.hit;
       } else if (justBounced && character.landing) {
         activeAsset = character.landing;
-      } else if (character.curseFlights && engine) {
-        if (engine.state.curse >= 70) { activeAsset = character.curseFlights.large; curseTier = 'large'; }
-        else if (engine.state.curse >= 40) { activeAsset = character.curseFlights.medium; curseTier = 'medium'; }
-        else if (engine.state.curse > 0) { activeAsset = character.curseFlights.small; curseTier = 'small'; }
       }
     }
     const { clip, image } = activeAsset;
     const animationFrame = Math.floor(elapsed / character.frameMs);
     const ready = character.character === 'amaterasu' && character.motion === 'battle-ready';
+    const standbyAgony = isTeacherStandby && isStandbyAgony(now);
     let index: number;
     if (ready) {
       index = reduceMovement.matches ? 0 : [0,1,2,1][Math.floor(now/320)%4]!;
-    } else if (character.motion === 'standby') {
-      index = standbyFrame(clip.frames.length, elapsed);
+    } else if (isTeacherStandby) {
+      index = standbyAgony ? Math.min(2, clip.frames.length - 1) : 0;
     } else if (justBounced) {
       index = Math.min(clip.frames.length - 1, 1);
     } else if (grounded) {
       index = Math.min(clip.frames.length - 1, Math.floor(landingElapsed / 320));
-    } else if (curseTier === 'small') {
-      // Frame 2 of cursed-flight-small is an upright standing pose; loop only airborne cels 0-1.
-      index = reduceMovement.matches ? 0 : [0, 1][Math.floor(elapsed / 150) % 2]!;
-    } else if (curseTier === 'medium') {
-      index = reduceMovement.matches ? 0 : [0, 2, 0, 2, 1][Math.floor(elapsed / 180) % 5]!;
-    } else if (curseTier === 'large') {
-      index = reduceMovement.matches ? 0 : [0, 1, 2, 2, 1][Math.floor(elapsed / 170) % 5]!;
+    } else if (isTeacherFlight && !isGroundPose) {
+      index = reduceMovement.matches ? 2 : cleanFlightLoop[Math.floor(flightAnimPhase) % cleanFlightLoop.length]!;
     } else if (character.loop === false) {
       index = Math.min(clip.frames.length - 1, animationFrame);
     } else {
@@ -1133,7 +1533,7 @@ function drawWorldSprites(camera: number) {
     // Match the standing figure's height across standby, uppercut, and flight.
     const baseScale = unit;
     const scale = baseScale * (character.motion === 'uppercut' ? 238 / 205
-      : character.motion === 'standby' ? 225 / 185
+      : isTeacherStandby ? 225 / 185
       : isTeacherFlight && !isGroundPose ? 1.12
       : 1);
     let px = (character.worldX - camera) * worldPixelsPerMeter;
@@ -1146,35 +1546,74 @@ function drawWorldSprites(camera: number) {
       const step = Math.max(0, launchPosition * worldPixelsPerMeter - Math.max(character.worldX * worldPixelsPerMeter,112 * baseScale) - 86 * scale);
       px += step * progress * progress * (3 - 2 * progress);
     }
-    // Keep the feet pinned while the torso breathes. Rebuilding the
-    // question panel must not restart the breathing cycle.
-    const breathing = character.motion === 'standby' && phase !== 'LAUNCH_ANIMATION'
-      && !reduceMovement.matches;
-    const verticalScale = breathing ? scale * (1 + .009 * Math.sin(now * Math.PI / 1900)) : scale;
+    // Keep the feet pinned while the torso breathes and shivers nervously under the curse.
+    const breathing = isTeacherStandby && !reduceMovement.matches;
+    const breathAmp = standbyAgony ? 0.015 : 0.011;
+    const verticalScale = breathing ? scale * (1 + breathAmp * Math.sin(now * Math.PI / (standbyAgony ? 1100 : 1850))) : scale;
+    let shiverX = 0;
+    if (isTeacherStandby && !reduceMovement.matches) {
+      const dollExpr = cursedDollExpression(now, 'standby', curseRatio);
+      const tremorStrength = phase === 'LAUNCH_ANIMATION' ? 3.2 : standbyAgony ? 2.1 : dollExpr === 2 ? 1.8 : dollExpr === 1 ? 0.9 : 0.35;
+      shiverX = Math.sin(now * 0.052) * tremorStrength * scale;
+    }
     const rawPy = baseline - character.worldY * verticalPixelsPerMeter(height);
     // Correct known transparent foot padding so feet/wheels sit firmly on the road.
     const footPadPx = character.character === 'zora' && character.motion === 'scooter-attack' ? 18
       : character.character === 'zora' && character.motion === 'battle-ready' ? 10
       : character.character === 'amaterasu' && character.motion === 'uppercut' ? 3 : 0;
+    const rollBob = grounded && (engine?.state.vx ?? 0) > 1.5 && !reduceMovement.matches
+      ? Math.abs(Math.sin(landingElapsed * 0.015)) * 5 * scale
+      : 0;
     // Project altitude from the feet. Flight origins are at the centre of
     // the artwork, while the roll and the idle pose are anchored at the feet.
+    const topHeadroom = (frame.originY + (curseRatio > 0.05 ? 48 : 6)) * scale + 4;
     const py = isTeacherFlight && !isGroundPose
-      ? Math.max(frame.originY * scale + 4, rawPy - (frame.h - frame.originY) * scale)
-      : rawPy + footPadPx * scale;
-    // Strip the baked-in teal ground shadow from cursed-flight strips while airborne.
-    let srcH = frame.h;
-    if (curseTier && character.worldY > 0.3) {
-      const maxH = curseTier === 'large' ? (index === 2 ? 231 : 223) : curseTier === 'medium' ? 214 : 218;
-      srcH = Math.min(frame.h, maxH);
-    }
+      ? Math.max(topHeadroom, rawPy - (frame.h - frame.originY) * scale)
+      : rawPy + footPadPx * scale - rollBob;
     if (character.character === 'amaterasu') {
       drawPowerAura(context, px, baseline, baseScale, now);
     }
+
+    // Separated Curse Layer (back aura + standalone Cursed Japanese Doll) behind Toyo Sensei.
+    const teacherCurseMode: 'standby' | 'flight' | 'ground' | null = isTeacherStandby
+      ? 'standby'
+      : isTeacherFlight
+        ? (isGroundPose ? 'ground' : 'flight')
+        : null;
+    if (teacherCurseMode) {
+      drawCursedAuraBack(context, px, py, scale, now, curseRatio, teacherCurseMode, vx, vy);
+      drawCursedDoll(context, px, py, scale, now, curseRatio, teacherCurseMode, vx, vy);
+    }
+
     if (character === groundCharacter && skyOpacity > 0.15) {
       context.globalAlpha = Math.max(0, 1 - skyOpacity * 1.4);
     }
-    context.drawImage(image, frame.x, frame.y, frame.w, srcH, px - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * verticalScale, frame.w * scale, srcH * verticalScale);
+
+    const drawX = px + shiverX;
+    if (isTeacherFlight && !isGroundPose && Math.abs(displayPitch) > 0.005) {
+      context.save();
+      context.translate(drawX, py);
+      context.rotate(displayPitch);
+      context.drawImage(image, frame.x, frame.y, frame.w, frame.h, -frame.originX * scale, -frame.originY * scale, frame.w * scale, frame.h * scale);
+      context.restore();
+    } else {
+      context.drawImage(image, frame.x, frame.y, frame.w, frame.h, drawX - (character.motion === 'battle-ready' ? 100 : frame.originX) * scale, py - frame.originY * verticalScale, frame.w * scale, frame.h * verticalScale);
+      // Smoothly pulse glowing violet cursed eyes over the drained standby pose with zero pose jump.
+      if (isTeacherStandby && !standbyAgony && clip.frames[1] && curseRatio > 0.05) {
+        const glowFrame = clip.frames[1];
+        const eyePulse = reduceMovement.matches ? 0.65 : 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(now * 0.0036));
+        context.save();
+        context.globalAlpha = eyePulse * Math.min(1, curseRatio + 0.15);
+        context.drawImage(image, glowFrame.x, glowFrame.y, glowFrame.w, glowFrame.h, drawX - glowFrame.originX * scale, py - glowFrame.originY * verticalScale, glowFrame.w * scale, glowFrame.h * verticalScale);
+        context.restore();
+      }
+    }
     context.globalAlpha = 1;
+
+    if (teacherCurseMode) {
+      drawCursedAuraFront(context, px, py, scale, now, curseRatio, teacherCurseMode, vx, vy);
+    }
+
     if (phase === 'CHARGING' || phase === 'AIMING') {
       const name = ready
         ? tr('Amaterasu','アマテラス','Amaterasu','天照','아마테라스')
@@ -1185,7 +1624,9 @@ function drawWorldSprites(camera: number) {
       context.lineWidth = 4;
       context.strokeStyle = '#21162d';
       context.fillStyle = '#fff4cd';
-      const top = Math.max(48, baseline - 248 * baseScale - 7);
+      const top = ready
+        ? Math.max(48, baseline - 248 * baseScale - 7)
+        : Math.max(22, baseline - 332 * baseScale - 7);
       context.strokeText(name,px,top);
       context.fillText(name,px,top);
       context.restore();
@@ -1318,12 +1759,12 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
     try {
       const [clips, teacher] = await Promise.all([
         loadCannonClips(),
-        loadWorldMotion('toyo-sensei', 'standby'),
+        loadWorldMotion('toyo-sensei', 'cursed-standby'),
       ]);
       await waitForResume();
       if (phase !== 'CANNON_SETUP') return;
       const anchorX = encounterWorldX ?? (launchPosition + engine!.state.x);
-      cannonTeacher = makeWorldCharacter('toyo-sensei', 'standby', teacher, anchorX, 1.2, 180);
+      cannonTeacher = makeWorldCharacter('toyo-sensei', 'cursed-standby', teacher, anchorX, 1.2, 180);
       cannonVisual = { id: 'cannon-standby', clip: clips['cannon-standby']!, frameIndex: 0, compositeTeacher: false, worldX: anchorX };
       renderWorld();
       tickCannonStandby(clips['cannon-standby']!);
@@ -1590,7 +2031,7 @@ function result(showDetails = false) {
     gameUrl: location.href.split(/[?#]/)[0]!,
     language: document.documentElement.lang,
     characterAsset: [
-      { src: new URL('../../../asset/charactor/toyo-sensei/motions/standby.webp', import.meta.url).href, frameWidth: 236, frameHeight: 256, stripWhiteBg: false },
+      { src: new URL('../../../asset/charactor/toyo-sensei/motions/cursed-standby.webp', import.meta.url).href, frameWidth: 200, frameHeight: 256, stripWhiteBg: false },
     ],
     primaryMetric: { label: tr('Distance', '飛距離', 'Distancia', '距离', '비거리'), value: `${state.distance.toFixed(1)}m` },
     secondaryMetrics: [
@@ -1613,7 +2054,9 @@ function result(showDetails = false) {
 
 async function drawResultCharacter() {
   try {
-    const { clip, image } = await loadWorldMotion('toyo-sensei', 'finish-1');
+    const state = engine?.state;
+    const motion = state?.fullyPurified ? 'finish-3' : (state?.curse ?? 100) <= 50 ? 'finish-2' : 'finish-1';
+    const { clip, image } = await loadWorldMotion('toyo-sensei', motion);
     if (phase !== 'RESULT') return;
     const canvas = document.querySelector<HTMLCanvasElement>('#result-character');
     const frame = clip.frames[0];

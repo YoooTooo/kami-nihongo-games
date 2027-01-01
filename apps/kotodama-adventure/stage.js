@@ -96,8 +96,8 @@ export const STAGES = [
       },
       {
         x: 3160, y: 444, title: '☁ Sky Sanctuary',
-        ja: '空中でもう一度ジャンプを長押しすると飛べるよ。女神になると空の封印を壊せるよ。',
-        en: 'Release jump, then hold it again in midair to fly. The Goddess can break the sky seal.',
+        ja: '空中でもう一度ジャンプを押すと飛行ON！スティックや方向キーで自由に飛べるよ。女神になると空の封印を壊せるよ。',
+        en: 'Tap jump again in midair to toggle flight ON, then steer freely in any direction! The Goddess can break the sky seal.',
       },
     ],
     riddles: [

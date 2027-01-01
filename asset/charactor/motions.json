@@ -830,6 +830,38 @@
         {"x": 908, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128},
         {"x": 1135, "y": 0, "w": 227, "h": 256, "originX": 113, "originY": 128}
       ]
+    },
+    "cursed-standby": {
+      "label": "呪われスタンバイ（分離）",
+      "source": "トヨ先生_スタンバイ.png",
+      "image": "toyo-sensei/motions/cursed-standby.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 200, "h": 256, "originX": 100, "originY": 248},
+        {"x": 200, "y": 0, "w": 200, "h": 256, "originX": 100, "originY": 248},
+        {"x": 400, "y": 0, "w": 200, "h": 256, "originX": 100, "originY": 248}
+      ]
+    },
+    "clean-flight": {
+      "label": "飛ばされ（分離・整列）",
+      "source": "トヨ先生_飛ばされ.png",
+      "image": "toyo-sensei/motions/clean-flight.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 224, "h": 256, "originX": 112, "originY": 128},
+        {"x": 224, "y": 0, "w": 224, "h": 256, "originX": 112, "originY": 128},
+        {"x": 448, "y": 0, "w": 224, "h": 256, "originX": 112, "originY": 128},
+        {"x": 672, "y": 0, "w": 224, "h": 256, "originX": 112, "originY": 128},
+        {"x": 896, "y": 0, "w": 224, "h": 256, "originX": 112, "originY": 128}
+      ]
+    },
+    "cursed-doll": {
+      "label": "呪いの日本人形（分離）",
+      "source": "ningyoo_00.png",
+      "image": "toyo-sensei/motions/cursed-doll.webp",
+      "frames": [
+        {"x": 0, "y": 0, "w": 240, "h": 256, "originX": 120, "originY": 128},
+        {"x": 240, "y": 0, "w": 240, "h": 256, "originX": 120, "originY": 128},
+        {"x": 480, "y": 0, "w": 240, "h": 256, "originX": 120, "originY": 128}
+      ]
     }
   },
   "jelrinne": {

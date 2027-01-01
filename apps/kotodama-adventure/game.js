@@ -40,12 +40,26 @@ let activePuzzle = null
 let coyote = 0
 let jumpBuffer = 0
 let attackHeldSince = 0
-let recentAttackUntil = 0
-const UPPERCUT_WINDOW_MS = 260
 let queuedAttack = null
 const ATTACK_BUFFER_MS = 140
 const SPECIAL_CHARGE_MS = 467
 let attackCooldownUntil = 0
+let downHoldTime = 0
+const stick = { pointerId: null, x: 0, y: 0 }
+const stickEl = el('stick')
+const stickKnobEl = el('stickKnob')
+const stickDirEls = stickEl ? {
+  up: stickEl.querySelector('.vstick-dir.up'),
+  down: stickEl.querySelector('.vstick-dir.down'),
+  left: stickEl.querySelector('.vstick-dir.left'),
+  right: stickEl.querySelector('.vstick-dir.right'),
+} : null
+const STICK_DEADZONE = 0.22
+const STICK_UP_Y = -0.58
+const STICK_DOWN_Y = 0.78
+const STICK_DOWN_MAX_X = 0.40
+const DROP_HOLD_STICK_SEC = 0.13
+const DROP_HOLD_KEY_SEC = 0.08
 let impactTimer = 0
 let respawnFlash = 0
 let lastSkidSfx = 0
@@ -81,8 +95,10 @@ resize()
 
 function clearInputs(){
   held.clear()
-  attackHeldSince = recentAttackUntil = 0
+  attackHeldSince = 0
+  downHoldTime = 0
   queuedAttack = null
+  resetStick()
   if(player) player.flying = false
 }
 
@@ -280,6 +296,11 @@ function resetStage(targetMode = 'playing', stageId = stage.id){
     vy: 0,
     right: true,
     standing: true,
+    standingPlatform: null,
+    dropPlatform: null,
+    dropUntil: 0,
+    dropNeedRelease: false,
+    airUppercutUsed: false,
     walk: false,
     skidding: false,
     jumpedThisAir: false,
@@ -707,6 +728,11 @@ function respawnAtCheckpoint(now, message){
     vx: 0,
     vy: 0,
     standing: true,
+    standingPlatform: null,
+    dropPlatform: null,
+    dropUntil: 0,
+    dropNeedRelease: false,
+    airUppercutUsed: false,
     walk: false,
     skidding: false,
     jumpedThisAir: false,
@@ -915,9 +941,8 @@ function step(dt, now){
   const p = player
   const form = FORMS[p.form]
   const wasStanding = p.standing
-  const actions = [...held.values()]
-  const dir = Number(actions.includes('right')) - Number(actions.includes('left'))
-  const holdingJump = actions.includes('jump')
+  const { mx, my, dir, keyDown } = getMoveVector()
+  const strictDown = isStrictDownInput()
 
   // Spring squash & stretch smoothly back to 1.0
   const spring = 1 - Math.exp(-16 * dt)
@@ -933,10 +958,42 @@ function step(dt, now){
   }
   jumpBuffer = Math.max(0, jumpBuffer - dt)
 
+  // Drop through one-way wood/cloud platforms with deliberate straight-down input
+  if(p.standing && p.standingPlatform?.oneWay){
+    if(strictDown){
+      if(!p.dropNeedRelease){
+        downHoldTime += dt
+        p.scaleX = approach(p.scaleX, 1.07, 1.8 * dt)
+        p.scaleY = approach(p.scaleY, 0.91, 1.8 * dt)
+        const requiredHold = keyDown ? DROP_HOLD_KEY_SEC : DROP_HOLD_STICK_SEC
+        if(downHoldTime >= requiredHold){
+          p.dropPlatform = p.standingPlatform
+          p.dropUntil = now + 260
+          p.dropNeedRelease = true
+          p.y += 5
+          p.vy = Math.max(p.vy, 110)
+          p.standing = false
+          p.standingPlatform = null
+          p.canFlyThisAir = true
+          coyote = 0
+          downHoldTime = 0
+          spawnDust(p.x + p.w / 2, p.y + p.h, 3, 70, 22, '#efe5cf')
+        }
+      }
+    }else{
+      downHoldTime = 0
+      p.dropNeedRelease = false
+    }
+  }else{
+    downHoldTime = 0
+    if(!strictDown) p.dropNeedRelease = false
+  }
+
   // Ground / Coyote / Buffered Jump
   if(jumpBuffer > 0 && coyote > 0 && !p.jumpedThisAir){
     p.vy = -form.jump * physics.jumpScale
     p.standing = false
+    p.standingPlatform = null
     p.jumpedThisAir = true
     p.canFlyThisAir = false
     coyote = 0
@@ -944,23 +1001,27 @@ function step(dt, now){
     applySquash(0.84, 1.18)
     spawnDust(p.x + p.w / 2, p.y + p.h, 5, 110, 48)
     sfx.jump()
-    const chargingSpecial = form.skills.special && attackHeldSince && now - attackHeldSince >= SPECIAL_CHARGE_MS
-    if(!chargingSpecial && (attackHeldSince || now <= recentAttackUntil)) triggerUppercut(now)
     checkJumpRiddles(now)
   }
 
-  // Flight: after releasing jump once in air and pressing again, hold Jump to fly
-  if(!p.standing && holdingJump && p.canFlyThisAir && p.flightGauge > 0){
-    p.flying = true
-    p.flightGauge = Math.max(0, p.flightGauge - dt)
-    // Smoothly steady height while aiming/casting without stopping horizontal steering.
-    const aiming = attackHeldSince || (p.attack?.kind === 'hover' && now < p.attack.end)
-    p.vy = aiming
-      ? p.vy * Math.exp(-18 * dt)
-      : Math.max(-form.flightRise, p.vy - (physics.gravity + form.flightRise * 3.8) * dt)
-    if(p.flightGauge <= 0) p.flying = false
-  }else{
-    p.flying = false
+  // Flight: once toggled ON in mid-air, steer freely in 2D with the stick/arrows (no need to hold JUMP)
+  if(p.flying){
+    if(p.standing || p.flightGauge <= 0){
+      p.flying = false
+    }else{
+      p.flightGauge = Math.max(0, p.flightGauge - dt)
+      if(p.flightGauge <= 0){
+        p.flying = false
+      }else{
+        const inHoverShot = p.attack?.kind === 'hover' && now < p.attack.end
+        if(Math.abs(my) > 0.05){
+          const targetVy = my * form.flightRise * physics.moveSpeedScale * (inHoverShot ? 0.72 : 1)
+          p.vy = approach(p.vy, targetVy, form.flightRise * 7.5 * dt)
+        }else{
+          p.vy *= Math.exp(-16 * dt)
+        }
+      }
+    }
   }
 
   if(queuedAttack && now >= attackCooldownUntil){
@@ -1016,10 +1077,10 @@ function step(dt, now){
       p.vx = approach(p.vx, 0, physics.groundDecel * dt)
     }
   }else if(p.flying){
-    if(dir !== 0){
-      p.vx = approach(p.vx, dir * maxSpeed, physics.airAccel * 1.45 * dt)
+    if(Math.abs(mx) > 0.05){
+      p.vx = approach(p.vx, mx * maxSpeed, physics.airAccel * 1.65 * dt)
     }else{
-      p.vx = approach(p.vx, 0, physics.airDecel * 1.4 * dt)
+      p.vx = approach(p.vx, 0, physics.airDecel * 2.4 * dt)
     }
   }else{
     // Airborne movement: distinct air accel / decel / air turnaround
@@ -1086,18 +1147,23 @@ function step(dt, now){
   const prevBottom = p.y + p.h
   p.y += p.vy * dt
   p.standing = false
+  p.standingPlatform = null
 
   for(const s of solids){
     if(!overlap(p, s)) continue
     if(s.oneWay){
-      // Pass freely upward/through from below; land only when descending from at/above top surface
+      // Pass freely upward/through from below, or downward when dropping / flying straight down
       if(p.vy < 0 || prevBottom > s.y + 4) continue
+      if(p.dropPlatform === s && now < p.dropUntil) continue
+      if(p.flying && strictDown) continue
       p.y = s.y - p.h
       p.vy = 0
       p.standing = true
+      p.standingPlatform = s
       p.flying = false
       p.canFlyThisAir = false
       p.jumpedThisAir = false
+      p.airUppercutUsed = false
       p.flightGauge = Math.min(form.flightCapacity, p.flightGauge + form.flightCapacity * 2.4 * dt)
       break
     }
@@ -1107,9 +1173,11 @@ function step(dt, now){
     if(!rising){
       // Only recharge flight gauge on safe terrain/solid tops (not wall contacts)
       p.standing = true
+      p.standingPlatform = s
       p.flying = false
       p.canFlyThisAir = false
       p.jumpedThisAir = false
+      p.airUppercutUsed = false
       p.flightGauge = Math.min(form.flightCapacity, p.flightGauge + form.flightCapacity * 2.4 * dt)
     }else if(s.kind === 'block'){
       triggerBlock(s, now)
@@ -1371,13 +1439,121 @@ function step(dt, now){
   updateCamera(dt, false)
 }
 
+// Unified directional input helpers (Virtual Stick + Keyboard)
+function getMoveVector(){
+  const actions = [...held.values()]
+  const kx = Number(actions.includes('right')) - Number(actions.includes('left'))
+  const ky = Number(actions.includes('down')) - Number(actions.includes('up'))
+  const mx = kx || (Math.abs(stick.x) >= STICK_DEADZONE ? stick.x : 0)
+  const my = ky || (Math.abs(stick.y) >= STICK_DEADZONE ? stick.y : 0)
+  return {
+    mx,
+    my,
+    dir: mx > 0.05 ? 1 : mx < -0.05 ? -1 : 0,
+    keyDown: ky > 0,
+    keyUp: ky < 0,
+  }
+}
+
+function isUpInput(){
+  const actions = [...held.values()]
+  if(actions.includes('up')) return true
+  return stick.y <= STICK_UP_Y && Math.abs(stick.y) > Math.abs(stick.x) * 1.15
+}
+
+function isStrictDownInput(){
+  const actions = [...held.values()]
+  if(actions.includes('down')) return true
+  return stick.y >= STICK_DOWN_Y && Math.abs(stick.x) <= STICK_DOWN_MAX_X
+}
+
+function updateStickVisual(){
+  if(!stickEl || !stickKnobEl) return
+  const active = stick.pointerId !== null
+  stickEl.classList.toggle('active', active)
+  const maxR = Math.max(24, stickEl.clientWidth * 0.34)
+  const px = Math.round(stick.x * maxR)
+  const py = Math.round(stick.y * maxR)
+  stickKnobEl.style.transform = `translate(calc(-50% + ${px}px), calc(-50% + ${py}px))`
+  if(stickDirEls){
+    stickDirEls.up?.classList.toggle('on', active && stick.y <= STICK_UP_Y && Math.abs(stick.y) > Math.abs(stick.x) * 1.15)
+    stickDirEls.down?.classList.toggle('on', active && stick.y >= STICK_DOWN_Y && Math.abs(stick.x) <= STICK_DOWN_MAX_X)
+    stickDirEls.left?.classList.toggle('on', active && stick.x <= -STICK_DEADZONE)
+    stickDirEls.right?.classList.toggle('on', active && stick.x >= STICK_DEADZONE)
+  }
+}
+
+function resetStick(){
+  stick.pointerId = null
+  stick.x = 0
+  stick.y = 0
+  updateStickVisual()
+}
+
+function updateStickFromEvent(e){
+  if(!stickEl) return
+  const rect = stickEl.getBoundingClientRect()
+  const cx = rect.left + rect.width / 2
+  const cy = rect.top + rect.height / 2
+  const maxR = Math.max(24, rect.width * 0.34)
+  let dx = (e.clientX - cx) / maxR
+  let dy = (e.clientY - cy) / maxR
+  const mag = Math.hypot(dx, dy)
+  if(mag > 1){
+    dx /= mag
+    dy /= mag
+  }
+  stick.x = dx
+  stick.y = dy
+  updateStickVisual()
+}
+
+if(stickEl){
+  stickEl.onpointerdown = e => {
+    if(mode !== 'playing') return
+    e.preventDefault()
+    stickEl.setPointerCapture(e.pointerId)
+    stick.pointerId = e.pointerId
+    updateStickFromEvent(e)
+  }
+  stickEl.onpointermove = e => {
+    if(stick.pointerId !== e.pointerId) return
+    e.preventDefault()
+    updateStickFromEvent(e)
+  }
+  stickEl.onpointerup = stickEl.onpointercancel = stickEl.onlostpointercapture = e => {
+    if(stick.pointerId !== e.pointerId) return
+    resetStick()
+  }
+}
+
 // Input handling (Keyboard + multi-touch Pointer Events)
 function triggerUppercut(now){
   // Consume this press so releasing ATK cannot also fire a slash or special.
-  attackHeldSince = recentAttackUntil = 0
-  const actions = [...held.values()]
-  const direction = Number(actions.includes('right')) - Number(actions.includes('left'))
-  startAttack('uppercut', now, direction)
+  attackHeldSince = 0
+  const form = FORMS[player.form]
+  const { dir } = getMoveVector()
+  if(player.standing){
+    player.vy = -form.jump * 0.86 * physics.jumpScale
+    player.standing = false
+    player.standingPlatform = null
+    player.jumpedThisAir = true
+    player.canFlyThisAir = true
+    player.airUppercutUsed = true
+    coyote = 0
+    applySquash(0.84, 1.18)
+    spawnDust(player.x + player.w / 2, player.y + player.h, 5, 110, 48)
+    sfx.jump()
+  }else if(player.flying){
+    player.flying = false
+    player.canFlyThisAir = true
+    player.vy = -280
+    player.airUppercutUsed = true
+  }else if(!player.airUppercutUsed){
+    player.vy = Math.min(player.vy, -340)
+    player.airUppercutUsed = true
+  }
+  startAttack('uppercut', now, dir)
 }
 
 function pressAction(key, action){
@@ -1385,16 +1561,29 @@ function pressAction(key, action){
   held.set(key, action)
   const now = gameTime()
   if(action === 'jump'){
-    // Always buffer jump on press so pressing just before landing triggers immediately!
-    jumpBuffer = physics.jumpBuffer
-    if(!player.standing && coyote <= 0 && player.flightGauge > 0){
+    if(player.standing || coyote > 0){
+      jumpBuffer = physics.jumpBuffer
+    }else if(player.flying){
+      // Tap JUMP while flying to drop cleanly
+      player.flying = false
       player.canFlyThisAir = true
+    }else if(player.flightGauge > 0){
+      // Tap JUMP once in mid-air to engage stick-steered flight (no need to hold JUMP)
+      player.flying = true
+      player.canFlyThisAir = true
+      player.vy = Math.min(player.vy, -80)
+      player.hoverPoseUntil = now + 180
+      applySquash(1.12, 0.9)
+      spawnDust(player.x + player.w / 2, player.y + player.h, 4, 100, 30, '#ffe89e')
+      sfx.jump()
+    }else{
+      jumpBuffer = physics.jumpBuffer
     }
   }else if(action === 'attack'){
-    attackHeldSince = now
-    recentAttackUntil = 0
-    if(!player.standing && player.jumpedThisAir && !player.flying && player.vy < 120){
+    if(isUpInput()){
       triggerUppercut(now)
+    }else{
+      attackHeldSince = now
     }
   }else if(action === 'special'){
     const form = FORMS[player.form]
@@ -1408,9 +1597,8 @@ function releaseAction(key, action){
   if(action === 'jump' && held.get(key) === 'jump'){
     if(mode === 'playing'){
       if(!player.standing) player.canFlyThisAir = true
-      player.flying = false
-      // Variable jump height: releasing early while ascending trims upward velocity cleanly
-      if(player.vy < -120) player.vy *= physics.jumpCutMult
+      // Variable jump height: releasing early while ascending trims upward velocity cleanly (never cancels flight)
+      if(!player.flying && player.vy < -120) player.vy *= physics.jumpCutMult
     }
   }else if(action === 'attack' && held.get(key) === 'attack' && attackHeldSince){
     const now = gameTime()
@@ -1418,17 +1606,11 @@ function releaseAction(key, action){
     attackHeldSince = 0
     if(mode === 'playing'){
       const form = FORMS[player.form]
-      const actions = [...held.values()]
-      const direction = Number(actions.includes('right')) - Number(actions.includes('left'))
+      const { dir } = getMoveVector()
       if(heldMs >= SPECIAL_CHARGE_MS && form.skills.special){
-        recentAttackUntil = 0
         startAttack('special', now)
       }else{
-        recentAttackUntil = now + UPPERCUT_WINDOW_MS
-        // If both buttons were tapped between physics ticks, let the jump consume ATK.
-        if(jumpBuffer <= 0 || (!player.standing && coyote <= 0)){
-          startAttack(direction && form.skills.dash ? 'dash' : 'normal', now, direction)
-        }
+        startAttack(dir && form.skills.dash ? 'dash' : 'normal', now, dir)
       }
     }
   }
@@ -1438,10 +1620,12 @@ function releaseAction(key, action){
 const KEY_MAP = {
   ArrowLeft: 'left', KeyA: 'left',
   ArrowRight: 'right', KeyD: 'right',
-  Space: 'jump', KeyW: 'jump',
+  ArrowUp: 'up', KeyW: 'up',
+  ArrowDown: 'down', KeyS: 'down',
+  Space: 'jump',
   KeyJ: 'attack', KeyZ: 'attack',
   KeyK: 'special', KeyX: 'special',
-  KeyE: 'act', ArrowUp: 'act',
+  KeyE: 'act',
 }
 
 onkeydown = e => {
@@ -1491,9 +1675,9 @@ onkeydown = e => {
     }
     return
   }
-  // ArrowUp acts as context interact when at signboard/goal, otherwise jump!
+  // At the Goal Torii, ArrowUp can also trigger Clear when not attacking; otherwise ArrowUp is Up!
   let action = KEY_MAP[e.code]
-  if(e.code === 'ArrowUp' && !activeContext) action = 'jump'
+  if(e.code === 'ArrowUp' && activeContext?.type === 'goal' && player.standing && !attackHeldSince) action = 'act'
   if(!action || mode !== 'playing') return
   e.preventDefault()
   pressAction(e.code, action)
@@ -1707,7 +1891,7 @@ el('mute').onclick = () => {
 }
 
 if(matchMedia('(any-pointer:coarse)').matches){
-  el('help').textContent = 'Hold ◀▶ Move · Tap/Hold JUMP (Variable Height & Fly) · Tap/Hold ATK · Tap ACT at Signs & Goal'
+  el('help').textContent = 'Stick: Move / Fly / ↓ Drop platform · JUMP: Jump & Mid-air Fly ON/OFF · ATK: Slash / ↑+ATK Uppercut / Hold Special'
 }
 
 // Load & validate questions + stage data
@@ -1744,7 +1928,12 @@ function loop(timestamp){
   }
   const actions = [...held.values()]
   for(const button of el('pad').querySelectorAll('button')){
-    button.classList.toggle('pressed', actions.includes(button.dataset.action))
+    const act = button.dataset.action
+    button.classList.toggle('pressed', actions.includes(act))
+    if(act === 'jump'){
+      button.classList.toggle('flying', Boolean(player?.flying))
+      button.textContent = player?.flying ? 'FLY' : 'JUMP'
+    }
   }
   devPanel?.updateTelemetry({
     vx: player.vx,

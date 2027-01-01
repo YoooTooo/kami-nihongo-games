@@ -14,20 +14,20 @@ const COPY = {
     steps: [
       {
         title: 'MOVE & PLATFORMS',
-        touch: 'Hold ◀ ▶ to run. You can jump right up through wooden and cloud platforms from below!',
-        kb: 'Use ← → (or A / D) to run. You can jump right up through wooden and cloud platforms from below!',
+        touch: 'Slide the stick left/right to run. Jump up through wood and cloud platforms, or hold straight down to drop back through them!',
+        kb: 'Use ← → (or A / D) to run. Jump up through wood and cloud platforms, or hold ↓ (or S) to drop back through them!',
         target: 'move',
       },
       {
         title: 'JUMP & FLY',
-        touch: 'Tap JUMP for a short hop, or hold for a high jump. Press and hold JUMP again in mid-air to Fly! In flight, tap ATK to hover and shoot at enemies ahead.',
-        kb: 'Tap Space / W for a short hop, hold for a high jump. Hold Space / W again in mid-air to Fly! In flight, tap J to hover and shoot at enemies ahead.',
+        touch: 'Tap JUMP for a short hop, or hold for a high jump. Tap JUMP again in mid-air to Fly, then steer freely with the stick (tap JUMP again to drop)! Tap ATK while flying for hover shots.',
+        kb: 'Tap Space for a short hop, or hold for a high jump. Tap Space again in mid-air to Fly, then steer with ↑↓←→ / WASD (tap Space again to drop)! Tap J while flying for hover shots.',
         target: 'jump',
       },
       {
         title: 'ATTACK & POWERS',
-        touch: 'Tap ATK to slash. Hold left or right and tap ATK repeatedly to chain dashes. Press ATK and JUMP in either order for an uppercut! After awakening, hold and release ATK for a special!',
-        kb: 'Tap J to slash. Hold left or right and tap J repeatedly to chain dashes. Press J and Space in either order for an uppercut! After awakening, hold and release J for a special!',
+        touch: 'Tap ATK to slash, or slide left/right + ATK to chain dashes. Hold ↑ on the stick + ATK for an uppercut! After awakening, hold and release ATK for a special!',
+        kb: 'Tap J to slash, or hold left/right + J to chain dashes. Hold ↑ (or W) + J for an uppercut! After awakening, hold and release J for a special!',
         target: 'attack',
       },
       {
@@ -46,20 +46,20 @@ const COPY = {
     steps: [
       {
         title: 'いどう・すりぬけ床',
-        touch: '◀ ▶ を長押しで走ります。木や雲の台は下からジャンプしてそのまま上に乗れます！',
-        kb: '← →（または A / D）で走ります。木や雲の台は下からジャンプしてそのまま上に乗れます！',
+        touch: 'スティックを左右に倒して走ります。木や雲の台は下からジャンプで乗れて、真下に少し倒すと下に降りられます！',
+        kb: '← →（または A / D）で走ります。木や雲の台は下からジャンプで乗れて、↓（または S）で下に降りられます！',
         target: 'move',
       },
       {
         title: 'ジャンプ・飛行',
-        touch: 'JUMP 短押しで小ジャンプ、長押しで大ジャンプ！空中で押し直して長押しすると飛べます。飛行中にATKで、高さを保って前の敵に光弾を撃ちます。',
-        kb: 'Space / W の短押しで小ジャンプ、長押しで大ジャンプ！空中で押し直して長押しすると飛べます。飛行中にJで、高さを保って前の敵に光弾を撃ちます。',
+        touch: 'JUMP短押しで小ジャンプ、長押しで大ジャンプ！ 空中でJUMPを1回押すと飛行ON（長押し不要）、スティックで上下左右に自由に飛べます。飛行中にATKでホバー光弾！',
+        kb: 'Space短押しで小ジャンプ、長押しで大ジャンプ！ 空中でSpaceを1回押すと飛行ON（長押し不要）、↑↓←→ / WASDで自由に飛べます。飛行中にJでホバー光弾！',
         target: 'jump',
       },
       {
         title: 'こうげき・必殺技',
-        touch: 'ATKで攻撃！ 左右を押したままATK連打で連続ダッシュ。ATKとJUMPを続けて押すと昇竜拳！ どちらが先でもOK。 覚醒後はATKが光るまで長押しして離すと必殺技。',
-        kb: 'Jで攻撃！ 左右を押したままJ連打で連続ダッシュ。JとSpaceを続けて押すと昇竜拳！ どちらが先でもOK。 覚醒後はJが光るまで長押しして離すと必殺技。',
+        touch: 'ATKで攻撃！ 左右＋ATK連打で連続ダッシュ。スティック上（↑）＋ATKで昇竜アッパー！ 覚醒後はATK長押しして離すと必殺技。',
+        kb: 'Jで攻撃！ 左右＋J連打で連続ダッシュ。↑（またはW）＋Jで昇竜アッパー！ 覚醒後はJ長押しして離すと必殺技。',
         target: 'attack',
       },
       {
@@ -78,20 +78,20 @@ const COPY = {
     steps: [
       {
         title: 'MOVERSE',
-        touch: 'Mantén ◀ ▶ para correr. ¡Puedes saltar desde abajo para subir a las plataformas de madera y nubes!',
-        kb: 'Usa ← → (o A / D) para correr. ¡Puedes saltar desde abajo para subir a plataformas de madera y nubes!',
+        touch: 'Desliza el stick para correr. Salta desde abajo a las plataformas de madera y nubes, o mantén abajo recto para bajar.',
+        kb: 'Usa ← → (o A / D) para correr. Salta desde abajo a plataformas de madera y nubes, o mantén ↓ (o S) para bajar.',
         target: 'move',
       },
       {
         title: 'SALTAR Y VOLAR',
-        touch: 'Toca JUMP para un salto corto o mantén para saltar alto. ¡Mantén JUMP en el aire para volar! En vuelo, pulsa ATK para mantener la altura y disparar hacia los enemigos de enfrente.',
-        kb: 'Pulsa Space / W para salto corto o mantén para salto alto. ¡Mantén Space / W en el aire para volar! En vuelo, pulsa J para mantener la altura y disparar hacia los enemigos de enfrente.',
+        touch: 'Toca JUMP para saltar. ¡Toca JUMP de nuevo en el aire para volar y muévete libremente con el stick (toca JUMP otra vez para soltar)! En vuelo, pulsa ATK para disparar.',
+        kb: 'Pulsa Space para saltar. ¡Pulsa Space de nuevo en el aire para volar y muévete con ↑↓←→ / WASD (pulsa Space otra vez para bajar)! En vuelo, pulsa J para disparar.',
         target: 'jump',
       },
       {
         title: 'ATACAR',
-        touch: 'Pulsa ATK para atacar. Mantén una dirección y pulsa ATK varias veces para encadenar embestidas. Pulsa ATK y JUMP en cualquier orden para un gancho. Tras despertar, carga ATK y suelta para el especial.',
-        kb: 'Pulsa J para atacar. Mantén una dirección y pulsa J varias veces para encadenar embestidas. Pulsa J y Space en cualquier orden para un gancho. Tras despertar, carga J y suelta para el especial.',
+        touch: 'Pulsa ATK para atacar, o mantén izquierda/derecha + ATK para encadenar embestidas. ¡Mantén ↑ en el stick + ATK para el gancho ascendente! Tras despertar, carga ATK y suelta para el especial.',
+        kb: 'Pulsa J para atacar, o mantén izquierda/derecha + J para encadenar embestidas. ¡Mantén ↑ (o W) + J para el gancho ascendente! Tras despertar, carga J y suelta para el especial.',
         target: 'attack',
       },
       {
@@ -110,20 +110,20 @@ const COPY = {
     steps: [
       {
         title: '移动与平台',
-        touch: '按住 ◀ ▶ 奔跑。木台和云台可以从下方直接跳上去！',
-        kb: '用 ← →（或 A / D）奔跑。木台和云台可以从下方直接跳上去！',
+        touch: '滑动摇杆左右奔跑。木台和云台可以从下方跳上去，正向下推摇杆即可落回下层！',
+        kb: '用 ← →（或 A / D）奔跑。木台和云台可以从下方跳上去，按住 ↓（或 S）即可落回下层！',
         target: 'move',
       },
       {
         title: '跳跃与飞行',
-        touch: '轻点 JUMP 小跳，长按大跳！在空中再次按住 JUMP 即可飞行。 飞行时轻按 ATK 悬停，向前方敌人发射光弹。',
-        kb: '轻按 Space / W 小跳，长按大跳！在空中再次按住 Space / W 即可飞行。 飞行时轻按 J 悬停，向前方敌人发射光弹。',
+        touch: '轻点 JUMP 小跳，长按大跳！在空中再点一次 JUMP 开启飞行（无需长按），用摇杆自由上下左右移动；再点 JUMP 解除飞行。飞行时按 ATK 发射悬停光弹！',
+        kb: '轻按 Space 小跳，长按大跳！在空中再按一次 Space 开启飞行（无需长按），用 ↑↓←→ / WASD 自由移动；再按 Space 解除飞行。飞行时按 J 发射悬停光弹！',
         target: 'jump',
       },
       {
         title: '攻击与必杀技',
-        touch: '轻按 ATK 攻击。按住左右方向并连点 ATK 可连续冲刺斩。连续按 ATK 和 JUMP 使出升龙拳，顺序不限！觉醒后长按 ATK 蓄满松开发动必杀技。',
-        kb: '轻按 J 攻击。按住左右方向并连点 J 可连续冲刺斩。连续按 J 和 Space 使出升龙拳，顺序不限！觉醒后长按 J 蓄满松开发动必杀技。',
+        touch: '轻按 ATK 攻击，推左右连点 ATK 连续冲刺斩。摇杆向上（↑）＋ATK 使出升龙上挑！觉醒后长按 ATK 蓄满松开发动必杀技。',
+        kb: '轻按 J 攻击，按左右连点 J 连续冲刺斩。按住 ↑（或 W）＋J 使出升龙上挑！觉醒后长按 J 蓄满松开发动必杀技。',
         target: 'attack',
       },
       {
@@ -142,20 +142,20 @@ const COPY = {
     steps: [
       {
         title: '이동과 발판',
-        touch: '◀ ▶ 를 눌러 달리세요. 나무와 구름 발판은 아래에서 점프해 바로 올라탈 수 있어요!',
-        kb: '← → (또는 A / D)로 달리세요. 나무와 구름 발판은 아래에서 점프해 바로 올라탈 수 있어요!',
+        touch: '스틱을 좌우로 밀어 달리세요. 나무와 구름 발판은 아래에서 점프로 올라가고, 정아래로 내리면 내려올 수 있어요!',
+        kb: '← → (또는 A / D)로 달리세요. 나무와 구름 발판은 아래에서 점프로 올라가고, ↓ (또는 S)로 내려올 수 있어요!',
         target: 'move',
       },
       {
         title: '점프와 비행',
-        touch: 'JUMP를 짧게 누르면 낮은 점프, 길게 누르면 높은 점프! 공중에서 다시 길게 누르면 날 수 있어요. 비행 중 ATK를 누르면 높이를 유지하며 앞에 있는 적에게 빛의 탄을 쏩니다.',
-        kb: 'Space / W를 짧게 누르면 낮은 점프, 길게 누르면 높은 점프! 공중에서 다시 길게 누르면 날 수 있어요. 비행 중 J를 누르면 높이를 유지하며 앞에 있는 적에게 빛의 탄을 쏩니다.',
+        touch: 'JUMP로 점프! 공중에서 JUMP를 한 번 더 누르면 비행 ON(길게 누를 필요 없음), 스틱으로 상하좌우 자유롭게 이동해요. 비행 중 ATK로 호버 광탄 발사!',
+        kb: 'Space로 점프! 공중에서 Space를 한 번 더 누르면 비행 ON(길게 누를 필요 없음), ↑↓←→ / WASD로 자유롭게 이동해요. 비행 중 J로 호버 광탄 발사!',
         target: 'jump',
       },
       {
         title: '공격과 필살기',
-        touch: 'ATK로 공격! 좌우 방향을 누른 채 ATK를 연타하면 연속 돌진해요. ATK와 JUMP를 순서에 상관없이 연달아 누르면 올려치기! 각성 후 ATK를 길게 눌러 충전하고 떼면 필살기!',
-        kb: 'J로 공격! 좌우 방향을 누른 채 J를 연타하면 연속 돌진해요. J와 Space를 순서에 상관없이 연달아 누르면 올려치기! 각성 후 J를 길게 눌러 충전하고 떼면 필살기!',
+        touch: 'ATK로 공격! 좌우＋ATK 연타로 연속 돌진해요. 스틱 위(↑)＋ATK로 올려치기! 각성 후 ATK를 길게 눌러 충전하고 떼면 필살기!',
+        kb: 'J로 공격! 좌우＋J 연타로 연속 돌진해요. ↑(또는 W)＋J로 올려치기! 각성 후 J를 길게 눌러 충전하고 떼면 필살기!',
         target: 'attack',
       },
       {
