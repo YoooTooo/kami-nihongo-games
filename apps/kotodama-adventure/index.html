@@ -25,6 +25,8 @@ button:disabled{cursor:default;opacity:.55}
 button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 .top-controls{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:6;display:flex;gap:8px}
 .top-controls button{width:42px;height:42px;min-height:42px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:#123446e6;color:#fff8df;border:2px solid #fff4cd;box-shadow:0 3px #080711;font-size:18px}
+.top-controls #retire{width:auto;border-radius:8px;padding:0 12px;font-size:14px}
+#siteHome{display:inline-block;color:#ffe08a;padding:.9cqw 1cqw}
 .top-controls button.active{background:#ffc94a;color:#171526}
 
 /* Non-blocking real-time Developer Tuning Panel */
@@ -158,6 +160,7 @@ main.tutorial-open #pad{z-index:9}
 <main>
 <canvas width="960" height="540"></canvas>
 <div class="top-controls">
+  <button id="retire" type="button" hidden>⚑ Retire</button>
   <button id="helpBtn" type="button" aria-label="How to Play" title="How to Play">?</button>
   <button id="devToggle" type="button" aria-label="Toggle Game Feel Tuner" aria-pressed="false" title="Game Feel Tuner (Tab)">⚙</button>
   <button id="fullscreen" type="button" aria-label="Toggle fullscreen" hidden>⛶</button>
@@ -182,6 +185,7 @@ main.tutorial-open #pad{z-index:9}
   <div id="stageMeta" class="stage-meta"></div>
   <p id="help" class="sub">Move ← → / A D · Jump Space / W (Hold in air to Fly) · Attack J (after awakening, hold & release or use K) · E / ↑ Finish at gate</p>
   <div>
+    <a id="siteHome" href="https://kamixnihongo.com/">⌂ Home</a>
     <button id="play" disabled>Play Stage 1</button>
     <button id="playLab" class="secondary" disabled>🧪 Feel Test Stage</button>
     <button id="openHelp" class="secondary">How to Play</button>

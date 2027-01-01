@@ -178,7 +178,7 @@ function showTitleScreen(): void {
   root.innerHTML = `
     <main class="screen title-screen">
       <div class="title-top-bar">
-        <a class="btn-secondary" href="${C.gamesHubUrl}" target="_blank" rel="noopener noreferrer">← GAMES</a>
+        <a class="btn-secondary" href="${C.gamesHubUrl}">← HOME</a>
         <div class="audio-pill-group">
           <button id="titleBgmBtn" class="audio-pill ${s.bgmMuted ? 'muted' : ''}" type="button" aria-pressed="${!s.bgmMuted}">
             ${s.bgmMuted ? 'BGM: OFF' : 'BGM: ON'}
@@ -368,7 +368,7 @@ function startPlayScreen(mode: GameModeId): void {
               <button id="pauseSeBtn" class="btn-secondary ${s.seMuted ? 'muted' : ''}" type="button">${s.seMuted ? 'SE: OFF' : 'SE: ON'}</button>
             </div>
             <button id="pauseRetryBtn" class="btn-gold" type="button">RETRY</button>
-            <button id="pauseTitleBtn" class="btn-secondary" type="button">MODE SELECT</button>
+            <button id="pauseTitleBtn" class="btn-secondary" type="button">RETIRE</button>
           </div>
         </div>
       </div>
@@ -441,6 +441,7 @@ function startPlayScreen(mode: GameModeId): void {
   root.querySelector<HTMLButtonElement>('#pauseTitleBtn')!.addEventListener(
     'click',
     () => {
+      if (!window.confirm('Retire and return to the title screen?')) return;
       audio.unlock();
       audio.playSe('click');
       showTitleScreen();

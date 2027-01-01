@@ -2473,6 +2473,7 @@ function render(): void {
             `اختر المفردات أو القواعد ومستوى JLPT (N5 / N4 / N3). الإجابة الأسرع تسبب ضررًا أكبر (S–D). عند إصابة الخصم أولاً لديك ${sec} ثانية فقط للدفاع وكسب درع. عند 4 دروع أطلق ضربة خاصة أو ردًا حاسمًا!`,
           )}</p>
         </details>
+        <a class="runner-link" href="https://kamixnihongo.com/">${tl('← Home', '← ホームへ', '← Inicio', '← 首页', '← 홈', '← الرئيسية')}</a>
         <a class="runner-link" href="${runnerHref()}">${duelLabels.runner(lang)}</a>
       </section>
       ${onlineLobbyMarkup()}
@@ -2523,7 +2524,7 @@ function render(): void {
         <div class="hud-controls">
           ${canPause ? `<button type="button" class="sound" id="pause-btn" aria-label="${tl('Pause', '一時停止', 'Pausa', '暂停', '일시정지', 'إيقاف مؤقت')}">${cpuPaused ? '▶' : '⏸'}</button>` : ''}
           <button type="button" class="sound ${soundMuted ? 'muted' : ''}" id="mute-btn" aria-pressed="${soundMuted}" aria-label="${tl('Toggle sound', '効果音切替', 'Sonido', '音效开关', '효과음', 'الصوت')}">${soundMuted ? '🔇' : '🔊'}</button>
-          <button type="button" class="sound ${exitArmed ? 'armed' : ''}" id="home" aria-label="${duelLabels.menu(activeUiLang())}">${exitArmed ? duelLabels.confirmExit(activeUiLang()) : '×'}</button>
+          <button type="button" class="sound ${exitArmed ? 'armed' : ''}" id="home" aria-label="${tl('Retire', 'リタイア', 'Retirarse', '退出对战', '기권', 'انسحاب')}">${exitArmed ? duelLabels.confirmExit(activeUiLang()) : '×'}</button>
         </div>
       </header>
       <div class="arena ${phase === 'FACE_OFF' ? 'face-off' : ''}">
@@ -2539,7 +2540,7 @@ function render(): void {
           <h2>${tl('Paused', '一時停止中', 'En pausa', '已暂停', '일시정지', 'متوقف مؤقتًا')}</h2>
           <p>${tl('Take a breath. The duel resumes where you left off.', 'ひと息ついたら再開できます。', 'Toma un respiro y reanuda el duelo.', '休息一下，随时继续对决。', '잠시 숨을 고르고 다시 시작하세요.', 'خذ نفسًا واستأنف المبارزة.')}</p>
           <button type="button" class="primary" id="resume-btn">${tl('Resume', '再開する', 'Reanudar', '继续', '재개', 'استئناف')}</button>
-          <button type="button" class="lobby-back" id="pause-to-title">${duelLabels.menu(activeUiLang())}</button>
+          <button type="button" class="lobby-back" id="pause-to-title">${tl('Retire', 'リタイア', 'Retirarse', '退出对战', '기권', 'انسحاب')}</button>
         </section>
       </div>` : ''}
     </section>
@@ -2557,7 +2558,11 @@ function render(): void {
   const resumeBtn = document.querySelector<HTMLButtonElement>('#resume-btn');
   if (resumeBtn) resumeBtn.onclick = toggleCpuPause;
   const pauseTitleBtn = document.querySelector<HTMLButtonElement>('#pause-to-title');
-  if (pauseTitleBtn) pauseTitleBtn.onclick = () => { playDuelSe('click'); returnToTitle(false); };
+  if (pauseTitleBtn) pauseTitleBtn.onclick = () => {
+    if (!window.confirm(tl('Retire and return to the title screen?', 'リタイアしてタイトルに戻りますか？', '¿Retirarse y volver al título?', '退出对战并返回标题画面吗？', '기권하고 타이틀로 돌아갈까요?', 'هل تنسحب وتعود إلى شاشة البداية؟'))) return;
+    playDuelSe('click');
+    returnToTitle(false);
+  };
   const disconnectBtn = document.querySelector<HTMLButtonElement>('#disconnect-title');
   if (disconnectBtn) disconnectBtn.onclick = () => { playDuelSe('click'); returnToTitle(false); };
 

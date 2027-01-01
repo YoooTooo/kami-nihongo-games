@@ -125,6 +125,13 @@ button:disabled {
   margin-bottom: 16px;
 }
 
+.site-home {
+  display: inline-block;
+  padding: 8px 12px;
+  color: var(--accent-gold);
+  font-size: 14px;
+}
+
 .title-kicker {
   display: inline-block;
   padding: 2px 10px;

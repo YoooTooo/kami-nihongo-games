@@ -81,6 +81,7 @@ function clearInputs(){
 
 function setScreen(next){
   mode = next
+  el('retire').hidden = !['playing', 'quiz', 'hint'].includes(next)
   clearInputs()
   for(const id of ['title', 'quiz', 'hint', 'clear', 'collection']){
     el(id).hidden = id !== next
@@ -1418,6 +1419,7 @@ onkeydown = e => {
     if(devPanel){ e.preventDefault(); devPanel.toggle() }
     return
   }
+  if(e.target.closest('#siteHome, #retire')) return
   if(mode === 'title'){
     if(e.code === 'Enter' || e.code === 'Space'){
       if(!el('play').disabled){ e.preventDefault(); el('play').click() }
@@ -1633,6 +1635,10 @@ el('helpBtn').onclick = () => {
   el('helpBtn').blur()
 }
 el('retry').onclick = () => { sfx.click(); resetStage('playing', stage.id) }
+el('retire').onclick = () => {
+  if(confirm('Retire and return to stage select?')) el('back').click()
+  else el('retire').blur()
+}
 el('back').onclick = () => { sfx.click(); resetStage('title', STAGES[0].id) }
 el('openCol').onclick = el('clearCol').onclick = openCollection
 el('colClose').onclick = () => { sfx.click(); setScreen(previousMode) }

@@ -385,6 +385,7 @@ class NihongoMaouApp {
       <main class="setup-screen">
         <section class="setup-card">
           <div class="title-header">
+            <a class="site-home" href="https://kamixnihongo.com/">⌂ ホームへ</a>
             <span class="title-kicker">Kami × Nihongo 和風リアルタイムバトル</span>
             <h1>日本語魔王</h1>
             <p class="title-sub">1プレイ約3〜5分（目安5〜8問）— 読解で技ポイントを貯めて必殺技で爽快討伐！</p>
@@ -517,7 +518,7 @@ class NihongoMaouApp {
             <button type="button" class="icon-btn" id="btn-help" aria-label="遊び方">?</button>
             <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇' : '🔊'}</button>
             <button type="button" class="icon-btn" id="btn-pause">⏸</button>
-            <button type="button" class="icon-btn danger" id="btn-retire">⚑ 終了</button>
+            <button type="button" class="icon-btn danger" id="btn-retire">⚑ リタイア</button>
           </div>
         </header>
 

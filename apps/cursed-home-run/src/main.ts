@@ -142,7 +142,7 @@ function handleExitClick() {
     const b = document.querySelector<HTMLButtonElement>('#hud-exit');
     if (b) {
       b.classList.remove('armed');
-      b.textContent = '×';
+      b.textContent = tr('Retire','リタイア','Retirarse','退出','그만두기');
     }
   }, 2800);
 }
@@ -175,7 +175,7 @@ function menu() {
   teacherFlight = null;
   groundCharacter = null;
   cannonTeacher = null;
-  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr('Pick the reading. Each hit adds distance!','読みを選ぼう。正解するほど遠くへ！','Elige la lectura. ¡Cada acierto suma distancia!','选出读音。答对越多，飞得越远！','읽는 법을 고르세요. 맞힐수록 멀리 날아요!')}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${tr('Kanji reading','漢字の読み','Lectura de kanji','汉字读音','한자 읽기')} · ${chargeDurationMs()/1000}s</p><details><summary>${tr("How to play","遊び方","Cómo jugar","玩法","게임 방법")}</summary><p>${tr("1) Answer fast to charge launch power. 2) Set your angle to hit the 60m cannon or fly further. 3) Land on allies for bonus quizzes that boost you and purify the Curse (100% → 0%). Sky objects speed up, lift, or slow you down!","①制限時間内に多く正解してパワーをためよう。②角度を決めて打ち上げ！60mの大砲や地上の仲間に当たるとボーナス問題が発生し、正解で加速＆呪い浄化（100%→0%）。空のアイテムは加速・上昇・減速の効果があるよ！","1) Responde rápido para cargar fuerza. 2) Ajusta el ángulo hacia el cañón de 60 m o más allá. 3) Los aliados dan preguntas extra para acelerar y purificar la Maldición (100% → 0%).","①限时内多答对来蓄力。②调整角度发射！命中60米大炮或地面同伴可触发奖励题，答对可加速并净化诅咒（100%→0%）。空中道具会加速、上升或减速！","①제한 시간 안에 많이 맞혀 파워를 모으세요. ②각도를 정해 발사! 60m 대포나 지상 동료에게 닿으면 보너스 퀴즈로 가속하고 저주(100%→0%)를 정화합니다.")}</p></details><a href="${runnerHref()}">${labels.runner()}</a></div>`);
+  renderWorld(`<div class="title-controls"><h1 class="title">${homeName()}</h1><p>${tr('Pick the reading. Each hit adds distance!','読みを選ぼう。正解するほど遠くへ！','Elige la lectura. ¡Cada acierto suma distancia!','选出读音。答对越多，飞得越远！','읽는 법을 고르세요. 맞힐수록 멀리 날아요!')}</p><div class="level-picker" role="group" aria-label="${labels.level()}">${(['N5','N4','N3'] as const).map(level => `<button class="level-button ${selectedLevel === level ? 'selected' : ''}" data-level="${level}" aria-pressed="${selectedLevel === level}">${level}</button>`).join('')}</div><button class="btn" id="start">${tr("Start","はじめる","Empezar","开始","시작")}</button><p class="instruction">${selectedLevel} · ${tr('Kanji reading','漢字の読み','Lectura de kanji','汉字读音','한자 읽기')} · ${chargeDurationMs()/1000}s</p><details><summary>${tr("How to play","遊び方","Cómo jugar","玩法","게임 방법")}</summary><p>${tr("1) Answer fast to charge launch power. 2) Set your angle to hit the 60m cannon or fly further. 3) Land on allies for bonus quizzes that boost you and purify the Curse (100% → 0%). Sky objects speed up, lift, or slow you down!","①制限時間内に多く正解してパワーをためよう。②角度を決めて打ち上げ！60mの大砲や地上の仲間に当たるとボーナス問題が発生し、正解で加速＆呪い浄化（100%→0%）。空のアイテムは加速・上昇・減速の効果があるよ！","1) Responde rápido para cargar fuerza. 2) Ajusta el ángulo hacia el cañón de 60 m o más allá. 3) Los aliados dan preguntas extra para acelerar y purificar la Maldición (100% → 0%).","①限时内多答对来蓄力。②调整角度发射！命中60米大炮或地面同伴可触发奖励题，答对可加速并净化诅咒（100%→0%）。空中道具会加速、上升或减速！","①제한 시간 안에 많이 맞혀 파워를 모으세요. ②각도를 정해 발사! 60m 대포나 지상 동료에게 닿으면 보너스 퀴즈로 가속하고 저주(100%→0%)를 정화합니다.")}</p></details><a href="${runnerHref()}">${labels.runner()}</a> · <a href="https://kamixnihongo.com/">${tr("Home","ホーム","Inicio","首页","홈")}</a></div>`);
   bindTitleControls();
   const loading = document.createElement('span');
   loading.className = 'stage-loading';
@@ -659,7 +659,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   } else {
     const headerBrand = phase === 'MENU'
       ? `<div class="runner-brand">${languagePicker()}</div>`
-      : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit ${exitArmed ? 'armed' : ''}" id="hud-exit" aria-label="${labels.menu()}">${exitArmed ? labels.confirmExit() : '×'}</button></div>`;
+      : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit ${exitArmed ? 'armed' : ''}" id="hud-exit" aria-label="${tr("Retire","リタイア","Retirarse","退出","그만두기")}">${exitArmed ? labels.confirmExit() : tr("Retire","リタイア","Retirarse","退出","그만두기")}</button></div>`;
     root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}"><div class="sky-backdrop" id="sky-backdrop" aria-hidden="true"></div>${stageOverlayHud()}${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
     const exitBtn = root.querySelector<HTMLButtonElement>('#hud-exit');
     if (exitBtn) exitBtn.onclick = handleExitClick;
