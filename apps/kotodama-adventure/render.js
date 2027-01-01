@@ -17,6 +17,7 @@ function loadAsset(relPath){
 const shrineBg = loadAsset('background/1.webp')
 loadAsset(MOTIONS.uppercut.src)
 loadAsset(MOTIONS.cast.src)
+loadAsset(MOTIONS.beamEffect.src)
 const OBJECT_META = {
   torii: { path: 'object/optimized/depth/torii.webp', fw: 384, fh: 384, pad: 0.06 },
   kanban: { path: 'object/optimized/depth/kanban.webp', fw: 384, fh: 384, pad: 0.05 },
@@ -438,45 +439,177 @@ function drawParticles(particles){
   ctx.restore()
 }
 
-// Body measurements in source pixels, excluding trails, rays and floor effects.
-// Anchor each pose at the feet so larger effect margins never enlarge the character.
-const poses = {
-  cutter: { center: 128, feet: 243, height: 220 },
-  'god-speed': { center: 130, feet: 232, height: 207 },
-  wave: { center: 122, feet: 244, height: 221 },
-  cast: { center: 132, feet: 241, height: 222 },
-  uppercut: { center: 134, feet: 218, height: 171 },
+// Unified anatomical calibration so Amaterasu stays the same body size across
+// every form (Lux / Amaterasu / Goddess) and every ground, aerial, and combat pose.
+// refH is the equivalent standing height in source pixels (head/torso proportion),
+// NOT the crouched or effect-padded bounding box.
+const PLAYER_TARGET_HEIGHT = 58.75
+const PLAYER_FEET_Y = 2
+const PLAYER_AIR_CENTER_Y = -28
+
+const BASE_POSES = {
+  lux: {
+    0:  { refH: 234, cx: 128, ay: 243, mode: 'feet' },
+    1:  { refH: 220, cx: 124, ay: 238, mode: 'feet' },
+    2:  { refH: 224, cx: 124, ay: 241, mode: 'feet' },
+    3:  { refH: 220, cx: 124, ay: 237, mode: 'feet' },
+    4:  { refH: 224, cx: 124, ay: 241, mode: 'feet' },
+    5:  { refH: 220, cx: 126, ay: 128, mode: 'center' },
+    6:  { refH: 220, cx: 130, ay: 240, mode: 'feet' },
+    7:  { refH: 234, cx: 128, ay: 248, mode: 'feet' },
+    9:  { refH: 194, cx: 128, ay: 232, mode: 'feet' },
+    11: { refH: 220, cx: 128, ay: 126, mode: 'center' },
+    12: { refH: 208, cx: 146, ay: 130, mode: 'center' },
+  },
+  amaterasu: {
+    0:  { refH: 235, cx: 130, ay: 247, mode: 'feet' },
+    1:  { refH: 216, cx: 126, ay: 236, mode: 'feet' },
+    2:  { refH: 220, cx: 126, ay: 239, mode: 'feet' },
+    3:  { refH: 216, cx: 126, ay: 236, mode: 'feet' },
+    4:  { refH: 220, cx: 126, ay: 239, mode: 'feet' },
+    5:  { refH: 214, cx: 128, ay: 120, mode: 'center' },
+    6:  { refH: 212, cx: 130, ay: 231, mode: 'feet' },
+    7:  { refH: 236, cx: 128, ay: 249, mode: 'feet' },
+    9:  { refH: 186, cx: 128, ay: 230, mode: 'feet' },
+    11: { refH: 204, cx: 130, ay: 124, mode: 'center' },
+    // Clip stray pixels bleeding from frame 13 at x >= 246 on nomal.png.
+    12: { refH: 182, cx: 154, ay: 134, mode: 'center', sw: 240 },
+  },
+  goddess: {
+    0:  { refH: 235, cx: 130, ay: 247, mode: 'feet' },
+    1:  { refH: 222, cx: 126, ay: 239, mode: 'feet' },
+    2:  { refH: 220, cx: 126, ay: 239, mode: 'feet' },
+    3:  { refH: 220, cx: 126, ay: 236, mode: 'feet' },
+    4:  { refH: 220, cx: 126, ay: 239, mode: 'feet' },
+    5:  { refH: 220, cx: 126, ay: 128, mode: 'center' },
+    6:  { refH: 220, cx: 128, ay: 232, mode: 'feet' },
+    7:  { refH: 236, cx: 128, ay: 249, mode: 'feet' },
+    9:  { refH: 192, cx: 128, ay: 234, mode: 'feet' },
+    11: { refH: 236, cx: 132, ay: 128, mode: 'center' },
+    12: { refH: 214, cx: 146, ay: 130, mode: 'center' },
+  },
+}
+
+const MOTION_POSES = {
+  cutter: { refH: 236, cx: 132, ay: 244, mode: 'feet' },
+  'god-speed': { refH: 230, cx: 132, ay: 233, mode: 'feet' },
+  wave: { refH: 236, cx: 124, ay: 244, mode: 'feet' },
+  uppercut: { refH: 204, cx: 136, ay: 140, mode: 'center' },
   'holy-ray': [
-    { center: 129, feet: 248, height: 208 },
-    { center: 126, feet: 228, height: 190 },
-    { center: 126, feet: 184, height: 171 },
-    { center: 123, feet: 178, height: 134 },
-    { center: 125, feet: 242, height: 192 },
+    { refH: 230, cx: 132, ay: 250, mode: 'feet', dyOff: 0 },
+    { refH: 218, cx: 132, ay: 230, mode: 'feet', dyOff: -2 },
+    { refH: 198, cx: 130, ay: 184, mode: 'feet', dyOff: -8 },
+    { refH: 166, cx: 124, ay: 176, mode: 'feet', dyOff: -10 },
+    { refH: 230, cx: 130, ay: 248, mode: 'feet', dyOff: 0 },
+  ],
+  // beam-cast frames 0-3 (h=240) and 4-7 (h=256) differ by 13 source pixels vertically.
+  cast: [
+    { refH: 224, cx: 124, ay: 125, mode: 'center' },
+    { refH: 224, cx: 128, ay: 125, mode: 'center' },
+    { refH: 224, cx: 128, ay: 125, mode: 'center' },
+    { refH: 224, cx: 126, ay: 126, mode: 'center' },
+    { refH: 224, cx: 122, ay: 139, mode: 'center' },
+    { refH: 224, cx: 126, ay: 137, mode: 'center' },
+    { refH: 224, cx: 128, ay: 137, mode: 'center' },
+    { refH: 224, cx: 126, ay: 137, mode: 'center' },
   ],
 }
 
-function drawAttackPose(attack, time){
-  const key = attack.skill.motionKey
+// Weighted hover-cast timelines synchronized with projectile launch on frame 4.
+const HOVER_CAST_FIRST = [
+  { t: 0.035, frame: 1, tilt: -0.05, shiftX: -1.0, shiftY: 0.5, fx: -1 },
+  { t: 0.070, frame: 2, tilt: -0.02, shiftX: 0.0,  shiftY: 0.0, fx: 0, fxScale: 0.15 },
+  { t: 0.105, frame: 3, tilt: 0.03,  shiftX: 0.8,  shiftY: -0.5, fx: 1, fxScale: 0.21 },
+  { t: 0.175, frame: 4, tilt: 0.07,  shiftX: 1.8,  shiftY: -1.0, fx: 2, fxScale: 0.24 },
+  { t: 0.235, frame: 5, tilt: -0.05, shiftX: -1.5, shiftY: 0.0, fx: 10, fxScale: 0.22 },
+  { t: 0.295, frame: 6, tilt: -0.02, shiftX: -0.6, shiftY: 0.5, fx: 11, fxScale: 0.19 },
+  { t: 1.000, frame: 7, tilt: 0.0,   shiftX: 0.0,  shiftY: 0.2, fx: -1 },
+]
+
+const HOVER_CAST_CHAINED = [
+  { t: 0.040, frame: 2, tilt: -0.02, shiftX: 0.0,  shiftY: 0.0, fx: 0, fxScale: 0.16 },
+  { t: 0.080, frame: 3, tilt: 0.03,  shiftX: 0.8,  shiftY: -0.5, fx: 1, fxScale: 0.21 },
+  { t: 0.150, frame: 4, tilt: 0.07,  shiftX: 1.8,  shiftY: -1.0, fx: 2, fxScale: 0.24 },
+  { t: 0.210, frame: 5, tilt: -0.05, shiftX: -1.5, shiftY: 0.0, fx: 10, fxScale: 0.22 },
+  { t: 0.270, frame: 6, tilt: -0.02, shiftX: -0.6, shiftY: 0.5, fx: 11, fxScale: 0.19 },
+  { t: 1.000, frame: 7, tilt: 0.0,   shiftX: 0.0,  shiftY: 0.2, fx: -1 },
+]
+
+function drawBasePose(formId, baseImg, frame, dyExtra = 0){
+  const table = BASE_POSES[formId] || BASE_POSES.lux
+  const pose = table[frame] || table[0]
+  const sw = pose.sw || 256
+  const scale = PLAYER_TARGET_HEIGHT / pose.refH
+  const anchorY = (pose.mode === 'feet' ? PLAYER_FEET_Y : PLAYER_AIR_CENTER_Y) + dyExtra
+  ctx.drawImage(
+    baseImg,
+    frame * 256, 0, sw, 256,
+    -pose.cx * scale, anchorY - pose.ay * scale, sw * scale, 256 * scale,
+  )
+}
+
+function drawMotionFrame(key, frame, dyExtra = 0){
   const motion = MOTIONS[key]
   if(!motion) return false
   const img = loadAsset(motion.src)
   if(!img?.naturalWidth) return false
+  const rectMeta = motion.frameRects ? motion.frameRects[frame] : { x: frame * motion.fw, y: 0, w: motion.fw, h: motion.fh }
+  const poseTable = MOTION_POSES[key]
+  const pose = Array.isArray(poseTable) ? poseTable[frame] : poseTable
+  if(!rectMeta || !pose) return false
+  const scale = PLAYER_TARGET_HEIGHT / pose.refH
+  const anchorY = (pose.mode === 'feet' ? PLAYER_FEET_Y : PLAYER_AIR_CENTER_Y) + (pose.dyOff || 0) + dyExtra
+  ctx.drawImage(
+    img,
+    rectMeta.x, rectMeta.y, rectMeta.w, rectMeta.h,
+    -pose.cx * scale, anchorY - pose.ay * scale, rectMeta.w * scale, rectMeta.h * scale,
+  )
+  return true
+}
+
+function drawHoverMuzzleFx(fxFrame, fxScale, aimAngle, dyExtra = 0){
+  if(fxFrame < 0) return
+  const fx = MOTIONS.beamEffect
+  const img = loadAsset(fx.src)
+  if(!img?.naturalWidth) return
+  const meta = fx.frameRects[fxFrame]
+  if(!meta) return
+  ctx.save()
+  ctx.translate(22, -29 + dyExtra)
+  if(aimAngle) ctx.rotate(aimAngle)
+  ctx.drawImage(
+    img,
+    meta.x, meta.y, meta.w, meta.h,
+    -meta.ox * fxScale, -meta.oy * fxScale, meta.w * fxScale, meta.h * fxScale,
+  )
+  ctx.restore()
+}
+
+function pickHoverCastStep(attack, time){
+  const elapsed = Math.max(0, (time - attack.start) / 1000)
+  const steps = attack.chained ? HOVER_CAST_CHAINED : HOVER_CAST_FIRST
+  for(const s of steps){
+    if(elapsed < s.t) return s
+  }
+  return steps[steps.length - 1]
+}
+
+function drawAttackPose(attack, time, dyExtra = 0){
+  const key = attack.skill.motionKey
+  const motion = MOTIONS[key]
+  if(!motion) return false
   const progress = Math.max(0, Math.min(0.999, (time - attack.start) / (attack.end - attack.start)))
-  // The character already jumps in world space. Skip the wind-up and landing.
+  // The character already jumps in world space. Skip uppercut wind-up and landing.
   let frame = Math.floor(progress * motion.frames)
   if(key === 'uppercut') frame = 4 + Math.floor(progress * 8)
-  if(key === 'cast') frame = 2 + Math.floor(progress * 4)
-  const pose = key === 'holy-ray' ? poses[key][frame] : poses[key]
-  const scale = 59 / pose.height
-  ctx.drawImage(img, frame * motion.fw, 0, motion.fw, motion.fh,
-    -pose.center * scale, 3 - pose.feet * scale, motion.fw * scale, motion.fh * scale)
-  return true
+  return drawMotionFrame(key, frame, dyExtra)
 }
 
 function drawPlayer(p, time, attackCharge){
   const form = FORMS[p.form] || FORMS.lux
   const baseImg = loadAsset(form.sprite)
   const blink = p.invulnUntil > time && Math.floor(time / 65) % 2 === 0
+  const hoverBob = p.flying ? Math.sin(time / 185) * 2.4 : 0
 
   ctx.save()
   ctx.translate(p.x + p.w / 2, p.y + p.h)
@@ -502,44 +635,66 @@ function drawPlayer(p, time, attackCharge){
     ctx.restore()
   }
 
-  // Flight wing/aura shimmer
+  // Flight wing/aura shimmer + luminous buoyancy ring beneath feet
   if(p.flying){
     ctx.save()
-    ctx.globalAlpha = 0.32 + 0.14 * Math.sin(time / 70)
-    disc(ctx, 0, -28, 30, form.badgeColor)
+    ctx.globalAlpha = 0.28 + 0.12 * Math.sin(time / 70)
+    disc(ctx, 0, -28 + hoverBob, 28, form.badgeColor)
+    ctx.globalAlpha = 0.36 + 0.14 * Math.sin(time / 95)
+    ctx.strokeStyle = '#fff5bd'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.ellipse(0, 1 + hoverBob * 0.6, 17, 4.5, 0, 0, Math.PI * 2)
+    ctx.stroke()
     ctx.restore()
-    // Enlarge flight and casting poses around the same body center.
-    ctx.translate(0, -28)
-    ctx.scale(1.1, 1.1)
-    ctx.translate(0, 28)
   }
 
-  // Subtle lean on sprint / turnaround skid + squash & stretch
-  const lean = p.lean || 0
-  if(Math.abs(lean) > 0.002) ctx.rotate(lean)
-  // Keep impact feedback subtle on the already animated attack sheets.
+  // Subtle lean on sprint / turnaround skid (feet pivot) or hover drift (body center pivot)
+  const lean = p.flying ? (p.hoverLean || 0) : (p.lean || 0)
+  if(Math.abs(lean) > 0.002){
+    if(p.flying){
+      ctx.translate(0, -28)
+      ctx.rotate(lean)
+      ctx.translate(0, 28)
+    }else{
+      ctx.rotate(lean)
+    }
+  }
+  // Keep impact feedback subtle on animated attack sheets and flight.
   const stretch = p.attack || p.flying ? 0.25 : 1
   const sx = 1 + ((p.scaleX || 1) - 1) * stretch
   const sy = 1 + ((p.scaleY || 1) - 1) * stretch
   ctx.scale(p.right ? sx : -sx, sy)
 
-  // Attack animation: use real Amaterasu combat motion sheets for Amaterasu/Goddess
+  // Attack animation
   if(p.attack && time < p.attack.end){
     const skill = p.attack.skill
-    if((p.form !== 'lux' || p.attack.kind === 'uppercut') && drawAttackPose(p.attack, time)){
+    if(p.attack.kind === 'hover'){
+      const step = pickHoverCastStep(p.attack, time)
+      const tilt = p.form === 'lux' ? step.tilt * 1.4 : step.tilt
+      const bobY = hoverBob + step.shiftY
+      ctx.save()
+      ctx.translate(step.shiftX, -28 + bobY)
+      if(Math.abs(tilt) > 0.001) ctx.rotate(tilt)
+      ctx.translate(0, 28)
+      if(p.form !== 'lux' && drawMotionFrame('cast', step.frame, 0)){
+        drawHoverMuzzleFx(step.fx, step.fxScale || 0.2, p.attack.aimAngle || 0, 0)
+      }else if(baseImg?.naturalWidth){
+        drawBasePose(p.form, baseImg, 11, 0)
+        drawHoverMuzzleFx(step.fx, step.fxScale || 0.2, p.attack.aimAngle || 0, 0)
+      }
+      ctx.restore()
       ctx.restore()
       return
     }
-    if(p.attack.kind === 'hover'){
-      // Keep Lux's blonde flight sprite and let the projectile provide the flash.
-      if(baseImg?.naturalWidth) ctx.drawImage(baseImg, 11 * 256, 0, 256, 256, -32, -58, 64, 64)
+    if((p.form !== 'lux' || p.attack.kind === 'uppercut') && drawAttackPose(p.attack, time, hoverBob)){
       ctx.restore()
       return
     }
     const elapsed = (time - p.attack.start) / 1000
-    // Lux slash visual (keeps Lux sprite + crisp golden crescent arc)
+    // Lux slash visual (keeps calibrated Lux sprite + crisp golden crescent arc)
     if(baseImg && baseImg.naturalWidth){
-      ctx.drawImage(baseImg, 5 * 256, 0, 256, 256, -32, -58, 64, 64)
+      drawBasePose(p.form, baseImg, 5, 0)
     }
     const frac = Math.min(1, elapsed / skill.duration)
     ctx.strokeStyle = '#ffe07a'
@@ -554,15 +709,16 @@ function drawPlayer(p, time, attackCharge){
   let frame = 0
   if(p.awakenUntil > time) frame = 9
   else if(p.hurtUntil > time) frame = 7
-  else if(p.flying) frame = p.walk ? 12 : 11
+  else if(p.flying){
+    const fastFlight = Math.abs(p.vx) > 105 && time >= (p.hoverPoseUntil || 0)
+    frame = fastFlight ? 12 : 11
+  }
   else if(!p.standing) frame = 5
   else if(time < (p.landUntil || 0)) frame = 6
   else if(p.walk) frame = 1 + (Math.floor(time / 95) % 4)
 
   if(baseImg && baseImg.naturalWidth){
-    // The forward flight pose is drawn smaller on the original strip.
-    const size = frame === 12 && p.form !== 'lux' ? 73 : 64
-    ctx.drawImage(baseImg, frame * 256, 0, 256, 256, -size / 2, -size + 6, size, size)
+    drawBasePose(p.form, baseImg, frame, hoverBob)
   }else{
     rect(ctx, -16, -54, 32, 54, form.badgeColor, 8)
   }
@@ -751,11 +907,19 @@ export function draw(world, time){
   // Projectiles
   for(const pr of projectiles){
     ctx.save()
-    ctx.globalAlpha = 0.38
-    disc(ctx, pr.x, pr.y, pr.radius * 1.5, pr.color)
+    const angle = Math.atan2(pr.vy, pr.vx)
+    ctx.translate(pr.x, pr.y)
+    ctx.rotate(angle)
+    ctx.globalAlpha = 0.32
+    ctx.fillStyle = pr.color
+    ctx.beginPath()
+    ctx.ellipse(-pr.radius * 0.75, 0, pr.radius * 1.9, pr.radius * 0.85, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.globalAlpha = 0.42
+    disc(ctx, 0, 0, pr.radius * 1.45, pr.color)
     ctx.globalAlpha = 1
-    disc(ctx, pr.x, pr.y, pr.radius, pr.color)
-    disc(ctx, pr.x, pr.y, pr.radius * 0.45, '#ffffff')
+    disc(ctx, 0, 0, pr.radius, pr.color)
+    disc(ctx, 0, 0, pr.radius * 0.45, '#ffffff')
     ctx.restore()
   }
 

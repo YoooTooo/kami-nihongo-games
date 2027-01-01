@@ -154,7 +154,41 @@ export const FORMS = {
 }
 
 export const MOTIONS = {
-  cast: { src: 'charactor/amaterasu/motions/beam-cast.webp', frames: 8, fw: 257, fh: 256 },
+  cast: {
+    src: 'charactor/amaterasu/motions/beam-cast.webp',
+    frames: 8,
+    fw: 257,
+    fh: 256,
+    frameRects: [
+      { x: 0, y: 0, w: 253, h: 240 },
+      { x: 253, y: 0, w: 260, h: 240 },
+      { x: 513, y: 0, w: 261, h: 240 },
+      { x: 774, y: 0, w: 254, h: 240 },
+      { x: 1028, y: 0, w: 253, h: 256 },
+      { x: 1281, y: 0, w: 260, h: 256 },
+      { x: 1541, y: 0, w: 261, h: 256 },
+      { x: 1802, y: 0, w: 254, h: 256 },
+    ],
+  },
+  beamEffect: {
+    src: 'charactor/amaterasu/motions/beam-effect.webp',
+    frames: 13,
+    frameRects: [
+      { x: 0, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 256, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 512, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 768, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 1024, y: 0, w: 256, h: 253, ox: 47, oy: 126 },
+      { x: 1280, y: 0, w: 256, h: 253, ox: 47, oy: 126 },
+      { x: 1536, y: 0, w: 256, h: 253, ox: 47, oy: 126 },
+      { x: 1792, y: 0, w: 256, h: 253, ox: 47, oy: 126 },
+      { x: 2048, y: 0, w: 1041, h: 252, ox: 47, oy: 126 },
+      { x: 3089, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 3345, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 3601, y: 0, w: 256, h: 256, ox: 47, oy: 128 },
+      { x: 0, y: 256, w: 256, h: 256, ox: 47, oy: 128 },
+    ],
+  },
   uppercut: { src: 'charactor/amaterasu/motions/uppercut.webp', frames: 16, fw: 256, fh: 256 },
   cutter: { src: 'charactor/amaterasu/motions/cutter.webp', frames: 5, fw: 256, fh: 256 },
   wave: { src: 'charactor/amaterasu/motions/wave.webp', frames: 5, fw: 256, fh: 256 },

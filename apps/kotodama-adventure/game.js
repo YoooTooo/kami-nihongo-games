@@ -287,6 +287,8 @@ function resetStage(targetMode = 'playing', stageId = stage.id){
     scaleX: 1,
     scaleY: 1,
     lean: 0,
+    hoverLean: 0,
+    hoverPoseUntil: 0,
     form: 'lux',
     hearts: c.maxHearts,
     flightGauge: lux.flightCapacity,
@@ -616,6 +618,8 @@ function startAttack(kind, now, direction = 0){
   if(direction) player.right = direction > 0
   const form = FORMS[player.form]
   let skill = form.skills[kind] || form.skills.normal
+  let chained = false
+  let aimAngle = 0
   if(kind === 'uppercut'){
     skill = {
       ...form.skills.normal,
@@ -628,19 +632,30 @@ function startAttack(kind, now, direction = 0){
     }
   }else if(player.flying && (kind === 'normal' || kind === 'dash')){
     kind = 'hover'
+    chained = now < (player.hoverPoseUntil || 0) || player.attack?.kind === 'hover'
     skill = {
       ...form.skills.normal,
       motionKey: 'cast',
-      duration: 0.26,
-      activeStart: 0.04,
-      activeEnd: 0.22,
-      cooldown: 0.30,
+      duration: chained ? 0.325 : 0.355,
+      activeStart: chained ? 0.08 : 0.105,
+      activeEnd: chained ? 0.21 : 0.24,
+      cooldown: chained ? 0.26 : 0.27,
       projectile: { speed: 540, radius: 12, life: 0.62, pierce: false, color: form.badgeColor },
     }
+    const facing = player.right ? 1 : -1
+    aimAngle = hoverShotAngle(
+      player.x + player.w / 2 + facing * 24,
+      player.y + player.h - 29,
+      facing,
+      skill.projectile.speed * skill.projectile.life,
+    )
+    player.hoverPoseUntil = now + skill.duration * 1000 + 220
   }
   player.attack = {
     kind,
     skill,
+    chained,
+    aimAngle,
     start: now,
     end: now + skill.duration * 1000,
     hitIds: new Set(),
@@ -698,6 +713,8 @@ function respawnAtCheckpoint(now, message){
     scaleX: 1,
     scaleY: 1,
     lean: 0,
+    hoverLean: 0,
+    hoverPoseUntil: 0,
     flying: false,
     canFlyThisAir: false,
     hearts: c.maxHearts,
@@ -936,9 +953,11 @@ function step(dt, now){
   if(!p.standing && holdingJump && p.canFlyThisAir && p.flightGauge > 0){
     p.flying = true
     p.flightGauge = Math.max(0, p.flightGauge - dt)
-    // Steady the shot without stopping horizontal steering or pausing flight cost.
+    // Smoothly steady height while aiming/casting without stopping horizontal steering.
     const aiming = attackHeldSince || (p.attack?.kind === 'hover' && now < p.attack.end)
-    p.vy = aiming ? 0 : Math.max(-form.flightRise, p.vy - (physics.gravity + form.flightRise * 3.8) * dt)
+    p.vy = aiming
+      ? p.vy * Math.exp(-18 * dt)
+      : Math.max(-form.flightRise, p.vy - (physics.gravity + form.flightRise * 3.8) * dt)
     if(p.flightGauge <= 0) p.flying = false
   }else{
     p.flying = false
@@ -1029,6 +1048,11 @@ function step(dt, now){
     targetLean = (p.vx > 0 ? 1 : -1) * 0.045
   }
   p.lean += (targetLean - p.lean) * (1 - Math.exp(-14 * dt))
+
+  const targetHoverLean = p.flying && !p.attack && (Math.abs(p.vx) <= 105 || now < (p.hoverPoseUntil || 0))
+    ? Math.max(-1, Math.min(1, p.vx / 260)) * 0.14
+    : 0
+  p.hoverLean += (targetHoverLean - p.hoverLean) * (1 - Math.exp(-12 * dt))
 
   // Subtle running footstep dust at high ground speed
   if(p.standing && !p.skidding && Math.abs(p.vx) > maxSpeed * 0.78 && now - lastFootDust > 170){
@@ -1157,9 +1181,13 @@ function step(dt, now){
           p.attack.firedProjectile = true
           const facing = p.right ? 1 : -1
           const x = p.x + p.w / 2 + facing * 24
-          const y = p.y + p.h * 0.45
+          const y = p.attack.kind === 'hover' ? p.y + p.h - 29 : p.y + p.h * 0.45
           const speed = sk.projectile.speed
           const angle = p.attack.kind === 'hover' ? hoverShotAngle(x, y, facing, speed * sk.projectile.life) : 0
+          p.attack.aimAngle = angle
+          if(p.attack.kind === 'hover'){
+            spawnHitSparks(x, y, facing, sk.projectile.color, 5)
+          }
           projectiles.push({
             x, y,
             vx: facing * speed * Math.cos(angle),
