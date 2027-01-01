@@ -1,4 +1,3 @@
-export type CpuDifficulty = 'easy' | 'normal' | 'hard';
 export type QuizMode = 'vocab' | 'grammar';
 export type QuizLevel = 'N5' | 'N4' | 'N3';
 
@@ -17,7 +16,7 @@ export const GAME_CONFIG = {
   // First-answer time limit: snappy for single-word vocab, longer (+readingBonus) for grammar
   vocabFirstAnswerMs: 4_500,
   grammarFirstAnswerMs: 8_000,
-  // Strictly finite defense window after the first correct answer!
+  // Strictly finite defense window after the first correct answer
   defenseWindowMs: 1_200,
   exactTieMs: 0,
   // Do not start a new question if less than this much round time remains
@@ -76,7 +75,7 @@ export const GAME_CONFIG = {
   },
 } as const;
 
-export type CpuDifficultyProfile = {
+export type CpuLevelProfile = {
   accuracy: number;
   wrongRate: number;
   noAnswerRate: number;
@@ -84,28 +83,27 @@ export type CpuDifficultyProfile = {
   maxAnswerMs: number;
 };
 
-export const CPU_PROFILES: Record<CpuDifficulty, CpuDifficultyProfile> = {
-  easy: {
-    accuracy: 0.65,
-    wrongRate: 0.2,
-    noAnswerRate: 0.15,
-    minAnswerMs: 1_300,
-    maxAnswerMs: 3_600,
+// CPU pacing scales naturally with JLPT level (N5 -> N4 -> N3)
+export const CPU_PROFILE_BY_LEVEL: Record<QuizLevel, CpuLevelProfile> = {
+  N5: {
+    accuracy: 0.75,
+    wrongRate: 0.15,
+    noAnswerRate: 0.1,
+    minAnswerMs: 1_050,
+    maxAnswerMs: 3_100,
   },
-  normal: {
-    accuracy: 0.8,
-    wrongRate: 0.13,
-    noAnswerRate: 0.07,
+  N4: {
+    accuracy: 0.82,
+    wrongRate: 0.12,
+    noAnswerRate: 0.06,
     minAnswerMs: 850,
-    maxAnswerMs: 2_800,
+    maxAnswerMs: 2_650,
   },
-  hard: {
-    accuracy: 0.9,
-    wrongRate: 0.07,
-    noAnswerRate: 0.03,
-    minAnswerMs: 550,
-    maxAnswerMs: 1_900,
+  N3: {
+    accuracy: 0.88,
+    wrongRate: 0.08,
+    noAnswerRate: 0.04,
+    minAnswerMs: 680,
+    maxAnswerMs: 2_200,
   },
 };
-
-export const DEFAULT_CPU_DIFFICULTY: CpuDifficulty = 'normal';

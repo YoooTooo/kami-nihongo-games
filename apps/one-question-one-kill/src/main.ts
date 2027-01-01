@@ -4,10 +4,8 @@ import type { SeKind } from '../../learning-ui/learning.js';
 import './style.css';
 import { SeededRandom } from '@kami-nihongo/game-core';
 import {
-  CPU_PROFILES,
-  DEFAULT_CPU_DIFFICULTY,
+  CPU_PROFILE_BY_LEVEL,
   GAME_CONFIG as C,
-  type CpuDifficulty,
   type QuizLevel,
   type QuizMode,
 } from './config.js';
@@ -63,9 +61,9 @@ import {
   buildClientQuestionPayload,
   GrammarDeck,
   loadVocabImage,
-  N5_VOCAB_ENTRIES,
   renderRubyHtml,
   renderVocabImageToCanvas,
+  VOCAB_ENTRIES_BY_LEVEL,
   VocabDeck,
   type ClientQuestionPayload,
   type DuelQuestionDeck,
@@ -125,7 +123,6 @@ const match = new MatchEngine();
 let mode: 'cpu' | 'online' = 'cpu';
 let selectedQuizMode: QuizMode = C.defaultMode;
 let selectedLevel: QuizLevel = C.defaultLevel;
-let cpuDifficulty: CpuDifficulty = DEFAULT_CPU_DIFFICULTY;
 let soundMuted = false;
 
 // Locked per-match settings
@@ -381,14 +378,6 @@ function posLabel(pos: PartOfSpeech): string {
   }
 }
 
-function cpuDifficultyLabel(diff: CpuDifficulty): string {
-  switch (diff) {
-    case 'easy': return tl('Easy', '初級', 'Fácil', '简单', '초급', 'سهل');
-    case 'normal': return tl('Normal', '中級', 'Normal', '普通', '중급', 'متوسط');
-    case 'hard': return tl('Hard', '上級', 'Difícil', '困难', '상급', 'صعب');
-  }
-}
-
 function defenseLabel(rank: string): string {
   switch (rank) {
     case 'DODGE': return tl('Dodge', '完全回避', 'Esquiva', '闪避', '완전 회피', 'تفادي');
@@ -409,8 +398,8 @@ function buildDeck(qm: QuizMode, level: QuizLevel, langs: AppLanguage[]): DuelQu
   if (qm === 'grammar') {
     return new GrammarDeck(level, rng, { matchId: activeMatchId });
   }
-  return new VocabDeck(N5_VOCAB_ENTRIES, langs, rng, {
-    level: 'N5',
+  return new VocabDeck(VOCAB_ENTRIES_BY_LEVEL[level], langs, rng, {
+    level,
     allowImages: matchImagesEnabled,
     imageRatio: C.imageQuestionRatio,
     matchId: activeMatchId,
@@ -428,7 +417,7 @@ async function startCpuMatch(): Promise<void> {
   clearAllAsync();
   activeMatchId = generateMatchId();
   activeQuizMode = selectedQuizMode;
-  activeLevel = selectedQuizMode === 'vocab' ? 'N5' : selectedLevel;
+  activeLevel = selectedLevel;
   const lang = getAppLanguage();
   matchLanguages = { player: lang, cpu: lang };
   matchImagesEnabled = true;
@@ -459,7 +448,7 @@ async function startOnlineMatch(): Promise<void> {
   cpuPaused = false;
   activeMatchId = generateMatchId();
   activeQuizMode = selectedQuizMode;
-  activeLevel = selectedQuizMode === 'vocab' ? 'N5' : selectedLevel;
+  activeLevel = selectedLevel;
   matchLanguages = { player: getAppLanguage(), cpu: peerLanguage };
   matchImagesEnabled = Boolean(peerImagesEnabled);
   failedImageAssetIds.clear();
@@ -868,7 +857,7 @@ function scheduleDeadlineTimer(instanceId: string, durationMs: number): void {
 
 function planAndScheduleCpuAnswer(instanceId: string): void {
   if (mode !== 'cpu' || !hostPrepared) return;
-  const profile = CPU_PROFILES[cpuDifficulty];
+  const profile = CPU_PROFILE_BY_LEVEL[activeLevel];
   const roll = rng.next();
   if (roll < profile.noAnswerRate) {
     cpuPlan = { willAnswer: false, choiceId: '', responseTimeMs: hostPrepared.firstAnswerMs };
@@ -1880,7 +1869,7 @@ function enterReadyScreen(details: { role: DuelRole; roomCode: string }): void {
     payload: {
       ready: false,
       quizMode: selectedQuizMode,
-      level: selectedQuizMode === 'vocab' ? 'N5' : selectedLevel,
+      level: selectedLevel,
       language: getAppLanguage(),
       imagesEnabled: true,
     },
@@ -1897,7 +1886,7 @@ function toggleLobbyReady(): void {
     payload: {
       ready: lobbyLocalReady,
       quizMode: selectedQuizMode,
-      level: selectedQuizMode === 'vocab' ? 'N5' : selectedLevel,
+      level: selectedLevel,
       language: getAppLanguage(),
       imagesEnabled: true,
     },
@@ -2005,7 +1994,7 @@ async function shareInviteLink(): Promise<void> {
   const url = buildInviteUrl(onlineRoomCode);
   if (!url) return;
   const formatted = formatRoomCode(onlineRoomCode);
-  const modeTag = `${quizModeLabel(selectedQuizMode)} ${selectedQuizMode === 'vocab' ? 'N5' : selectedLevel}`;
+  const modeTag = `${quizModeLabel(selectedQuizMode)} ${selectedLevel}`;
   const shareText = tl(
     `Let's duel in One Question, One Kill! (${modeTag}) Room: ${formatted}`,
     `「一問一殺」で対戦しよう！（${modeTag}）番号：${formatted}`,
@@ -2156,7 +2145,7 @@ function handleExitClick(): void {
 
 function onlineLobbyMarkup(): string {
   if (!lobbyOpen) return '';
-  const modeSummary = `${quizModeLabel(selectedQuizMode)} · ${selectedQuizMode === 'vocab' ? 'N5' : selectedLevel}`;
+  const modeSummary = `${quizModeLabel(selectedQuizMode)} · ${selectedLevel}`;
 
   if (lobbyView === 'invite-landing') {
     const formatted = formatRoomCode(lobbyInputCode);
@@ -2388,33 +2377,28 @@ function render(): void {
     clearMatchAsync();
     const lang = getAppLanguage();
     const sec = (C.defenseWindowMs / 1000).toFixed(1);
-    const grammarLevelRow = selectedQuizMode === 'grammar'
-      ? `<div class="difficulty-select" role="group" aria-label="JLPT Level">${(['N5', 'N4', 'N3'] as const).map((lvl) =>
-          `<button type="button" class="difficulty-option ${selectedLevel === lvl ? 'active' : ''}" data-level="${lvl}" aria-pressed="${selectedLevel === lvl}">${lvl}</button>`,
-        ).join('')}</div>`
-      : '';
+    const levelRow = `<div class="difficulty-select" role="group" aria-label="JLPT Level">${(['N5', 'N4', 'N3'] as const).map((lvl) =>
+      `<button type="button" class="difficulty-option ${selectedLevel === lvl ? 'active' : ''}" data-level="${lvl}" aria-pressed="${selectedLevel === lvl}">${lvl}</button>`,
+    ).join('')}</div>`;
 
     const modeHint = selectedQuizMode === 'vocab'
-      ? tl('N5 Vocab · Kanji + Furigana & Illustrations', 'N5 語彙 · 漢字＋ふりがな＆イラスト4択', 'Vocabulario N5 · Kanji con furigana e ilustraciones', 'N5 词汇 · 汉字注音＆插图4选1', 'N5 어휘 · 한자+후리가나＆그림 4지선다', 'مفردات N5 · كانجي مع فوريغانا وصور')
+      ? (selectedLevel === 'N5'
+        ? tl('N5 Vocab · Kanji + Furigana & 17 Pixel Illustrations', 'N5 語彙 · 漢字＋ふりがな＆イラスト17種', 'Vocabulario N5 · Kanji con furigana e ilustraciones', 'N5 词汇 · 汉字注音＆17张插图', 'N5 어휘 · 한자+후리가나＆일러스트 17종', 'مفردات N5 · كانجي مع فوريغانا و17 صورة')
+        : tl(`${selectedLevel} Vocab · Kanji + Furigana 4-Choice`, `${selectedLevel} 語彙 · 漢字＋ふりがな4択`, `Vocabulario ${selectedLevel} · Kanji con furigana`, `${selectedLevel} 词汇 · 汉字注音4选1`, `${selectedLevel} 어휘 · 한자+후리가나 4지선다`, `مفردات ${selectedLevel} · كانجي مع فوريغانا`))
       : tl(`Grammar & Kanji (${selectedLevel}) · Classic Mode`, `文法・漢字読み（${selectedLevel}）· 従来モード`, `Gramática y Kanji (${selectedLevel}) · Modo clásico`, `语法与汉字读音（${selectedLevel}）· 经典模式`, `문법·한자 읽기 (${selectedLevel}) · 클래식 모드`, `قواعد وكانجي (${selectedLevel}) · الوضع الكلاسيكي`);
 
     root.innerHTML = `<main class="screen title-screen" dir="${isRtlLanguage(lang) ? 'rtl' : 'ltr'}">
       <div class="title-sun" aria-hidden="true"></div>
       <section class="title-card">
         ${duelLanguagePicker(lang)}
-        <p class="eyebrow">KAMI × NIHONGO · ${quizModeLabel(selectedQuizMode, lang)} · ${selectedQuizMode === 'vocab' ? 'N5' : selectedLevel}</p>
+        <p class="eyebrow">KAMI × NIHONGO · ${quizModeLabel(selectedQuizMode, lang)} · ${selectedLevel}</p>
         <h1>${tl('One Question, One Kill', '一問一殺', 'Una Pregunta, Un Golpe', '一问一杀', '일문일살', 'سؤال واحد، ضربة واحدة')}</h1>
         <p class="title-rule">${tl('Answer first to strike. Guard in time to charge shields!', '先に正解して一閃！時間内ガードで盾をためて必殺技！', 'Acierta primero para atacar. ¡Bloquea a tiempo para cargar escudos!', '先答对进攻！限时内答对防御并积攒护盾释放必杀技！', '먼저 맞혀 공격! 제한 시간 내 방어로 방패를 모아 필살기!', 'أجب أولاً للهجوم ودافع في الوقت المحدد لشحن الدروع!')}</p>
         <div class="mode-select" role="group" aria-label="${tl('Quiz Mode', '出題モード', 'Modo', '模式', '모드', 'الوضع')}">
           <button type="button" class="mode-option ${selectedQuizMode === 'vocab' ? 'active' : ''}" data-quiz-mode="vocab" aria-pressed="${selectedQuizMode === 'vocab'}">${tl('Vocab (Kanji+Ruby)', '語彙モード（漢字＋ふりがな）', 'Vocabulario', '词汇模式', '어휘 모드', 'وضع المفردات')}</button>
-          <button type="button" class="mode-option ${selectedQuizMode === 'grammar' ? 'active' : ''}" data-quiz-mode="grammar" aria-pressed="${selectedQuizMode === 'grammar'}">${tl('Grammar (N5–N3)', '文法モード（N5〜N3）', 'Gramática (N5–N3)', '语法模式 (N5–N3)', '문법 모드 (N5–N3)', 'وضع القواعد (N5–N3)')}</button>
+          <button type="button" class="mode-option ${selectedQuizMode === 'grammar' ? 'active' : ''}" data-quiz-mode="grammar" aria-pressed="${selectedQuizMode === 'grammar'}">${tl('Grammar', '文法モード', 'Gramática', '语法模式', '문법 모드', 'وضع القواعد')}</button>
         </div>
-        ${grammarLevelRow}
-        <div class="difficulty-select" role="group" aria-label="${tl('CPU Difficulty', 'CPU難易度', 'Dificultad CPU', 'CPU难度', 'CPU 난이도', 'صعوبة الحاسوب')}">
-          ${(['easy', 'normal', 'hard'] as const).map((diff) =>
-            `<button type="button" class="difficulty-option ${cpuDifficulty === diff ? 'active' : ''}" data-cpu-diff="${diff}" aria-pressed="${cpuDifficulty === diff}">CPU: ${cpuDifficultyLabel(diff)}</button>`,
-          ).join('')}
-        </div>
+        ${levelRow}
         <p class="level-hint">${modeHint}</p>
         <div class="title-roster" dir="ltr">
           <figure><canvas class="title-sprite" width="256" height="256" data-character="amaterasu" data-motion="battle-ready" aria-hidden="true"></canvas><figcaption>${fighterNames.player}</figcaption></figure>
@@ -2428,12 +2412,12 @@ function render(): void {
         <details>
           <summary>${tl('How to play', '遊び方', 'Cómo jugar', '玩法说明', '게임 방법', 'طريقة اللعب')}</summary>
           <p>${tl(
-            `Choose Vocab (Kanji+Furigana & illustrations) or Grammar (N5–N3). Faster answers deal higher damage (S–D). When your rival strikes first, you have a strict ${sec}s window to answer correctly and GUARD (+1 shield, carried across rounds). At 4 shields, unleash a Special (60 dmg) or Special Counter (30 dmg)! Best of 3 rounds (60s each).`,
-            `「語彙モード（漢字＋ふりがな＆イラスト）」または「文法モード（N5〜N3）」を選択！早く正解するほど高威力（S〜D）。相手が先に正解したら、${sec}秒の有限ガード枠内に正解で防御＆盾＋1（盾は次ラウンドへ引き継ぎ）。盾4つで必殺技（60）または必殺カウンター（30）発動！60秒・二本先取。`,
-            `Elige Vocabulario o Gramática (N5–N3). Responder rápido hace más daño (S–D). Tras el acierto rival tienes ${sec} s para bloquear y ganar escudo (se conserva entre rondas). ¡Con 4 escudos lanzas Especial o Contraataque!`,
-            `可选词汇模式（汉字注音＆插图）或语法模式（N5–N3）。答得越快伤害越高（S–D）。对手先答对后，在${sec}秒有限防御窗口内答对可防御并+1护盾（跨回合保留）。集满4盾触发必杀技或必杀反击！`,
-            `어휘 모드(한자+후리가나＆그림) 또는 문법 모드(N5–N3) 선택! 빠를수록 높은 피해(S–D). 상대가 먼저 맞히면 ${sec}초 제한 방어 시간 내에 맞혀 방어＆방패 +1(라운드 유지). 방패 4개로 필살기·필살 반격 발동!`,
-            `اختر المفردات أو القواعد (N5–N3). الإجابة الأسرع تسبب ضررًا أكبر (S–D). عند إصابة الخصم أولاً لديك ${sec} ثانية فقط للدفاع وكسب درع. عند 4 دروع أطلق ضربة خاصة أو ردًا حاسمًا!`,
+            `Choose Vocab or Grammar and pick your JLPT level (N5 / N4 / N3). Faster answers deal higher damage (S–D). When your rival strikes first, you have a strict ${sec}s window to answer correctly and GUARD (+1 shield, carried across rounds). At 4 shields, unleash a Special (60 dmg) or Special Counter (30 dmg)! Best of 3 rounds (60s each).`,
+            `「語彙」または「文法」とレベル（N5 / N4 / N3）を選択！早く正解するほど高威力（S〜D）。相手が先に正解したら、${sec}秒の有限ガード枠内に正解で防御＆盾＋1（盾は次ラウンドへ引き継ぎ）。盾4つで必殺技（60）または必殺カウンター（30）発動！60秒・二本先取。`,
+            `Elige Vocabulario o Gramática y tu nivel (N5 / N4 / N3). Responder rápido hace más daño (S–D). Tras el acierto rival tienes ${sec} s para bloquear y ganar escudo (se conserva entre rondas). ¡Con 4 escudos lanzas Especial o Contraataque!`,
+            `选择词汇或语法模式及等级（N5 / N4 / N3）。答得越快伤害越高（S–D）。对手先答对后，在${sec}秒有限防御窗口内答对可防御并+1护盾（跨回合保留）。集满4盾触发必杀技或必杀反击！`,
+            `어휘 또는 문법 모드와 레벨(N5 / N4 / N3) 선택! 빠를수록 높은 피해(S–D). 상대가 먼저 맞히면 ${sec}초 제한 방어 시간 내에 맞혀 방어＆방패 +1(라운드 유지). 방패 4개로 필살기·필살 반격 발동!`,
+            `اختر المفردات أو القواعد ومستوى JLPT (N5 / N4 / N3). الإجابة الأسرع تسبب ضررًا أكبر (S–D). عند إصابة الخصم أولاً لديك ${sec} ثانية فقط للدفاع وكسب درع. عند 4 دروع أطلق ضربة خاصة أو ردًا حاسمًا!`,
           )}</p>
         </details>
         <a class="runner-link" href="${runnerHref()}">${duelLabels.runner(lang)}</a>
@@ -2453,13 +2437,6 @@ function render(): void {
       btn.onclick = () => {
         playDuelSe('click');
         selectedLevel = btn.dataset.level as QuizLevel;
-        render();
-      };
-    });
-    root.querySelectorAll<HTMLButtonElement>('[data-cpu-diff]').forEach((btn) => {
-      btn.onclick = () => {
-        playDuelSe('click');
-        cpuDifficulty = btn.dataset.cpuDiff as CpuDifficulty;
         render();
       };
     });

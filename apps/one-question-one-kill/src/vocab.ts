@@ -2,6 +2,7 @@ import { SeededRandom } from '@kami-nihongo/game-core';
 import { QUESTIONS_BY_LEVEL, QuestionDeck, readingBonusMs, type Question } from '@kami-nihongo/quiz-engine';
 import { GAME_CONFIG, type QuizLevel } from './config.js';
 import type { AppLanguage } from './i18n.js';
+import { N4_VOCAB_ENTRIES, N3_VOCAB_ENTRIES } from './vocab-levels.js';
 
 export type PartOfSpeech = 'noun' | 'verb' | 'adjective' | 'adverb' | 'grammar' | 'kanji';
 export type PromptFormat = 'localized_text' | 'image' | 'grammar_text';
@@ -217,6 +218,38 @@ export const IMAGE_ASSET_REGISTRY: Record<string, ImageAssetDescriptor> = {
     frameWidth: 384,
     frameHeight: 384,
   },
+  asset_v14: {
+    assetId: 'asset_v14',
+    url: new URL('../../../asset/vocab/optimized/water.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v15: {
+    assetId: 'asset_v15',
+    url: new URL('../../../asset/vocab/optimized/bread.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v16: {
+    assetId: 'asset_v16',
+    url: new URL('../../../asset/vocab/optimized/mountain.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v17: {
+    assetId: 'asset_v17',
+    url: new URL('../../../asset/vocab/optimized/rain.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
 };
 
 const decodedImageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -335,13 +368,13 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }, { concrete: true, imageAssetId: 'asset_v06' }),
   v('vocab_water_001', 'water', 'noun', '{水|みず}', ['お{茶|ちゃ}', '{牛乳|ぎゅうにゅう}', 'コーヒー'], {
     en: 'Water', ja: '透明な飲み物', es: 'Agua', zh: '水', ko: '물', ar: 'ماء',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v14' }),
   v('vocab_tea_001', 'tea', 'noun', 'お{茶|ちゃ}', ['{水|みず}', 'ジュース', 'コーヒー'], {
     en: 'Tea', ja: '葉からお湯でいれる飲み物', es: 'Té', zh: '茶', ko: '차', ar: 'شاي',
   }, { concrete: true }),
   v('vocab_bread_001', 'bread', 'noun', 'パン', ['ご{飯|はん}', '{肉|にく}', '{卵|たまご}'], {
     en: 'Bread', ja: '小麦を焼いた主食', es: 'Pan', zh: '面包', ko: '빵', ar: 'خبز',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v15' }),
   v('vocab_egg_001', 'egg', 'noun', '{卵|たまご}', ['パン', '{肉|にく}', '{野菜|やさい}'], {
     en: 'Egg', ja: '白いからに包まれた食材', es: 'Huevo', zh: '鸡蛋', ko: '달걀', ar: 'بيضة',
   }, { concrete: true }),
@@ -369,7 +402,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   // Nature & Weather
   v('vocab_mountain_001', 'mountain', 'noun', '{山|やま}', ['{川|かわ}', '{海|うみ}', '{空|そら}'], {
     en: 'Mountain', ja: '高くそびえる自然の地形', es: 'Montaña', zh: '山', ko: '산', ar: 'جبل',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v16' }),
   v('vocab_river_001', 'river', 'noun', '{川|かわ}', ['{山|やま}', '{海|うみ}', '{池|いけ}'], {
     en: 'River', ja: '山から海へ流れる水', es: 'Río', zh: '河', ko: '강', ar: 'نهر',
   }, { concrete: true }),
@@ -381,7 +414,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }, { concrete: true }),
   v('vocab_rain_001', 'rain', 'noun', '{雨|あめ}', ['{雪|ゆき}', '{風|かぜ}', '{雲|くも}'], {
     en: 'Rain', ja: '雲から降る水滴', es: 'Lluvia', zh: '雨', ko: '비', ar: 'مطر',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v17' }),
   v('vocab_snow_001', 'snow', 'noun', '{雪|ゆき}', ['{雨|あめ}', '{風|かぜ}', '{雲|くも}'], {
     en: 'Snow', ja: '冬に降る白い結晶', es: 'Nieve', zh: '雪', ko: '눈', ar: 'ثلج',
   }, { concrete: true }),
@@ -492,7 +525,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   v('vocab_write_001', 'write', 'verb', '{書|か}く', ['{読|よ}む', '{見|み}る', '{買|か}う'], {
     en: 'To write', ja: 'ペンで文字や絵をしるす', es: 'Escribir', zh: '写', ko: '쓰다', ar: 'يكتب',
   }),
-  v('vocab_run_001', 'run', 'verb', '{走|はし}る', ['{歩|ある}く', '{泳|およ}ぐ', '{座|すわ}る'], {
+  v('vocab_run_001', 'run', 'verb', '{走|はし}る', ['{泳|およ}ぐ', '{寝|ね}る', '{座|すわ}る'], {
     en: 'To run', ja: '速く足を動かして進む', es: 'Correr', zh: '跑', ko: '달리다', ar: 'يركض',
   }),
   v('vocab_swim_001', 'swim', 'verb', '{泳|およ}ぐ', ['{走|はし}る', '{飛|と}ぶ', '{歩|ある}く'], {
@@ -554,6 +587,14 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
     en: 'A lot', ja: '数や量がひじょうに多い', es: 'Mucho', zh: '很多', ko: '많이', ar: 'كثيرًا',
   }),
 ];
+
+export const VOCAB_ENTRIES_BY_LEVEL: Record<QuizLevel, readonly VocabEntry[]> = {
+  N5: N5_VOCAB_ENTRIES,
+  N4: N4_VOCAB_ENTRIES,
+  N3: N3_VOCAB_ENTRIES,
+};
+
+export { N4_VOCAB_ENTRIES, N3_VOCAB_ENTRIES };
 
 export type DatasetValidationError = {
   questionId: string;

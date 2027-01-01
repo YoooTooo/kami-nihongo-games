@@ -5,12 +5,15 @@ import {
   buildClientQuestionPayload,
   GrammarDeck,
   IMAGE_ASSET_REGISTRY,
+  N3_VOCAB_ENTRIES,
+  N4_VOCAB_ENTRIES,
   N5_VOCAB_ENTRIES,
   renderRubyHtml,
   selectPlayableVocabPool,
   stripRubyToPlain,
   stripRubyToReading,
   validateVocabDataset,
+  VOCAB_ENTRIES_BY_LEVEL,
   VocabDeck,
   type VocabEntry,
 } from './vocab.js';
@@ -30,33 +33,38 @@ describe('Kanji + Furigana ruby helpers', () => {
   });
 });
 
-describe('N5 vocabulary dataset quality', () => {
-  it('passes all dataset integrity checks with zero errors', () => {
-    expect(validateVocabDataset(N5_VOCAB_ENTRIES)).toEqual([]);
+describe('JLPT N5 / N4 / N3 vocabulary dataset quality', () => {
+  it('passes all dataset integrity checks across N5, N4, and N3 with zero errors', () => {
+    const allEntries = [...N5_VOCAB_ENTRIES, ...N4_VOCAB_ENTRIES, ...N3_VOCAB_ENTRIES];
+    expect(validateVocabDataset(allEntries)).toEqual([]);
     expect(N5_VOCAB_ENTRIES.length).toBeGreaterThanOrEqual(50);
+    expect(N4_VOCAB_ENTRIES.length).toBeGreaterThanOrEqual(30);
+    expect(N3_VOCAB_ENTRIES.length).toBeGreaterThanOrEqual(30);
   });
 
-  it('contains pure N5 vocabulary with natural kanji+furigana and complete 6-language translations', () => {
+  it('contains pure vocabulary with natural kanji+furigana and complete 6-language translations across N5-N3', () => {
     const dog = N5_VOCAB_ENTRIES.find((e) => e.conceptId === 'dog');
     expect(dog?.translations.en).toBe('Dog');
     expect(dog?.answerJa).toBe('{犬|いぬ}');
 
-    for (const entry of N5_VOCAB_ENTRIES) {
-      expect(entry.level).toBe('N5');
-      expect(['noun', 'verb', 'adjective', 'adverb']).toContain(entry.partOfSpeech);
-      expect(entry.distractorsJa).toHaveLength(3);
-      for (const lang of ALL_APP_LANGUAGES) {
-        const text = entry.translations[lang];
-        expect(text, `Missing ${lang} translation for ${entry.questionId}`).toBeTruthy();
-        expect(text!).not.toContain('_____');
-        expect(text!.length).toBeLessThanOrEqual(40);
+    for (const level of ['N5', 'N4', 'N3'] as const) {
+      for (const entry of VOCAB_ENTRIES_BY_LEVEL[level]) {
+        expect(entry.level).toBe(level);
+        expect(['noun', 'verb', 'adjective', 'adverb']).toContain(entry.partOfSpeech);
+        expect(entry.distractorsJa).toHaveLength(3);
+        for (const lang of ALL_APP_LANGUAGES) {
+          const text = entry.translations[lang];
+          expect(text, `Missing ${lang} translation for ${entry.questionId}`).toBeTruthy();
+          expect(text!).not.toContain('_____');
+          expect(text!.length).toBeLessThanOrEqual(40);
+        }
       }
     }
   });
 
   it('registers valid opaque imageAssetIds without leaking answer text in IDs', () => {
     const withImages = N5_VOCAB_ENTRIES.filter((e) => e.imageAssetId);
-    expect(withImages.length).toBeGreaterThanOrEqual(13);
+    expect(withImages.length).toBeGreaterThanOrEqual(17);
     for (const entry of withImages) {
       const id = entry.imageAssetId!;
       expect(id).toMatch(/^asset_v\d+$/);
