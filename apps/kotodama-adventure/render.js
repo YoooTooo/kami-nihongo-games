@@ -1,4 +1,4 @@
-import { ALL_ITEMS, ENEMY_TYPES, FORMS, MOTIONS } from './data.js'
+import { ALL_ITEMS, COLLECTIBLE_IDS, ENEMY_TYPES, FORMS, MOTIONS } from './data.js'
 
 const ctx = document.querySelector('canvas').getContext('2d')
 
@@ -124,8 +124,29 @@ function getTerrainTiles(st){
   return tiles
 }
 
+// Each row contains one catalog category, in COLLECTIBLE_IDS order.
+const collectibles = new Image()
+collectibles.src = new URL('./collectibles.webp', import.meta.url).href
+try {
+  await collectibles.decode()
+} catch {
+  // Use the procedural glyphs if the sheet cannot be loaded.
+}
+
 // Reusable miniature pixel-art icon painter (used both in-world and in Collection / Result UI)
 export function drawItemGlyph(c, item, cx, cy, size = 32, silhouette = false){
+  const index = COLLECTIBLE_IDS.indexOf(item.id)
+  if(index >= 0 && collectibles.naturalWidth){
+    const cell = collectibles.naturalWidth / 8
+    c.save()
+    c.imageSmoothingEnabled = true
+    c.imageSmoothingQuality = 'high'
+    c.drawImage(collectibles, index % 8 * cell, Math.floor(index / 8) * cell, cell, cell,
+      cx - size / 2, cy - size / 2, size, size)
+    c.restore()
+    return
+  }
+
   const col = silhouette ? '#12101e' : (item.color || '#ffc94a')
   const acc = silhouette ? '#1b182c' : (item.accent || '#fff4cd')
   const shape = item.shape || item.icon || 'charm'
@@ -216,6 +237,11 @@ export function getItemIconDataUrl(itemId, discovered = true){
   c.height = 48
   const g = c.getContext('2d')
   drawItemGlyph(g, item, 24, 24, 40, !discovered)
+  if(!discovered && collectibles.naturalWidth && COLLECTIBLE_IDS.includes(itemId)){
+    g.globalCompositeOperation = 'source-in'
+    g.fillStyle = '#12101e'
+    g.fillRect(0, 0, c.width, c.height)
+  }
   const url = c.toDataURL()
   iconUrlCache.set(key, url)
   return url
