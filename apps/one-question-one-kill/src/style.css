@@ -1,3 +1,4 @@
+@import "../../learning-ui/study-font.css";
 @font-face{font-family:Wakaisho;src:url('../../../asset/fonts/BRWakaisho-Medium-kana.ttf')}
 :root{font-family:"Courier New","Hiragino Kaku Gothic ProN",monospace;color:#fff4cd;background:#17131e;--gold:#ffc94a;--red:#e84b3c;--ink:#171526;--paper:#fff9ec;--glass:#1d1727dc;--purple:#5c4b71}
 *{box-sizing:border-box}
@@ -289,3 +290,8 @@ rt{font-size:.54em;font-weight:700;color:#523e68;line-height:1}
 #app .rematch-banner.ready{border-color:#72e9a3;background:#17352b;color:#9ff7c0}
 #app .rematch-banner.ended{border-color:#8a7c9b;background:#241e33;color:#c9bfd8}
 #app .study-actions button.rematch-highlight{background:#34c471;color:#0e2418;box-shadow:0 0 0 3px #171526,5px 5px #080711,inset 0 -5px #1e884b}
+
+#app .prompt-text:lang(ja), #app .choices button:lang(ja), #app .study-tools :lang(ja) {
+  font-family: "BR Wakaisho", "YuKyokasho", system-ui, sans-serif;
+  font-weight: 500;
+}

@@ -55,7 +55,7 @@ function disc(c, x, y, r, color){
 }
 function label(c, str, x, y, size, color = '#fff6da', align = 'center'){
   c.fillStyle = color
-  c.font = `bold ${size}px system-ui`
+  c.font = `bold ${size}px "BR Wakaisho", system-ui`
   c.textAlign = align
   c.fillText(str, x, y)
 }
@@ -828,7 +828,7 @@ export function draw(world, time){
   }
 
   function guide(x, y, text, color = '#ffe694'){
-    ctx.font = 'bold 17px system-ui'
+    ctx.font = 'bold 17px "BR Wakaisho", system-ui'
     const w = ctx.measureText(text).width + 24
     rect(ctx, x - w / 2, y - 21, w, 30, '#171526ed', 10)
     label(ctx, text, x, y, 17, color)

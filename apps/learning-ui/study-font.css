@@ -1,0 +1,8 @@
+/* Japanese characters used in the four games and their shared question banks. */
+@font-face {
+  font-family: "BR Wakaisho";
+  src: url("../../asset/fonts/BRWakaisho-Medium-study.woff") format("woff");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+3000-30FF, U+3400-9FFF, U+FF01-FF5E;
+}
