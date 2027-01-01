@@ -37,6 +37,10 @@ let riddleCounts = new Map()
 let solvedRiddles = new Set()
 let activeBlock = null
 let activePuzzle = null
+const KANJI_LIMIT_MS = 30_000
+let quizDeadline = 0
+const quizClock = document.createElement('strong')
+quizClock.setAttribute('role', 'timer')
 let coyote = 0
 let jumpBuffer = 0
 let attackHeldSince = 0
@@ -343,6 +347,7 @@ function resetStage(targetMode = 'playing', stageId = stage.id){
   solvedRiddles = new Set()
   activeBlock = null
   activePuzzle = null
+  quizDeadline = 0
   coyote = jumpBuffer = attackCooldownUntil = respawnFlash = 0
   lastSkidSfx = lastSkidDust = lastFootDust = 0
   toast = null
@@ -495,6 +500,13 @@ function triggerBlock(block, now){
 function openQuizModal(block, q){
   el('prompt').textContent = q.prompt
   el('promptSub').textContent = q.subtitle || ''
+  if(q.category === 'kanji'){
+    const now = gameTime()
+    quizDeadline = now + KANJI_LIMIT_MS
+    quizClock.hidden = false
+    el('promptSub').prepend(quizClock, '  ')
+    updateQuizClock(now)
+  }
   activePuzzle = renderPuzzleModal({
     question: q,
     bodyEl: el('puzzleBody'),
@@ -503,6 +515,12 @@ function openQuizModal(block, q){
     closeBtn: el('quizClose'),
     onSolved: () => {
       if(block.state === 'solved') return
+      if(quizDeadline && gameTime() >= quizDeadline){
+        expireQuiz()
+        return
+      }
+      quizDeadline = 0
+      quizClock.hidden = true
       block.state = 'solved'
       if(block.requiredItem === 'key-shrine' && block.consumeItemOnSolve && inventoryKeys > 0){
         inventoryKeys--
@@ -525,7 +543,25 @@ function openQuizModal(block, q){
   setScreen('quiz')
 }
 
+function updateQuizClock(now){
+  const seconds = Math.ceil((quizDeadline - now) / 1000)
+  if(seconds <= 0){
+    expireQuiz()
+    return
+  }
+  if(quizClock.dataset.seconds === String(seconds)) return
+  quizClock.dataset.seconds = String(seconds)
+  quizClock.textContent = `⏱ ${seconds}s`
+  quizClock.style.color = seconds <= 5 ? '#ff9e9e' : '#ffe49e'
+}
+
+function expireQuiz(){
+  closeQuiz()
+  showToast('時間切れ！ もう一度挑戦できます / Time up! Try again.', '#ffcf86', 2400)
+}
+
 function closeQuiz(){
+  quizDeadline = 0
   clearTimeout(impactTimer)
   if(activeBlock && activeBlock.state === 'answering'){
     activeBlock.state = (activeBlock.requiredItem && inventoryKeys <= 0) ? 'locked' : 'available'
@@ -1736,6 +1772,7 @@ function loop(timestamp){
     return
   }
   const now = gameTime(timestamp)
+  if(mode === 'quiz' && quizDeadline) updateQuizClock(now)
   remaining += Math.min(0.08, (now - previous) / 1000)
   previous = now
   while(remaining >= c.step){
