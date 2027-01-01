@@ -64,7 +64,7 @@ describe('JLPT N5 / N4 / N3 vocabulary dataset quality', () => {
 
   it('registers valid opaque imageAssetIds without leaking answer text in IDs', () => {
     const withImages = N5_VOCAB_ENTRIES.filter((e) => e.imageAssetId);
-    expect(withImages.length).toBeGreaterThanOrEqual(17);
+    expect(withImages.length).toBeGreaterThanOrEqual(29);
     for (const entry of withImages) {
       const id = entry.imageAssetId!;
       expect(id).toMatch(/^asset_v\d+$/);

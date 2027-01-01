@@ -2536,7 +2536,7 @@ function render(): void {
 
     const modeHint = selectedQuizMode === 'vocab'
       ? (selectedLevel === 'N5'
-        ? tl('N5 Vocab · Kanji + Furigana & 17 Pixel Illustrations', 'N5 語彙 · 漢字＋ふりがな＆イラスト17種', 'Vocabulario N5 · Kanji con furigana e ilustraciones', 'N5 词汇 · 汉字注音＆17张插图', 'N5 어휘 · 한자+후리가나＆일러스트 17종', 'مفردات N5 · كانجي مع فوريغانا و17 صورة')
+        ? tl('N5 Vocab · Kanji + Furigana & 29 Pixel Illustrations', 'N5 語彙 · 漢字＋ふりがな＆イラスト29種', 'Vocabulario N5 · Kanji con furigana y 29 ilustraciones', 'N5 词汇 · 汉字注音＆29张插图', 'N5 어휘 · 한자+후리가나＆일러스트 29종', 'مفردات N5 · كانجي مع فوريغانا و29 صورة')
         : tl(`${selectedLevel} Vocab · Kanji + Furigana 4-Choice`, `${selectedLevel} 語彙 · 漢字＋ふりがな4択`, `Vocabulario ${selectedLevel} · Kanji con furigana`, `${selectedLevel} 词汇 · 汉字注音4选1`, `${selectedLevel} 어휘 · 한자+후리가나 4지선다`, `مفردات ${selectedLevel} · كانجي مع فوريغانا`))
       : tl(`Grammar & Kanji (${selectedLevel}) · Classic Mode`, `文法・漢字読み（${selectedLevel}）· 従来モード`, `Gramática y Kanji (${selectedLevel}) · Modo clásico`, `语法与汉字读音（${selectedLevel}）· 经典模式`, `문법·한자 읽기 (${selectedLevel}) · 클래식 모드`, `قواعد وكانجي (${selectedLevel}) · الوضع الكلاسيكي`);
 

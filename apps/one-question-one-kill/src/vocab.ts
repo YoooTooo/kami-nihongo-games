@@ -250,6 +250,102 @@ export const IMAGE_ASSET_REGISTRY: Record<string, ImageAssetDescriptor> = {
     frameWidth: 384,
     frameHeight: 384,
   },
+  asset_v18: {
+    assetId: 'asset_v18',
+    url: new URL('../../../asset/vocab/optimized/train.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v19: {
+    assetId: 'asset_v19',
+    url: new URL('../../../asset/vocab/optimized/moon.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v20: {
+    assetId: 'asset_v20',
+    url: new URL('../../../asset/vocab/optimized/key.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v21: {
+    assetId: 'asset_v21',
+    url: new URL('../../../asset/vocab/optimized/car.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v22: {
+    assetId: 'asset_v22',
+    url: new URL('../../../asset/vocab/optimized/tea.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v23: {
+    assetId: 'asset_v23',
+    url: new URL('../../../asset/vocab/optimized/star.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v24: {
+    assetId: 'asset_v24',
+    url: new URL('../../../asset/vocab/optimized/drink.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v25: {
+    assetId: 'asset_v25',
+    url: new URL('../../../asset/vocab/optimized/run.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v26: {
+    assetId: 'asset_v26',
+    url: new URL('../../../asset/vocab/optimized/swim.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v27: {
+    assetId: 'asset_v27',
+    url: new URL('../../../asset/vocab/optimized/read.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v28: {
+    assetId: 'asset_v28',
+    url: new URL('../../../asset/vocab/optimized/write.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v29: {
+    assetId: 'asset_v29',
+    url: new URL('../../../asset/vocab/optimized/house.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
 };
 
 const decodedImageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -371,7 +467,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }, { concrete: true, imageAssetId: 'asset_v14' }),
   v('vocab_tea_001', 'tea', 'noun', 'お{茶|ちゃ}', ['{水|みず}', 'ジュース', 'コーヒー'], {
     en: 'Tea', ja: '葉からお湯でいれる飲み物', es: 'Té', zh: '茶', ko: '차', ar: 'شاي',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v22' }),
   v('vocab_bread_001', 'bread', 'noun', 'パン', ['ご{飯|はん}', '{肉|にく}', '{卵|たまご}'], {
     en: 'Bread', ja: '小麦を焼いた主食', es: 'Pan', zh: '面包', ko: '빵', ar: 'خبز',
   }, { concrete: true, imageAssetId: 'asset_v15' }),
@@ -423,10 +519,10 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }),
   v('vocab_moon_001', 'moon', 'noun', '{月|つき}', ['{星|ほし}', '{太陽|たいよう}', '{雲|くも}'], {
     en: 'Moon', ja: '夜空で白く光る天体', es: 'Luna', zh: '月亮', ko: '달', ar: 'قمر',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v19' }),
   v('vocab_star_001', 'star', 'noun', '{星|ほし}', ['{月|つき}', '{太陽|たいよう}', '{空|そら}'], {
     en: 'Star', ja: '夜空に小さくきらめく光', es: 'Estrella', zh: '星星', ko: '별', ar: 'نجمة',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v23' }),
   v('vocab_tree_001', 'tree', 'noun', '{木|き}', ['{花|はな}', '{草|くさ}', '{石|いし}'], {
     en: 'Tree', ja: '幹と枝と葉がある植物', es: 'Árbol', zh: '树', ko: '나무', ar: 'شجرة',
   }, { concrete: true }),
@@ -446,16 +542,16 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }, { concrete: true, imageAssetId: 'asset_v10' }),
   v('vocab_key_001', 'key', 'noun', '{鍵|かぎ}', ['{時計|とけい}', '{傘|かさ}', 'かばん'], {
     en: 'Key', ja: 'ドアを開け閉めする道具', es: 'Llave', zh: '钥匙', ko: '열쇠', ar: 'مفتاح',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v20' }),
   v('vocab_bag_001', 'bag', 'noun', 'かばん', ['{靴|くつ}', '{帽子|ぼうし}', '{財布|さいふ}'], {
     en: 'Bag', ja: '荷物を入れて持ち運ぶもの', es: 'Bolso', zh: '包', ko: '가방', ar: 'حقيبة',
   }, { concrete: true }),
   v('vocab_train_001', 'train', 'noun', '{電車|でんしゃ}', ['{車|くるま}', 'バス', '{船|ふね}'], {
     en: 'Train', ja: '線路の上を走る乗り物', es: 'Tren', zh: '电车', ko: '전철', ar: 'قطار',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v18' }),
   v('vocab_car_001', 'car', 'noun', '{車|くるま}', ['{電車|でんしゃ}', '{飛行機|ひこうき}', '{船|ふね}'], {
     en: 'Car', ja: '四つのタイヤで道を走る乗り物', es: 'Coche', zh: '汽车', ko: '자동차', ar: 'سيارة',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v21' }),
   v('vocab_desk_001', 'desk', 'noun', '{机|つくえ}', ['{椅子|いす}', '{窓|まど}', 'ドア'], {
     en: 'Desk', ja: '勉強や仕事に使う台', es: 'Escritorio', zh: '书桌', ko: '책상', ar: 'مكتب',
   }, { concrete: true }),
@@ -475,7 +571,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }),
   v('vocab_house_001', 'house', 'noun', '{家|いえ}', ['{部屋|へや}', '{道|みち}', '{庭|にわ}'], {
     en: 'House', ja: '人が暮らす建物', es: 'Casa', zh: '房子', ko: '집', ar: 'منزل',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v29' }),
   v('vocab_friend_001', 'friend', 'noun', '{友達|ともだち}', ['{先生|せんせい}', '{家族|かぞく}', '{子供|こども}'], {
     en: 'Friend', ja: '仲のよい相手', es: 'Amigo', zh: '朋友', ko: '친구', ar: 'صديق',
   }),
@@ -518,19 +614,19 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }, { imageAssetId: 'asset_v12' }),
   v('vocab_drink_001', 'drink', 'verb', '{飲|の}む', ['{食|た}べる', '{書|か}く', '{読|よ}む'], {
     en: 'To drink', ja: '水分を口から取り入れる', es: 'Beber', zh: '喝', ko: '마시다', ar: 'يشرب',
-  }),
+  }, { imageAssetId: 'asset_v24' }),
   v('vocab_read_001', 'read', 'verb', '{読|よ}む', ['{書|か}く', '{聞|き}く', '{話|はな}す'], {
     en: 'To read', ja: '文字を目で追って理解する', es: 'Leer', zh: '读', ko: '읽다', ar: 'يقرأ',
-  }),
+  }, { imageAssetId: 'asset_v27' }),
   v('vocab_write_001', 'write', 'verb', '{書|か}く', ['{読|よ}む', '{見|み}る', '{買|か}う'], {
     en: 'To write', ja: 'ペンで文字や絵をしるす', es: 'Escribir', zh: '写', ko: '쓰다', ar: 'يكتب',
-  }),
+  }, { imageAssetId: 'asset_v28' }),
   v('vocab_run_001', 'run', 'verb', '{走|はし}る', ['{泳|およ}ぐ', '{寝|ね}る', '{座|すわ}る'], {
     en: 'To run', ja: '速く足を動かして進む', es: 'Correr', zh: '跑', ko: '달리다', ar: 'يركض',
-  }),
+  }, { imageAssetId: 'asset_v25' }),
   v('vocab_swim_001', 'swim', 'verb', '{泳|およ}ぐ', ['{走|はし}る', '{飛|と}ぶ', '{歩|ある}く'], {
     en: 'To swim', ja: '水の中を手足で進む', es: 'Nadar', zh: '游泳', ko: '수영하다', ar: 'يسبح',
-  }),
+  }, { imageAssetId: 'asset_v26' }),
   v('vocab_sleep_001', 'sleep', 'verb', '{寝|ね}る', ['{起|お}きる', '{立|た}つ', '{歩|ある}く'], {
     en: 'To sleep', ja: '目を閉じて体を休める', es: 'Dormir', zh: '睡觉', ko: '자다', ar: 'ينام',
   }, { imageAssetId: 'asset_v13' }),
