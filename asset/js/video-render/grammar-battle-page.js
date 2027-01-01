@@ -126,12 +126,12 @@ function drawBattleDeck(ctx) {
   grad.addColorStop(0.25, '#2b1e38');
   grad.addColorStop(1, '#120d22');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, ARENA_GROUND_Y - 35, CANVAS_W, BOTTOM_SAFE_Y - (ARENA_GROUND_Y - 35));
+  ctx.fillRect(-40, ARENA_GROUND_Y - 35, CANVAS_W + 80, BOTTOM_SAFE_Y - (ARENA_GROUND_Y - 35) + 40);
 
   ctx.fillStyle = '#d9a45b';
-  ctx.fillRect(0, ARENA_GROUND_Y - 38, CANVAS_W, 5);
+  ctx.fillRect(-40, ARENA_GROUND_Y - 38, CANVAS_W + 80, 5);
   ctx.fillStyle = '#181028';
-  ctx.fillRect(0, ARENA_GROUND_Y - 33, CANVAS_W, 5);
+  ctx.fillRect(-40, ARENA_GROUND_Y - 33, CANVAS_W + 80, 5);
 }
 
 function drawCommandPanel(ctx, state) {
@@ -400,12 +400,12 @@ function renderFrame(ctx, state, assets) {
   ctx.save();
   ctx.translate(shakeX, shakeY);
 
-  drawCoverImage(ctx, assets.images.bg, 0, TOP_SAFE_Y, CANVAS_W, ARENA_GROUND_Y - TOP_SAFE_Y);
+  drawCoverImage(ctx, assets.images.bg, -40, TOP_SAFE_Y - 24, CANVAS_W + 80, ARENA_GROUND_Y - TOP_SAFE_Y + 32);
   const tint = ctx.createLinearGradient(0, TOP_SAFE_Y, 0, ARENA_GROUND_Y);
   tint.addColorStop(0, 'rgba(16, 12, 34, 0.42)');
   tint.addColorStop(1, 'rgba(20, 12, 36, 0.28)');
   ctx.fillStyle = tint;
-  ctx.fillRect(0, TOP_SAFE_Y, CANVAS_W, ARENA_GROUND_Y - TOP_SAFE_Y);
+  ctx.fillRect(-40, TOP_SAFE_Y - 24, CANVAS_W + 80, ARENA_GROUND_Y - TOP_SAFE_Y + 32);
 
   drawBattleDeck(ctx);
 

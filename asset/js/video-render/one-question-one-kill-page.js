@@ -68,22 +68,22 @@ async function preloadAssets(scenario) {
 }
 
 function drawArenaFloor(ctx, state) {
-  // Arena stone dojo deck (Y = 1230..1680)
+  // Arena stone dojo deck (Y = 1230..1680) with horizontal overscan for camera shake
   const deckGrad = ctx.createLinearGradient(0, 1230, 0, BOTTOM_SAFE_Y);
   deckGrad.addColorStop(0, '#3a2a42');
   deckGrad.addColorStop(0.22, '#2d2036');
   deckGrad.addColorStop(0.68, '#1e1529');
   deckGrad.addColorStop(1, '#120d22');
   ctx.fillStyle = deckGrad;
-  ctx.fillRect(0, 1230, CANVAS_W, BOTTOM_SAFE_Y - 1230);
+  ctx.fillRect(-40, 1230, CANVAS_W + 80, BOTTOM_SAFE_Y - 1230);
 
   // Decorative wooden/stone railing trim
   ctx.fillStyle = '#8b4340';
-  ctx.fillRect(0, 1226, CANVAS_W, 14);
+  ctx.fillRect(-40, 1226, CANVAS_W + 80, 14);
   ctx.fillStyle = '#d9a45b';
-  ctx.fillRect(0, 1224, CANVAS_W, 4);
+  ctx.fillRect(-40, 1224, CANVAS_W + 80, 4);
   ctx.fillStyle = '#140c20';
-  ctx.fillRect(0, 1240, CANVAS_W, 5);
+  ctx.fillRect(-40, 1240, CANVAS_W + 80, 5);
 
   // Perspective floor seams
   ctx.save();
@@ -457,15 +457,15 @@ function renderFrame(ctx, state, assets) {
   ctx.save();
   ctx.translate(shakeX, shakeY);
 
-  // Background stage viewport (Y = TOP_SAFE_Y..1235)
-  drawCoverImage(ctx, assets.images.bg, 0, TOP_SAFE_Y, CANVAS_W, 910);
+  // Background stage viewport (Y = TOP_SAFE_Y..1235) with overscan for camera shake
+  drawCoverImage(ctx, assets.images.bg, -40, TOP_SAFE_Y - 24, CANVAS_W + 80, 940);
   // Dramatic atmospheric twilight glaze
   const moodGrad = ctx.createLinearGradient(0, TOP_SAFE_Y, 0, 1240);
   moodGrad.addColorStop(0, 'rgba(15, 10, 32, 0.44)');
   moodGrad.addColorStop(0.55, 'rgba(20, 12, 36, 0.18)');
   moodGrad.addColorStop(1, 'rgba(16, 10, 28, 0.62)');
   ctx.fillStyle = moodGrad;
-  ctx.fillRect(0, TOP_SAFE_Y, CANVAS_W, 912);
+  ctx.fillRect(-40, TOP_SAFE_Y - 24, CANVAS_W + 80, 940);
 
   drawArenaFloor(ctx, state);
 

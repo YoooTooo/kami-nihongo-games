@@ -141,10 +141,10 @@ function drawYomiFloor(ctx, state) {
   grad.addColorStop(0.25, '#251a2e');
   grad.addColorStop(1, '#100a1c');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, floorTop, CANVAS_W, BOTTOM_SAFE_Y - floorTop);
+  ctx.fillRect(-40, floorTop, CANVAS_W + 80, BOTTOM_SAFE_Y - floorTop + 40);
 
   ctx.fillStyle = '#9c7848';
-  ctx.fillRect(0, floorTop, CANVAS_W, 6);
+  ctx.fillRect(-40, floorTop, CANVAS_W + 80, 6);
 
   // Floating spirit embers
   const t = state.timeMs / 1000;
@@ -445,18 +445,18 @@ function renderFrame(ctx, state, assets) {
   ctx.save();
   ctx.translate(shakeX, shakeY);
 
-  drawCoverImage(ctx, assets.images.bg, 0, TOP_SAFE_Y, CANVAS_W, GROUND_Y - TOP_SAFE_Y + 40);
+  drawCoverImage(ctx, assets.images.bg, -40, TOP_SAFE_Y - 24, CANVAS_W + 80, GROUND_Y - TOP_SAFE_Y + 70);
   const darkGlaze = ctx.createLinearGradient(0, TOP_SAFE_Y, 0, GROUND_Y);
   darkGlaze.addColorStop(0, 'rgba(20, 6, 36, 0.54)');
   darkGlaze.addColorStop(1, 'rgba(26, 8, 42, 0.34)');
   ctx.fillStyle = darkGlaze;
-  ctx.fillRect(0, TOP_SAFE_Y, CANVAS_W, GROUND_Y - TOP_SAFE_Y);
+  ctx.fillRect(-40, TOP_SAFE_Y - 24, CANVAS_W + 80, GROUND_Y - TOP_SAFE_Y + 70);
 
   // Red crisis vignette during enemy_intent
   if (state.phase === 'enemy_intent') {
     const pulse = 0.22 + 0.16 * Math.sin(state.phaseTimeMs * 0.016);
     ctx.fillStyle = `rgba(210, 20, 56, ${pulse})`;
-    ctx.fillRect(0, TOP_SAFE_Y, CANVAS_W, BOTTOM_SAFE_Y - TOP_SAFE_Y);
+    ctx.fillRect(-40, TOP_SAFE_Y - 24, CANVAS_W + 80, BOTTOM_SAFE_Y - TOP_SAFE_Y + 60);
   }
 
   if (state.awakened && state.phase === 'skill_cast') {

@@ -162,12 +162,12 @@ function drawGroundStrip(ctx, groundY, scrollPx) {
   grad.addColorStop(0.75, '#2b2024');
   grad.addColorStop(1, '#120d22');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, groundY, CANVAS_W, Math.max(0, BOTTOM_SAFE_Y - groundY));
+  ctx.fillRect(-40, groundY, CANVAS_W + 80, Math.max(0, BOTTOM_SAFE_Y - groundY + 40));
 
   ctx.fillStyle = '#c9a978';
-  ctx.fillRect(0, groundY, CANVAS_W, 8);
+  ctx.fillRect(-40, groundY, CANVAS_W + 80, 8);
   ctx.fillStyle = '#2d1e15';
-  ctx.fillRect(0, groundY + 8, CANVAS_W, 5);
+  ctx.fillRect(-40, groundY + 8, CANVAS_W + 80, 5);
 
   // Scrolling distance posts
   const spacing = 220;
@@ -410,12 +410,12 @@ function renderFrame(ctx, state, assets) {
   ctx.translate(shakeX, shakeY);
 
   if (state.phase === 'charge' || state.phase === 'launch') {
-    drawCoverImage(ctx, assets.images.groundBg, 0, TOP_SAFE_Y, CANVAS_W, GROUND_Y - TOP_SAFE_Y + 40);
+    drawCoverImage(ctx, assets.images.groundBg, -40, TOP_SAFE_Y - 24, CANVAS_W + 80, GROUND_Y - TOP_SAFE_Y + 70);
     const vignette = ctx.createLinearGradient(0, TOP_SAFE_Y, 0, GROUND_Y);
     vignette.addColorStop(0, 'rgba(20, 10, 42, 0.42)');
     vignette.addColorStop(1, 'rgba(18, 10, 32, 0.25)');
     ctx.fillStyle = vignette;
-    ctx.fillRect(0, TOP_SAFE_Y, CANVAS_W, GROUND_Y - TOP_SAFE_Y);
+    ctx.fillRect(-40, TOP_SAFE_Y - 24, CANVAS_W + 80, GROUND_Y - TOP_SAFE_Y + 70);
 
     drawGroundStrip(ctx, GROUND_Y, 0);
 
