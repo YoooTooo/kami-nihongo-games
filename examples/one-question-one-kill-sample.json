@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "seed": "oqok-20270101:0",
+  "fighters": ["amaterasu", "zora"],
+  "winner": "amaterasu",
+  "pattern": "clash",
+  "attackRank": "S",
+  "thinkingMs": 4500,
+  "clashMs": 2800,
+  "strikeMs": 1500,
+  "finishHoldMs": 1200,
+  "stage": 6
+}

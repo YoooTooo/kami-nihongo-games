@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "seed": "maou-20270101:0",
+  "boss": "roppi_genma",
+  "bossName": "六臂言魔",
+  "enemyIntentLabel": "言霊大崩壊 (999 DMG!)",
+  "skillName": "天照・言霊浄化光",
+  "prompt": "準備",
+  "choices": [
+    { "id": "a", "text": "じゅんび" },
+    { "id": "b", "text": "じゅんぴ" },
+    { "id": "c", "text": "しゅんび" }
+  ],
+  "correctId": "a",
+  "enemyIntentMs": 1500,
+  "thinkingMs": 4500,
+  "skillCastMs": 3500,
+  "finishHoldMs": 1500,
+  "stage": 7
+}

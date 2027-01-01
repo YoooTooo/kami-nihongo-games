@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Kami Nihongo — Cursed Home Run Video Renderer</title>
+  <style>
+    html,body{height:100%;margin:0;background:#090716;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+    main{height:100%;display:grid;place-items:center}
+    canvas{display:block;max-width:100%;max-height:100%;aspect-ratio:9/16;background:#120d22}
+    #error{display:none;position:fixed;inset:auto 1rem 1rem;padding:.8rem;background:#811;color:#fff;white-space:pre-wrap}
+  </style>
+</head>
+<body>
+  <main><canvas id="stage" width="1080" height="1920" aria-label="Cursed Home Run video render surface"></canvas></main>
+  <output id="error" role="alert"></output>
+  <script type="module" src="asset/js/video-render/cursed-home-run-page.js"></script>
+</body>
+</html>

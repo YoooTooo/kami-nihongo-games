@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "seed": "homerun-20270101:0",
+  "questions": [
+    {
+      "prompt": "電車",
+      "target": "でんしゃ",
+      "choices": [
+        { "id": "a", "text": "でんしゃ" },
+        { "id": "b", "text": "てんしゃ" },
+        { "id": "c", "text": "でんちゃ" }
+      ],
+      "correctId": "a",
+      "thinkMs": 3500
+    },
+    {
+      "prompt": "図書館",
+      "target": "としょかん",
+      "choices": [
+        { "id": "a", "text": "ずしょかん" },
+        { "id": "b", "text": "としょかん" },
+        { "id": "c", "text": "としょうかん" }
+      ],
+      "correctId": "b",
+      "thinkMs": 3500
+    },
+    {
+      "prompt": "約束",
+      "target": "やくそく",
+      "choices": [
+        { "id": "a", "text": "らくそく" },
+        { "id": "b", "text": "やくぞく" },
+        { "id": "c", "text": "やくそく" }
+      ],
+      "correctId": "c",
+      "thinkMs": 3500
+    }
+  ],
+  "targetDistanceMeters": 640,
+  "flightMs": 8600,
+  "finishHoldMs": 1500
+}

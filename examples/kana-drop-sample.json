@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "seed": "kanadrop-20270101:0",
+  "mode": "katakana",
+  "character": "amaterasu",
+  "questions": [
+    { "targetText": "シ", "decoys": ["ツ", "ン", "ソ"], "fallMs": 5000, "catchMs": 4000 },
+    { "targetText": "ぬ", "decoys": ["め", "ね", "れ"], "fallMs": 5000, "catchMs": 4000 },
+    { "targetText": "ソ", "decoys": ["ン", "シ", "ツ"], "fallMs": 5000, "catchMs": 4000 },
+    { "targetText": "あ", "decoys": ["お", "め", "ぬ"], "fallMs": 5000, "catchMs": 4000 }
+  ],
+  "finishHoldMs": 1200
+}

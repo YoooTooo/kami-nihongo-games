@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "seed": "grammar-20270101:0",
+  "fighters": ["amaterasu", "zora"],
+  "stage": 2,
+  "rounds": [
+    {
+      "sentenceWithBlank": "電車（　）学校へ行きます。",
+      "choices": [
+        { "id": "a", "text": "で" },
+        { "id": "b", "text": "に" },
+        { "id": "c", "text": "を" },
+        { "id": "d", "text": "が" }
+      ],
+      "correctId": "a",
+      "thinkMs": 4500
+    },
+    {
+      "sentenceWithBlank": "毎日 7時（　）起きます。",
+      "choices": [
+        { "id": "a", "text": "で" },
+        { "id": "b", "text": "に" },
+        { "id": "c", "text": "へ" },
+        { "id": "d", "text": "を" }
+      ],
+      "correctId": "b",
+      "thinkMs": 4500
+    },
+    {
+      "sentenceWithBlank": "図書館（　）日本語を勉強します。",
+      "choices": [
+        { "id": "a", "text": "に" },
+        { "id": "b", "text": "を" },
+        { "id": "c", "text": "で" },
+        { "id": "d", "text": "へ" }
+      ],
+      "correctId": "c",
+      "thinkMs": 4500
+    }
+  ],
+  "attackMs": 1750,
+  "finishHoldMs": 1200
+}
