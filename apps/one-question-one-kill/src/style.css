@@ -125,8 +125,8 @@ button{font:inherit;font-weight:900;cursor:pointer;touch-action:manipulation}
 .prompt-text{margin:0;width:100%;text-align:center;font:900 clamp(20px,5.6vw,28px)/1.25 system-ui,sans-serif;color:#1b1225;overflow-wrap:anywhere}
 .prompt-text.grammar-prompt{font-size:clamp(15px,4.1vw,20px);line-height:1.38;text-align:left;line-break:strict}
 .prompt-text[dir="rtl"]{font-family:"Geeza Pro","Tahoma",system-ui,sans-serif;unicode-bidi:isolate}
-.prompt-image-box{width:92px;height:76px;display:grid;place-items:center;border:2px solid #d7c5a3;background:#fffdf6;box-shadow:inset 0 0 0 2px #f2e5c6}
-.prompt-image-canvas{display:block;width:84px;height:70px;object-fit:contain}
+.prompt-image-box{width:98px;height:82px;display:grid;place-items:center;border:2px solid #d7c5a3;background:#fffdf6;box-shadow:inset 0 0 0 2px #f2e5c6}
+.prompt-image-canvas{display:block;width:90px;height:76px;object-fit:contain}
 
 /* Always LTR grid order for Japanese 2x2 choices + clean Kanji Furigana ruby */
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:clamp(6px,1.5vw,9px);direction:ltr;flex:0 0 auto}

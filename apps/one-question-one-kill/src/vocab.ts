@@ -153,6 +153,70 @@ export const IMAGE_ASSET_REGISTRY: Record<string, ImageAssetDescriptor> = {
     frameWidth: 384,
     frameHeight: 384,
   },
+  asset_v06: {
+    assetId: 'asset_v06',
+    url: new URL('../../../asset/vocab/optimized/apple.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v07: {
+    assetId: 'asset_v07',
+    url: new URL('../../../asset/vocab/optimized/cat.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v08: {
+    assetId: 'asset_v08',
+    url: new URL('../../../asset/vocab/optimized/dog.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v09: {
+    assetId: 'asset_v09',
+    url: new URL('../../../asset/vocab/optimized/umbrella.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v10: {
+    assetId: 'asset_v10',
+    url: new URL('../../../asset/vocab/optimized/clock.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v11: {
+    assetId: 'asset_v11',
+    url: new URL('../../../asset/vocab/optimized/book.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v12: {
+    assetId: 'asset_v12',
+    url: new URL('../../../asset/vocab/optimized/eat.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
+  asset_v13: {
+    assetId: 'asset_v13',
+    url: new URL('../../../asset/vocab/optimized/sleep.webp', import.meta.url).href,
+    frameCount: 1,
+    frameIndex: 0,
+    frameWidth: 384,
+    frameHeight: 384,
+  },
 };
 
 const decodedImageCache = new Map<string, Promise<HTMLImageElement>>();
@@ -268,7 +332,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   // Food & Drink
   v('vocab_apple_001', 'apple_fruit', 'noun', 'りんご', ['みかん', 'ぶどう', '{桃|もも}'], {
     en: 'Apple', ja: '赤くて丸い果物', es: 'Manzana', zh: '苹果', ko: '사과', ar: 'تفاحة',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v06' }),
   v('vocab_water_001', 'water', 'noun', '{水|みず}', ['お{茶|ちゃ}', '{牛乳|ぎゅうにゅう}', 'コーヒー'], {
     en: 'Water', ja: '透明な飲み物', es: 'Agua', zh: '水', ko: '물', ar: 'ماء',
   }, { concrete: true }),
@@ -291,10 +355,10 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   // Animals
   v('vocab_cat_001', 'cat', 'noun', '{猫|ねこ}', ['{犬|いぬ}', '{鳥|とり}', '{馬|うま}'], {
     en: 'Cat', ja: 'ニャーと鳴く動物', es: 'Gato', zh: '猫', ko: '고양이', ar: 'قطة',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v07' }),
   v('vocab_dog_001', 'dog', 'noun', '{犬|いぬ}', ['{猫|ねこ}', '{牛|うし}', '{鳥|とり}'], {
     en: 'Dog', ja: 'ワンと鳴く動物', es: 'Perro', zh: '狗', ko: '개', ar: 'كلب',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v08' }),
   v('vocab_horse_001', 'horse', 'noun', '{馬|うま}', ['{牛|うし}', '{犬|いぬ}', '{猫|ねこ}'], {
     en: 'Horse', ja: '人が乗って走れる動物', es: 'Caballo', zh: '马', ko: '말', ar: 'حصان',
   }, { concrete: true }),
@@ -340,13 +404,13 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   // Everyday Objects & Transport
   v('vocab_book_001', 'book', 'noun', '{本|ほん}', ['{紙|かみ}', 'ペン', 'ノート'], {
     en: 'Book', ja: 'ページをめくって読むもの', es: 'Libro', zh: '书', ko: '책', ar: 'كتاب',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v11' }),
   v('vocab_umbrella_001', 'umbrella', 'noun', '{傘|かさ}', ['{靴|くつ}', '{帽子|ぼうし}', 'かばん'], {
     en: 'Umbrella', ja: '雨の日にさす道具', es: 'Paraguas', zh: '雨伞', ko: '우산', ar: 'مظلة',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v09' }),
   v('vocab_clock_001', 'clock', 'noun', '{時計|とけい}', ['{鏡|かがみ}', 'めがね', '{鍵|かぎ}'], {
     en: 'Clock', ja: '今の時刻を示す道具', es: 'Reloj', zh: '时钟', ko: '시계', ar: 'ساعة',
-  }, { concrete: true }),
+  }, { concrete: true, imageAssetId: 'asset_v10' }),
   v('vocab_key_001', 'key', 'noun', '{鍵|かぎ}', ['{時計|とけい}', '{傘|かさ}', 'かばん'], {
     en: 'Key', ja: 'ドアを開け閉めする道具', es: 'Llave', zh: '钥匙', ko: '열쇠', ar: 'مفتاح',
   }, { concrete: true }),
@@ -418,7 +482,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   // Verbs
   v('vocab_eat_001', 'eat', 'verb', '{食|た}べる', ['{飲|の}む', '{見|み}る', '{寝|ね}る'], {
     en: 'To eat', ja: '料理を口に入れて味わう', es: 'Comer', zh: '吃', ko: '먹다', ar: 'يأكل',
-  }),
+  }, { imageAssetId: 'asset_v12' }),
   v('vocab_drink_001', 'drink', 'verb', '{飲|の}む', ['{食|た}べる', '{書|か}く', '{読|よ}む'], {
     en: 'To drink', ja: '水分を口から取り入れる', es: 'Beber', zh: '喝', ko: '마시다', ar: 'يشرب',
   }),
@@ -436,7 +500,7 @@ export const N5_VOCAB_ENTRIES: readonly VocabEntry[] = [
   }),
   v('vocab_sleep_001', 'sleep', 'verb', '{寝|ね}る', ['{起|お}きる', '{立|た}つ', '{歩|ある}く'], {
     en: 'To sleep', ja: '目を閉じて体を休める', es: 'Dormir', zh: '睡觉', ko: '자다', ar: 'ينام',
-  }),
+  }, { imageAssetId: 'asset_v13' }),
   v('vocab_buy_001', 'buy', 'verb', '{買|か}う', ['{売|う}る', '{作|つく}る', '{待|ま}つ'], {
     en: 'To buy', ja: 'お金を払って手に入れる', es: 'Comprar', zh: '买', ko: '사다', ar: 'يشتري',
   }),
