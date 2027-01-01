@@ -174,6 +174,7 @@ let battleImpactVisible = false;
 let battleHitstopMs = 0;
 let battleShakeKind: 'none' | 'light' | 'heavy' = 'none';
 let message = '';
+let preloadPercent = 0;
 let stats: Record<PlayerId, Stats> = { player: emptyStats(), cpu: emptyStats() };
 let reviewLog: ReviewItem[] = [];
 let telemetry: BalanceTelemetry = createTelemetry('init');
@@ -406,6 +407,20 @@ function buildDeck(qm: QuizMode, level: QuizLevel, langs: AppLanguage[]): DuelQu
   });
 }
 
+function updatePreloadBar(percent: number, nextMessage?: string): void {
+  preloadPercent = Math.max(0, Math.min(100, Math.round(percent)));
+  if (nextMessage !== undefined) message = nextMessage;
+  if (phase !== 'PRELOAD') return;
+  const fill = document.querySelector<HTMLElement>('#preload-fill');
+  const pct = document.querySelector<HTMLElement>('#preload-percent');
+  const label = document.querySelector<HTMLElement>('#preload-label');
+  const bar = document.querySelector<HTMLElement>('#preload-track');
+  if (fill) fill.style.width = `${preloadPercent}%`;
+  if (pct) pct.textContent = `${preloadPercent}%`;
+  if (label && nextMessage !== undefined) label.textContent = nextMessage;
+  if (bar) bar.setAttribute('aria-valuenow', String(preloadPercent));
+}
+
 // ---------- Match Lifecycle ----------
 
 async function startCpuMatch(): Promise<void> {
@@ -435,10 +450,15 @@ async function startCpuMatch(): Promise<void> {
   suddenDeath = false;
   consecutiveInvalidations = 0;
   phase = 'PRELOAD';
-  message = tl('Preparing duel…', '対戦準備中…', 'Preparando duelo…', '准备对战中…', '대전 준비 중…', 'جاري تجهيز المبارزة…');
+  preloadPercent = 5;
+  message = tl('Loading battle assets…', '対戦素材を読み込み中…', 'Cargando recursos…', '正在加载对战素材…', '대전 에셋 불러오는 중…', 'جاري تحميل ملفات المبارزة…');
   render();
-  await preloadDuelAssets();
+  await preloadDuelAssets((loaded, total) => {
+    const pct = total > 0 ? Math.max(5, Math.round((loaded / total) * 100)) : 100;
+    updatePreloadBar(pct);
+  });
   if (phase !== 'PRELOAD' || mode !== 'cpu') return;
+  updatePreloadBar(100);
   startRound();
 }
 
@@ -473,6 +493,7 @@ async function startOnlineMatch(): Promise<void> {
   lobbyBusy = false;
 
   phase = 'PRELOAD';
+  preloadPercent = 5;
   message = tl('Syncing clocks & assets…', '時刻・素材を同期中…', 'Sincronizando…', '正在同步时钟与素材…', '동기화 중…', 'جاري مزامنة الوقت والملفات…');
   sendOnline({
     type: 'match_start',
@@ -488,17 +509,32 @@ async function startOnlineMatch(): Promise<void> {
   });
   render();
 
+  let assetPct = 0;
+  let syncDone = false;
+  const refreshHostProgress = () => {
+    const base = Math.round(assetPct * 0.75) + (syncDone ? 15 : 0) + (guestPreloadDone ? 10 : 0);
+    updatePreloadBar(Math.max(5, Math.min(99, base)));
+  };
+
   const [syncResult] = await Promise.all([
-    onlineClient.ensureClockSync(C.online.minClockSyncSamples, C.online.clockSyncTimeoutMs),
-    preloadDuelAssets(),
+    onlineClient.ensureClockSync(C.online.minClockSyncSamples, C.online.clockSyncTimeoutMs).then((res) => {
+      syncDone = true;
+      refreshHostProgress();
+      return res;
+    }),
+    preloadDuelAssets((loaded, total) => {
+      assetPct = total > 0 ? Math.round((loaded / total) * 100) : 100;
+      refreshHostProgress();
+    }),
   ]);
   telemetry.rttMs = syncResult.rttMs;
 
   if (phase !== 'PRELOAD' || !isOnlineHost() || disconnectMessage) return;
 
   if (!guestPreloadDone) {
+    updatePreloadBar(90, tl('Waiting for rival to finish loading…', '相手の読み込み完了を待っています…', 'Esperando al rival…', '等待对手加载完成…', '상대 로딩 완료 대기 중…', 'بانتظار اكتمال تحميل الخصم…'));
     await new Promise<void>((resolve) => {
-      const waitLimit = window.setTimeout(resolve, 900);
+      const waitLimit = window.setTimeout(resolve, 1_400);
       const check = () => {
         if (guestPreloadDone || disconnectMessage || phase !== 'PRELOAD') {
           clearTimeout(waitLimit);
@@ -511,6 +547,7 @@ async function startOnlineMatch(): Promise<void> {
     });
   }
   if (phase !== 'PRELOAD' || !isOnlineHost() || disconnectMessage) return;
+  updatePreloadBar(100);
   startRound();
 }
 
@@ -1500,9 +1537,14 @@ function handleOnlineMessage(msg: DuelWireMessage): void {
       lobbyOpen = false;
       lobbyBusy = false;
       phase = 'PRELOAD';
-      message = tl('Preparing duel…', '対戦準備中…', 'Preparando duelo…', '准备对战中…', '대전 준비 중…', 'جاري تجهيز المبارزة…');
+      preloadPercent = 5;
+      message = tl('Loading battle assets…', '対戦素材を読み込み中…', 'Cargando recursos…', '正在加载对战素材…', '대전 에셋 불러오는 중…', 'جاري تحميل ملفات المبارزة…');
       render();
-      void preloadDuelAssets().then(() => {
+      void preloadDuelAssets((loaded, total) => {
+        const pct = total > 0 ? Math.max(5, Math.round((loaded / total) * 90)) : 90;
+        updatePreloadBar(pct);
+      }).then(() => {
+        updatePreloadBar(100, tl('Ready! Starting match…', '準備完了！まもなく開始…', '¡Listo! Iniciando…', '准备完成！即将开始…', '준비 완료! 곧 시작…', 'جاهز! تبدأ المباراة…'));
         sendOnline({
           type: 'client_ready',
           payload: {
@@ -2309,7 +2351,18 @@ function bindLobby(): void {
 }
 
 function questionSlotMarkup(): string {
-  if (phase === 'PRELOAD' || phase === 'INTRO' || phase === 'ROUND_END') {
+  if (phase === 'PRELOAD') {
+    return `<section class="question-slot notranslate" translate="no">
+      <div class="preload-card" role="status" aria-live="polite">
+        <p class="preload-label" id="preload-label">${message}</p>
+        <div class="preload-track" id="preload-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${preloadPercent}">
+          <span class="preload-fill" id="preload-fill" style="width:${preloadPercent}%"></span>
+        </div>
+        <span class="preload-percent" id="preload-percent">${preloadPercent}%</span>
+      </div>
+    </section>`;
+  }
+  if (phase === 'INTRO' || phase === 'ROUND_END') {
     return `<section class="question-slot"><div class="round-banner"><b>${message}</b></div></section>`;
   }
   if (phase === 'FACE_OFF' || !activeClientQuestion) {

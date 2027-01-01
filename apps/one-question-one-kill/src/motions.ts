@@ -35,6 +35,7 @@ const CORE_DUEL_KEYS = [
 ] as const;
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
+const loadedImageKeys = new Set<string>();
 const drawnFrames = new WeakMap<HTMLCanvasElement, number>();
 
 function motionId(character: FighterCharacter, motion: FighterMotion): string {
@@ -55,10 +56,14 @@ function imageFor(character: FighterCharacter, id: string): Promise<HTMLImageEle
       const next = new Image();
       next.decoding = 'async';
       next.onload = () => {
-        if (typeof next.decode === 'function') {
-          next.decode().then(() => resolve(next), () => resolve(next));
-        } else {
+        const done = () => {
+          loadedImageKeys.add(key);
           resolve(next);
+        };
+        if (typeof next.decode === 'function') {
+          next.decode().then(done, done);
+        } else {
+          done();
         }
       };
       next.onerror = () => reject(new Error(`Could not load battle motion ${key}`));
@@ -96,13 +101,32 @@ export function prepareDuel(): void {
   }
 }
 
-export async function preloadDuelAssets(): Promise<void> {
+export async function preloadDuelAssets(
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<void> {
+  const total = CORE_DUEL_KEYS.length;
+  let completed = CORE_DUEL_KEYS.filter((k) => loadedImageKeys.has(k)).length;
+  onProgress?.(completed, total);
+  if (completed >= total) return;
+
   await Promise.allSettled(
     CORE_DUEL_KEYS.map((key) => {
+      if (loadedImageKeys.has(key)) return Promise.resolve();
       const [actor, id] = key.split('/');
-      return imageFor(actor as FighterCharacter, id!).catch(() => {
-        imageCache.delete(key);
+      const withTimeout = new Promise<void>((resolve) => {
+        const timer = typeof setTimeout !== 'undefined' ? setTimeout(resolve, 6_000) : null;
+        void imageFor(actor as FighterCharacter, id!)
+          .catch(() => {
+            imageCache.delete(key);
+          })
+          .finally(() => {
+            if (timer !== null) clearTimeout(timer);
+            completed = Math.min(total, completed + 1);
+            onProgress?.(completed, total);
+            resolve();
+          });
       });
+      return withTimeout;
     }),
   );
 }

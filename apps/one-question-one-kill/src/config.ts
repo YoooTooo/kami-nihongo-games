@@ -52,7 +52,7 @@ export const GAME_CONFIG = {
     noHit: 620,
     ko: 1_800,
     questionResult: 650,
-    betweenRounds: 1_800,
+    betweenRounds: 1_200,
     openFlash: 220,
     hitstopAttack: 60,
     hitstopSpecial: 120,
