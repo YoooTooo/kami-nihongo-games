@@ -85,7 +85,7 @@ export type AnswerValidationOutcome =
 export type DuelWireMessage =
   | { type: 'ping'; payload: { id: string; clientSentAt: number } }
   | { type: 'pong'; payload: { id: string; clientSentAt: number; hostReceivedAt: number; hostSentAt: number } }
-  | { type: 'lobby-ready'; payload: { ready: boolean; quizMode?: QuizMode; level?: QuizLevel; language?: AppLanguage; imagesEnabled?: boolean } }
+  | { type: 'lobby-ready'; payload: { ready: boolean; supportsPause?: boolean; quizMode?: QuizMode; level?: QuizLevel; language?: AppLanguage; imagesEnabled?: boolean } }
   | { type: 'client_ready'; payload: { matchId: string; ready: boolean; language: AppLanguage; imagesEnabled: boolean } }
   | {
       type: 'match_start';
@@ -213,6 +213,17 @@ export type DuelWireMessage =
         stats: Record<PlayerId, StatsSnapshot>;
       };
     }
+  | { type: 'pause_request'; payload: { matchId: string; paused: boolean } }
+  | { type: 'pause_state'; payload: {
+      matchId: string;
+      questionInstanceId: string;
+      paused: boolean;
+      stage: 'FACE_OFF' | 'QUESTION_OPEN';
+      atHostMs: number;
+      remainingMs: number;
+      roundRemainingMs: number;
+      scheduledOpenHostMs: number;
+    } }
   | { type: 'rematch-ready'; payload: { ready: boolean } }
   | { type: 'leave'; payload: { reason: 'exit' | 'title' } };
 
@@ -220,6 +231,8 @@ const VALID_TYPES = new Set<DuelWireMessage['type']>([
   'ping',
   'pong',
   'lobby-ready',
+  'pause_request',
+  'pause_state',
   'client_ready',
   'match_start',
   'round_intro',

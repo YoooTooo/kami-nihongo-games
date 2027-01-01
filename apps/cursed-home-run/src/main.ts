@@ -94,25 +94,83 @@ let groundApproachLoading = false;
 let groundApproachFailedTarget = Infinity;
 let groundApproachTarget = Infinity;
 let groundEncounterType: 'zora' | 'jelrinne' = 'zora';
-let exitArmed = false;
-let exitArmTimer = 0;
-const activeTimers = new Set<number>();
+let paused = false;
+let pauseStarted = 0;
+let totalPausedMs = 0;
+let resumeWaiters: Array<() => void> = [];
+const activeTimers = new Set<{ id: number; fn: () => void; due: number; remaining: number }>();
+
+function gameNow() {
+  return (paused ? pauseStarted : performance.now()) - totalPausedMs;
+}
+
+function waitForResume() {
+  return paused ? new Promise<void>(resolve => resumeWaiters.push(resolve)) : Promise.resolve();
+}
+
+function scheduleTimer(task: { id: number; fn: () => void; due: number; remaining: number }) {
+  task.due = gameNow() + task.remaining;
+  task.id = window.setTimeout(() => {
+    activeTimers.delete(task);
+    task.fn();
+  }, task.remaining);
+}
 
 function later(fn: () => void, ms: number) {
-  const id = window.setTimeout(() => {
-    activeTimers.delete(id);
-    fn();
-  }, ms);
-  activeTimers.add(id);
-  return id;
+  const task = { id: 0, fn, due: gameNow() + ms, remaining: ms };
+  activeTimers.add(task);
+  if (!paused) scheduleTimer(task);
+  return task.id;
 }
 
 function clearTimers() {
-  for (const id of activeTimers) clearTimeout(id);
+  for (const task of activeTimers) clearTimeout(task.id);
   activeTimers.clear();
-  clearTimeout(exitArmTimer);
   cancelAnimationFrame(raf);
-  exitArmed = false;
+  if (paused) {
+    totalPausedMs += performance.now() - pauseStarted;
+    paused = false;
+    root.classList.remove('game-paused');
+    const waiters = resumeWaiters.splice(0);
+    waiters.forEach(resolve => resolve());
+  }
+}
+
+function pauseGame() {
+  if (paused || phase === 'MENU' || phase === 'RESULT') return;
+  playSe('click');
+  paused = true;
+  pauseStarted = performance.now();
+  const now = gameNow();
+  for (const task of activeTimers) {
+    clearTimeout(task.id);
+    task.remaining = Math.max(0, task.due - now);
+  }
+  cancelAnimationFrame(raf);
+  root.classList.add('game-paused');
+  const overlay = document.createElement('div');
+  overlay.id = 'pause-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#080711dd';
+  overlay.innerHTML = `<section class="pause-card" role="dialog" aria-modal="true" aria-label="${tr('Paused','一時停止','Pausa','暂停','일시정지')}" style="padding:24px;background:#171526;border:3px solid #fff4cd;text-align:center"><h2>${tr('Paused','一時停止','Pausa','暂停','일시정지')}</h2><button class="btn" id="resume-game">${tr('Resume','再開','Continuar','继续','계속하기')}</button> <button class="btn" id="retire-game">${tr('Retire','リタイア','Retirarse','退出','그만두기')}</button></section>`;
+  root.append(overlay);
+  overlay.querySelector<HTMLButtonElement>('#resume-game')!.onclick = resumeGame;
+  overlay.querySelector<HTMLButtonElement>('#retire-game')!.onclick = () => {
+    if (window.confirm(tr('Retire and return to the title?','リタイアしてタイトルに戻りますか？','¿Retirarse y volver al título?','退出并返回标题画面吗？','그만두고 타이틀로 돌아갈까요?'))) menu();
+  };
+  overlay.querySelector<HTMLButtonElement>('#resume-game')!.focus();
+}
+
+function resumeGame() {
+  if (!paused) return;
+  totalPausedMs += performance.now() - pauseStarted;
+  paused = false;
+  root.classList.remove('game-paused');
+  root.querySelector('#pause-overlay')?.remove();
+  for (const task of activeTimers) scheduleTimer(task);
+  if (phase === 'FLYING') { last = gameNow(); raf = requestAnimationFrame(flightLoop); }
+  else if (['COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) animateStandby();
+  const waiters = resumeWaiters.splice(0);
+  waiters.forEach(resolve => resolve());
 }
 
 function feedbackReadDurationMs() {
@@ -121,30 +179,6 @@ function feedbackReadDurationMs() {
 
 function bonusResumeDelayMs(wasCorrect: boolean) {
   return wasCorrect ? 750 : feedbackReadDurationMs();
-}
-
-function handleExitClick() {
-  if (exitArmed) {
-    playSe('click');
-    menu();
-    return;
-  }
-  playSe('click');
-  exitArmed = true;
-  const btn = document.querySelector<HTMLButtonElement>('#hud-exit');
-  if (btn) {
-    btn.classList.add('armed');
-    btn.textContent = labels.confirmExit();
-  }
-  clearTimeout(exitArmTimer);
-  exitArmTimer = window.setTimeout(() => {
-    exitArmed = false;
-    const b = document.querySelector<HTMLButtonElement>('#hud-exit');
-    if (b) {
-      b.classList.remove('armed');
-      b.textContent = tr('Retire','リタイア','Retirarse','退出','그만두기');
-    }
-  }, 2800);
 }
 
 const launchPosition = 12;
@@ -229,7 +263,7 @@ function standbyFrame(count: number, elapsed: number) {
 }
 
 function animateStandby() {
-  if (!['MENU', 'COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) return;
+  if (paused || !['MENU', 'COUNTDOWN', 'CHARGING', 'AIMING'].includes(phase)) return;
   drawWorldSprites(0);
   raf = requestAnimationFrame(animateStandby);
 }
@@ -257,7 +291,7 @@ function startCharge() {
   launchSeed = Date.now();
   engine = new HomeRunEngine(launchSeed);
   deck = new QuestionDeck(readingQuestions(selectedLevel), new SeededRandom(launchSeed + 17));
-  chargeEnd = performance.now() + chargeDurationMs();
+  chargeEnd = gameNow() + chargeDurationMs();
   chargePausedRemainingMs = 0;
   correct = total = combo = maxCombo = bonusCorrect = bonusTotal = 0;
   lastBonusCorrect = false;
@@ -290,12 +324,13 @@ function bonusDurationMs() {
 }
 
 function chargeRemainingMs() {
-  return answered && phase === 'CHARGING' ? chargePausedRemainingMs : Math.max(0, chargeEnd - performance.now());
+  return answered && phase === 'CHARGING' ? chargePausedRemainingMs : Math.max(0, chargeEnd - gameNow());
 }
 
 async function loadChargeArt() {
   try {
     const [amaterasu, teacher] = await Promise.all([loadWorldMotion('amaterasu', 'battle-ready'), loadWorldMotion('toyo-sensei', 'standby')]);
+    await waitForResume();
     if (phase !== 'CHARGING' && phase !== 'AIMING') return;
     worldCharacters = [makeWorldCharacter('amaterasu', 'battle-ready', amaterasu, 4, 0, 160), makeWorldCharacter('toyo-sensei', 'standby', teacher, launchPosition, 0, 220)];
     cancelAnimationFrame(raf);
@@ -321,10 +356,10 @@ function renderCharge() {
 }
 
 function chargeAnswer(id: string) {
-  if (phase !== 'CHARGING' || answered || performance.now() > chargeEnd || !current) return;
+  if (phase !== 'CHARGING' || answered || gameNow() > chargeEnd || !current) return;
   answered = true;
   selectedChoiceId = id;
-  chargePausedRemainingMs = Math.max(0, chargeEnd - performance.now());
+  chargePausedRemainingMs = Math.max(0, chargeEnd - gameNow());
   study.add(current,id);
   total++;
   let reviewMs: number;
@@ -333,7 +368,7 @@ function chargeAnswer(id: string) {
     correct++;
     combo++;
     maxCombo = Math.max(maxCombo, combo);
-    lastPowerUpAt = performance.now();
+    lastPowerUpAt = gameNow();
     feedback = `${labels.correct()} · ${answerText()} · +1`;
     reviewMs = 800;
   } else {
@@ -433,7 +468,7 @@ function updateStageClock(remMs: number, totalMs: number, urgentSec: number) {
 
 function tickCharge() {
   if (phase !== 'CHARGING') return;
-  if (!answered && performance.now() >= chargeEnd) {
+  if (!answered && gameNow() >= chargeEnd) {
     enterAiming();
     return;
   }
@@ -475,6 +510,7 @@ async function launch(angleDeg = launchAngle) {
       loadWorldMotion('toyo-sensei', 'standby'),
       loadWorldMotion('toyo-sensei', 'flight'),
     ]);
+    await waitForResume();
     if (phase !== 'LAUNCH_ANIMATION') return;
     const launcher = makeWorldCharacter('amaterasu', 'uppercut', amaterasu, 4, 0, launcherFrameMs, false);
     const teacher = makeWorldCharacter('toyo-sensei', 'standby', standby, launchPosition, 0, 90);
@@ -484,6 +520,7 @@ async function launch(angleDeg = launchAngle) {
     renderWorld();
     playLaunchFrames(launcher, 0);
   } catch (error) {
+    await waitForResume();
     if (phase !== 'LAUNCH_ANIMATION') return;
     console.error(error);
     phase = 'AIMING';
@@ -519,7 +556,7 @@ async function attachFlightEffects(flight:WorldCharacter) {
 const contactFrame = 7;
 function playLaunchFrames(launcher: WorldCharacter, frameIndex: number) {
   if (phase !== 'LAUNCH_ANIMATION') return;
-  launcher.startedAt = performance.now() - frameIndex * launcher.frameMs;
+  launcher.startedAt = gameNow() - frameIndex * launcher.frameMs;
   if (frameIndex === contactFrame) {
     playSe('jump');
     startFlight(launcher);
@@ -539,19 +576,19 @@ function startFlight(launcher: WorldCharacter) {
   phase = 'FLYING';
   lastBounceAt = 0;
   if (teacherFlight) {
-    teacherFlight.startedAt = performance.now();
+    teacherFlight.startedAt = gameNow();
     teacherFlight.wasGrounded = false;
     delete teacherFlight.landingStartedAt;
   }
   worldCharacters = [launcher];
-  last = performance.now();
+  last = gameNow();
   accumulator = 0;
   renderWorld();
   raf = requestAnimationFrame(flightLoop);
 }
 
 function makeWorldCharacter(character: string, motion: string, asset: { clip: MotionClip; image: HTMLImageElement }, worldX: number, worldY: number, frameMs: number, loop = true): WorldCharacter {
-  return { character, motion, clip: asset.clip, image: asset.image, worldX, worldY, startedAt: performance.now(), frameMs, loop };
+  return { character, motion, clip: asset.clip, image: asset.image, worldX, worldY, startedAt: gameNow(), frameMs, loop };
 }
 
 const pendingArt = new Map<string,Promise<HTMLImageElement>>();
@@ -579,8 +616,9 @@ async function loadWorldMotion(character: string, motion: string) {
   return { clip, image };
 }
 
-function flightLoop(now: number) {
-  if (phase !== 'FLYING' || !engine) return;
+function flightLoop(_timestamp: number) {
+  const now = gameNow();
+  if (paused || phase !== 'FLYING' || !engine) return;
   const launcher = worldCharacters[0];
   if (launcher && now - launcher.startedAt >= launcher.clip.frames.length * launcher.frameMs) worldCharacters = [];
   accumulator += Math.min(0.1, (now - last) / 1000);
@@ -594,7 +632,7 @@ function flightLoop(now: number) {
     const beforeY = engine.state.y;
     contact = engine.step(C.fixedStep);
     if (beforeY > 0.25 && engine.state.y <= 0.01 && !engine.state.grounded) {
-      lastBounceAt = performance.now();
+      lastBounceAt = gameNow();
       playSe('land');
     }
     accumulator -= C.fixedStep;
@@ -627,7 +665,7 @@ function renderWorld(bottomContent = '', showAimLine = false) {
     teacherFlight.worldX = launchPosition + state.x;
     teacherFlight.worldY = state.y;
     if (state.grounded && !teacherFlight.wasGrounded) {
-      teacherFlight.landingStartedAt = performance.now();
+      teacherFlight.landingStartedAt = gameNow();
       playSe('land');
     }
     teacherFlight.wasGrounded = state.grounded;
@@ -659,10 +697,10 @@ function renderWorld(bottomContent = '', showAimLine = false) {
   } else {
     const headerBrand = phase === 'MENU'
       ? `<div class="runner-brand">${languagePicker()}</div>`
-      : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit ${exitArmed ? 'armed' : ''}" id="hud-exit" aria-label="${tr("Retire","リタイア","Retirarse","退出","그만두기")}">${exitArmed ? labels.confirmExit() : tr("Retire","リタイア","Retirarse","退出","그만두기")}</button></div>`;
+      : `<div class="runner-hud-row"><div class="runner-brand">${homeName()}</div><button type="button" class="hud-exit" id="hud-exit" aria-label="${tr("Pause","一時停止","Pausa","暂停","일시정지")}">${tr("Pause","一時停止","Pausa","暂停","일시정지")}</button></div>`;
     root.innerHTML = `<main class="game-shell" data-scene="${phase}"><header class="runner-hud">${headerBrand}<div class="hud-stats">${phase === 'MENU' ? '' : hud}</div></header><section class="world" data-phase="${phase}" aria-label="${homeName()}"><div class="sky-backdrop" id="sky-backdrop" aria-hidden="true"></div>${stageOverlayHud()}${aimLine}<canvas class="world-sprites" id="world-sprites" aria-hidden="true"></canvas>${twins}</section><section class="play-controls" id="play-controls">${controls}${launchInfo}</section></main>`;
     const exitBtn = root.querySelector<HTMLButtonElement>('#hud-exit');
-    if (exitBtn) exitBtn.onclick = handleExitClick;
+    if (exitBtn) exitBtn.onclick = pauseGame;
   }
   drawWorldSprites(camera);
   if (cannonVisual) drawCannonFrame(cannonVisual);
@@ -1036,7 +1074,7 @@ function drawWorldSprites(camera: number) {
   if (teacherFlight && showFlightTeacher && !sprites.includes(teacherFlight)) sprites.push(teacherFlight);
   if (cannonTeacher && phase === 'CANNON_SETUP') sprites.push(cannonTeacher);
   if (groundCharacter && !cannonVisual && skyOpacity < 0.75) sprites.push(groundCharacter);
-  const now = performance.now();
+  const now = gameNow();
   sprites.forEach(character => {
     const isTeacherFlight = character === teacherFlight;
     const elapsed = Math.max(0, now - character.startedAt);
@@ -1282,6 +1320,7 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
         loadCannonClips(),
         loadWorldMotion('toyo-sensei', 'standby'),
       ]);
+      await waitForResume();
       if (phase !== 'CANNON_SETUP') return;
       const anchorX = encounterWorldX ?? (launchPosition + engine!.state.x);
       cannonTeacher = makeWorldCharacter('toyo-sensei', 'standby', teacher, anchorX, 1.2, 180);
@@ -1294,22 +1333,24 @@ async function openEncounter(targetKind: TargetKind | null = contactedTargetKind
         // The loaded cannon strip already includes the teacher.
         cannonTeacher = null;
         answered = false;
-        bonusEnd = performance.now() + bonusDurationMs();
+        bonusEnd = gameNow() + bonusDurationMs();
         cannonVisual = { id: 'cannon-loaded', clip: clips['cannon-loaded']!, frameIndex: 0, compositeTeacher: true, worldX: anchorX };
         renderTwinBonus();
         later(tickTwinBonus, 250);
       }, 900);
     } catch {
+      await waitForResume();
+      if (phase !== 'CANNON_SETUP') return;
       cannonLoad = null;
       cannonTeacher = null;
       answered = false;
-      bonusEnd = performance.now() + bonusDurationMs();
+      bonusEnd = gameNow() + bonusDurationMs();
       groundEncounterType = 'zora';
       openZoraBonus(tr('Twins bonus','双子ボーナス','Extra de las gemelas','双子奖励','쌍둥이 보너스'));
     }
     return;
   }
-  bonusEnd = performance.now() + bonusDurationMs();
+  bonusEnd = gameNow() + bonusDurationMs();
   groundEncounterType = targetKind === 'jelrinne' ? 'jelrinne' : 'zora';
   openZoraBonus(groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스"));
 }
@@ -1324,7 +1365,7 @@ function openZoraBonus(title: string) {
 function renderTwinBonus() {
   const status = phase === 'CANNON_SETUP'
     ? tr("Cannon ready","大砲準備中","Cañón listo","大炮就绪","대포 준비")
-    : `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`;
+    : `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - gameNow()) / 1000))}`;
   renderWorld(bonusQuestionMarkup(tr("Yuri & Momoka","優里と桃花","Yuri y Momoka","优里和桃花","유리와 모모카"), status, phase !== 'BONUS' || answered, 'pair-question', true));
   bindBonusAnswers(answerTwinQuestion);
 }
@@ -1340,14 +1381,14 @@ function tickCannonStandby(clip: MotionClip) {
 }
 
 function renderQuestionOverlay(title: string, answer: (id: string) => void, tick: () => void) {
-  renderWorld(bonusQuestionMarkup(title, feedback || `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - performance.now()) / 1000))}`, answered));
+  renderWorld(bonusQuestionMarkup(title, feedback || `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil((bonusEnd - gameNow()) / 1000))}`, answered));
   bindBonusAnswers(answer);
   if (!answered) later(tick, 200);
 }
 
 function bonusQuestionMarkup(title: string, status: string, disabled: boolean, className = 'overlay', statusBeforeChoices = false) {
   const timerMarkup = (phase === 'BONUS' || phase === 'ZORA_BONUS') && !answered
-    ? quizTimerStrip(Math.max(0, bonusEnd - performance.now()), bonusDurationMs(), 3)
+    ? quizTimerStrip(Math.max(0, bonusEnd - gameNow()), bonusDurationMs(), 3)
     : '';
   const statusMarkup = `<p class="feedback">${feedback || status}</p>`;
   const choicesMarkup = `<div class="choices">${current!.choices.map(choice => `<button lang="ja" class="choice ${answerChoiceClass(choice.id)}" data-id="${choice.id}" ${disabled ? 'disabled' : ''}>${choice.text}</button>`).join('')}</div>`;
@@ -1373,7 +1414,7 @@ function answerText() {
 
 function tickTwinBonus() {
   if (phase !== 'BONUS' || answered) return;
-  if (performance.now() >= bonusEnd) {
+  if (gameNow() >= bonusEnd) {
     answerTwinQuestion('');
     return;
   }
@@ -1388,7 +1429,7 @@ function tickTwinBonus() {
 
 function answerTwinQuestion(id: string) {
   if (phase !== 'BONUS' || answered) return;
-  if (performance.now() >= bonusEnd) id = '';
+  if (gameNow() >= bonusEnd) id = '';
   answered = true;
   selectedChoiceId = id || null;
   study.add(current!,id);
@@ -1410,6 +1451,7 @@ function answerTwinQuestion(id: string) {
 
 async function playCannonResult(id: 'cannon-teacher-launch' | 'cannon-teacher-misfire') {
   const clips = await loadCannonClips();
+  await waitForResume();
   if (phase !== 'BONUS') return;
   const clip = clips[id]!;
   const anchorX = encounterWorldX ?? (launchPosition + engine!.state.x);
@@ -1434,7 +1476,7 @@ async function playCannonResult(id: 'cannon-teacher-launch' | 'cannon-teacher-mi
 }
 
 function refreshBonusScene() {
-  const remMs = Math.max(0, bonusEnd - performance.now());
+  const remMs = Math.max(0, bonusEnd - gameNow());
   const clock = root.querySelector<HTMLElement>('.feedback');
   const nextText = `${tr("Time","残り","Tiempo","时间","시간")} ${Math.max(0, Math.ceil(remMs / 1000))}`;
   if (clock && clock.textContent !== nextText) clock.textContent = nextText;
@@ -1445,7 +1487,7 @@ function refreshBonusScene() {
 function tickZoraBonus() {
   if (phase !== 'ZORA_BONUS' || answered) return;
   const title = groundEncounterType === 'zora' ? tr("Zora bonus","ゾラのボーナス","Extra de Zora","佐拉奖励","조라 보너스") : tr("Jelrinne bonus","ジェリンネのボーナス","Extra de Jelrinne","杰琳奈奖励","제린네 보너스");
-  if (performance.now() >= bonusEnd) {
+  if (gameNow() >= bonusEnd) {
     playSe('hit');
     study.add(current!);
     bonusTotal++;
@@ -1462,7 +1504,7 @@ function tickZoraBonus() {
 }
 
 function bonusAnswer(id: string) {
-  if (phase !== 'ZORA_BONUS' || answered || performance.now() > bonusEnd) return;
+  if (phase !== 'ZORA_BONUS' || answered || gameNow() > bonusEnd) return;
   answered = true;
   selectedChoiceId = id;
   study.add(current!,id);
@@ -1489,6 +1531,7 @@ async function playGroundAttack() {
   const motion = groundEncounterType === 'zora' ? 'scooter-attack' : 'dark-impact';
   try {
     const asset = await loadWorldMotion(character, motion);
+    await waitForResume();
     if (phase !== 'ZORA_BONUS') return;
     playSe('jump');
     // Position the attacker on Toyo Sensei's left so right-facing attacks strike him rightward.
@@ -1499,13 +1542,15 @@ async function playGroundAttack() {
     const status = `${bonusQuestionMarkup(title, feedback, true)}<p class="attack-feedback">${groundEncounterType === 'zora' ? 'Zora' : 'Jelrinne'} · ${tr('Bonus boost!','追加加速！','¡Impulso extra!','额外加速！','추가 가속!')}</p>`;
     const animate = () => {
       if (phase !== 'ZORA_BONUS' || !groundCharacter) return;
-      const frame = Math.floor((performance.now() - groundCharacter.startedAt) / frameMs);
+      const frame = Math.floor((gameNow() - groundCharacter.startedAt) / frameMs);
       renderWorld(status);
       if (frame < asset.clip.frames.length - 1) later(animate, Math.min(50, frameMs));
       else later(resumeFlight, bonusResumeDelayMs(true));
     };
     animate();
   } catch {
+    await waitForResume();
+    if (phase !== 'ZORA_BONUS') return;
     later(resumeFlight, C.bonusResultMs);
   }
 }
@@ -1516,7 +1561,7 @@ function resumeFlight() {
   cannonTeacher = null;
   groundCharacter = null;
   phase = 'FLYING';
-  last = performance.now();
+  last = gameNow();
   renderWorld();
   raf = requestAnimationFrame(flightLoop);
 }
@@ -1584,14 +1629,14 @@ async function drawResultCharacter() {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && phase === 'FLYING') cancelAnimationFrame(raf);
-  else if (!document.hidden && phase === 'FLYING') {
-    last = performance.now();
+  else if (!document.hidden && phase === 'FLYING' && !paused) {
+    last = gameNow();
     raf = requestAnimationFrame(flightLoop);
   }
 });
 
 window.addEventListener('keydown', event => {
-  if (event.repeat) return;
+  if (event.repeat || paused) return;
   if (!answered && current && (phase === 'CHARGING' || phase === 'BONUS' || phase === 'ZORA_BONUS')) {
     const index = ['1', '2', '3', '4'].indexOf(event.key);
     const choice = index >= 0 ? current.choices[index] : null;

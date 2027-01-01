@@ -25,7 +25,9 @@ button:disabled{cursor:default;opacity:.55}
 button.secondary{background:#2c2647;color:#fff4cd;border-color:#8a7cae}
 .top-controls{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));z-index:6;display:flex;gap:8px}
 .top-controls button{width:42px;height:42px;min-height:42px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:#123446e6;color:#fff8df;border:2px solid #fff4cd;box-shadow:0 3px #080711;font-size:18px}
-.top-controls #retire{width:auto;border-radius:8px;padding:0 12px;font-size:14px}
+#pauseMenu{background:#171526;color:#fff4cd;text-align:center;border:3px solid #fff4cd;border-radius:8px;padding:20px;font-size:clamp(15px,2cqw,22px)}
+#pauseMenu::backdrop{background:#090817cc}
+#pauseMenu button{min-height:44px}
 #siteHome{display:inline-block;color:#ffe08a;padding:.9cqw 1cqw}
 .top-controls button.active{background:#ffc94a;color:#171526}
 
@@ -160,7 +162,7 @@ main.tutorial-open #pad{z-index:9}
 <main>
 <canvas width="960" height="540"></canvas>
 <div class="top-controls">
-  <button id="retire" type="button" hidden>⚑ Retire</button>
+  <button id="pause" type="button" aria-label="Pause" hidden>Ⅱ</button>
   <button id="helpBtn" type="button" aria-label="How to Play" title="How to Play">?</button>
   <button id="devToggle" type="button" aria-label="Toggle Game Feel Tuner" aria-pressed="false" title="Game Feel Tuner (Tab)">⚙</button>
   <button id="fullscreen" type="button" aria-label="Toggle fullscreen" hidden>⛶</button>
@@ -179,6 +181,11 @@ main.tutorial-open #pad{z-index:9}
   </div>
 </div>
 
+<dialog id="pauseMenu" aria-labelledby="pauseHeading">
+  <h2 id="pauseHeading">Paused</h2>
+  <button id="resume" type="button" autofocus>Resume</button>
+  <button id="retire" type="button" class="secondary">Retire</button>
+</dialog>
 <section id="title"><article>
   <h1>Kotodama Adventure</h1>
   <p>Explore the shrine, solve Japanese puzzles to awaken your powers, and collect hidden Japanese treasures!</p>

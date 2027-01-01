@@ -182,7 +182,14 @@ let telemetry: BalanceTelemetry = createTelemetry('init');
 // CPU pre-planned answer
 let cpuPlan: { willAnswer: boolean; choiceId: string; responseTimeMs: number } | null = null;
 let cpuPaused = false;
+let onlinePauseMenuOpen = false;
+let peerSupportsPause = false;
+let sharedPaused = false;
+let pauseRequested = false;
+let pausedHostMs = 0;
+let pendingGuestAnswer: AnswerSubmission | null = null;
 let pausedRemainingTimerMs = 0;
+let cpuPausedAt = 0;
 let pausedStageKind: 'face_off' | 'question' | null = null;
 
 // Timers & animation handles
@@ -193,7 +200,6 @@ let cpuAnswerTimer = 0;
 let deadlineTimer = 0;
 let impactTimer = 0;
 let flashTimer = 0;
-let exitArmTimer = 0;
 let previewTimer = 0;
 let roundRaf = 0;
 let battleRaf = 0;
@@ -202,7 +208,6 @@ let openRaf = 0;
 // Anti-false-start / anti-hold-to-answer state
 const keysHeldBeforeOpen = new Set<string>();
 let pointerDownBeforeOpen = false;
-let exitArmed = false;
 
 // Online 2P duel state
 type LobbyView = 'choose' | 'host-wait' | 'join-code' | 'invite-landing' | 'ready';
@@ -289,7 +294,7 @@ function hostNow(): number {
 }
 
 function isLocalInputLocked(): boolean {
-  if (cpuPaused) return true;
+  if (cpuPaused || sharedPaused || onlinePauseMenuOpen) return true;
   if (phase !== 'QUESTION_OPEN' || !activeClientQuestion || !questionInputReady) return true;
   if (localSubmittedChoiceId !== null) return true;
   return false;
@@ -303,11 +308,9 @@ function clearMatchAsync(): void {
   clearTimeout(deadlineTimer);
   clearTimeout(impactTimer);
   clearTimeout(flashTimer);
-  clearTimeout(exitArmTimer);
   cancelAnimationFrame(roundRaf);
   cancelAnimationFrame(battleRaf);
   cancelAnimationFrame(openRaf);
-  exitArmed = false;
   openFlashActive = false;
   battleShakeKind = 'none';
   battleHitstopMs = 0;
@@ -326,6 +329,7 @@ function closeOnlineSession(notifyPeer = false, reason: 'exit' | 'title' = 'titl
   onlineRoomCode = '';
   lobbyLocalReady = false;
   lobbyPeerReady = false;
+  peerSupportsPause = false;
   guestPreloadDone = false;
   rematchLocalReady = false;
   rematchPeerReady = false;
@@ -585,7 +589,7 @@ function startRoundClock(): void {
   cancelAnimationFrame(roundRaf);
   lastClockTickAt = performance.now();
   const loop = () => {
-    if (cpuPaused || (phase !== 'FACE_OFF' && phase !== 'QUESTION_OPEN' && phase !== 'RESOLVE')) {
+    if (cpuPaused || sharedPaused || (phase !== 'FACE_OFF' && phase !== 'QUESTION_OPEN' && phase !== 'RESOLVE')) {
       return;
     }
     const now = performance.now();
@@ -721,6 +725,7 @@ function prepareNextQuestion(): void {
       },
     });
     scheduleOnlineOpenCheck();
+    if (pauseRequested) setHostPause(true);
   } else {
     scheduleLocalOpenAt(scheduledOpenHostMs);
   }
@@ -765,13 +770,13 @@ function handlePreparedAssetFallback(): void {
 function scheduleOnlineOpenCheck(): void {
   clearTimeout(prepareCheckTimer);
   clearTimeout(openTimer);
-  if (!isOnlineHost() || phase !== 'FACE_OFF' || !hostPrepared) return;
+  if (sharedPaused || !isOnlineHost() || phase !== 'FACE_OFF' || !hostPrepared) return;
 
   const remaining = scheduledOpenHostMs - hostNow();
   const checkDelay = Math.max(0, remaining - C.online.rescheduleSafetyMarginMs);
 
   prepareCheckTimer = window.setTimeout(() => {
-    if (!isOnlineHost() || phase !== 'FACE_OFF' || !hostPrepared) return;
+    if (sharedPaused || !isOnlineHost() || phase !== 'FACE_OFF' || !hostPrepared) return;
     if (localAssetFailed || guestAssetFailed) {
       handlePreparedAssetFallback();
       return;
@@ -799,6 +804,7 @@ function scheduleOnlineOpenCheck(): void {
 
 function scheduleLocalOpenAt(targetHostMs: number): void {
   clearTimeout(openTimer);
+  if (sharedPaused) return;
   const delayMs = Math.max(0, targetHostMs - hostNow());
   pausedStageKind = 'face_off';
   openTimer = window.setTimeout(() => {
@@ -869,6 +875,7 @@ function openQuestionNow(): void {
       planAndScheduleCpuAnswer(instanceId);
     }
     scheduleDeadlineTimer(instanceId, firstLimitMs);
+    if (isOnlineHost() && pauseRequested) setHostPause(true);
   });
 }
 
@@ -1045,6 +1052,7 @@ function acceptHostAnswer(
     if (cpuPlan?.willAnswer) {
       const choiceId = cpuPlan.choiceId;
       const responseTimeMs = Math.min(hostPrepared.firstAnswerMs, Math.round(performance.now() - questionShownAtPerfMs) + 450);
+      cpuPlan.responseTimeMs = responseTimeMs;
       cpuAnswerTimer = window.setTimeout(() => {
         if (cpuPaused || phase !== 'QUESTION_OPEN' || hostPrepared?.questionInstanceId !== instanceId) return;
         acceptHostAnswer('cpu', {
@@ -1363,6 +1371,7 @@ function finishRoundByTime(): void {
 }
 
 function showResult(): void {
+  resetOnlinePause();
   clearMatchAsync();
   cpuPaused = false;
   phase = 'RESULT';
@@ -1389,17 +1398,19 @@ function toggleCpuPause(): void {
   playDuelSe('click');
 
   if (!cpuPaused) {
+    if (phase === 'QUESTION_OPEN' && !questionInputReady && !localSubmittedChoiceId) return;
     cpuPaused = true;
+    cpuPausedAt = performance.now();
     cancelAnimationFrame(roundRaf);
     clearTimeout(openTimer);
     clearTimeout(cpuAnswerTimer);
     clearTimeout(deadlineTimer);
     if (phase === 'FACE_OFF') {
       pausedStageKind = 'face_off';
-      pausedRemainingTimerMs = Math.max(250, scheduledOpenHostMs - hostNow());
+      pausedRemainingTimerMs = Math.max(0, scheduledOpenHostMs - hostNow());
     } else if (phase === 'QUESTION_OPEN') {
       pausedStageKind = 'question';
-      pausedRemainingTimerMs = Math.max(200, questionDeadlinePerfMs - performance.now());
+      pausedRemainingTimerMs = Math.max(0, questionDeadlinePerfMs - cpuPausedAt);
     }
     render();
     return;
@@ -1412,15 +1423,11 @@ function toggleCpuPause(): void {
     startRoundClock();
     scheduleLocalOpenAt(scheduledOpenHostMs);
   } else if (phase === 'QUESTION_OPEN' && pausedStageKind === 'question' && hostPrepared && activeClientQuestion) {
-    const activeWindow = firstCorrectBy ? C.defenseWindowMs : activeClientQuestion.firstAnswerMs;
-    const elapsedInWindow = Math.max(0, activeWindow - pausedRemainingTimerMs);
-    if (firstCorrectBy) {
-      defenseDeadlinePerfMs = performance.now() + pausedRemainingTimerMs;
-      questionDeadlinePerfMs = defenseDeadlinePerfMs;
-    } else {
-      questionShownAtPerfMs = performance.now() - elapsedInWindow;
-      questionDeadlinePerfMs = performance.now() + pausedRemainingTimerMs;
-    }
+    const pauseMs = performance.now() - cpuPausedAt;
+    questionShownAtPerfMs += pauseMs;
+    scheduledOpenHostMs += pauseMs;
+    questionDeadlinePerfMs += pauseMs;
+    if (firstCorrectBy) defenseDeadlinePerfMs += pauseMs;
     questionInputReady = localSubmittedChoiceId === null;
     render();
     if (activeClientQuestion.format === 'image' && activeClientQuestion.imageAssetId) {
@@ -1455,12 +1462,28 @@ function toggleCpuPause(): void {
 function handleOnlineMessage(msg: DuelWireMessage): void {
   if (mode !== 'online') return;
 
+  if (msg.type === 'pause_request' && isOnlineHost() && peerSupportsPause && msg.payload) {
+    if (msg.payload.matchId === activeMatchId && typeof msg.payload.paused === 'boolean') {
+      setHostPause(msg.payload.paused);
+    }
+    return;
+  }
+  if (msg.type === 'pause_state' && isOnlineGuest() && peerSupportsPause && msg.payload) {
+    const p = msg.payload;
+    if (phase !== 'FACE_OFF' && phase !== 'QUESTION_OPEN') return;
+    if (!activeClientQuestion || p.matchId !== activeMatchId || p.questionInstanceId !== activeClientQuestion.questionInstanceId) return;
+    if (p.stage !== 'FACE_OFF' && p.stage !== 'QUESTION_OPEN') return;
+    if (![p.atHostMs, p.remainingMs, p.scheduledOpenHostMs, p.roundRemainingMs].every(Number.isFinite) || p.remainingMs < 0) return;
+    if (typeof p.paused === 'boolean' && sharedPaused !== p.paused) applySharedPause(p);
+    return;
+  }
   if (msg.type === 'leave') {
     handlePeerDisconnected(true);
     return;
   }
 
   if (msg.type === 'lobby-ready') {
+    peerSupportsPause = msg.payload.supportsPause === true;
     if (msg.payload.language) peerLanguage = msg.payload.language;
     if (typeof msg.payload.imagesEnabled === 'boolean') peerImagesEnabled = msg.payload.imagesEnabled;
     if (isOnlineGuest()) {
@@ -1505,6 +1528,13 @@ function handleOnlineMessage(msg: DuelWireMessage): void {
       return;
     }
     if (msg.type === 'answer_submit') {
+      // A guest can submit before the host's pause reaches it.
+      if (sharedPaused) {
+        if (phase === 'QUESTION_OPEN' && msg.payload.questionInstanceId === hostPrepared?.questionInstanceId) {
+          pendingGuestAnswer ??= msg.payload;
+        }
+        return;
+      }
       acceptHostAnswer('cpu', msg.payload, hostNow());
       return;
     }
@@ -1777,6 +1807,7 @@ function handleOnlineMessage(msg: DuelWireMessage): void {
 
     case 'match_end': {
       if (msg.payload.matchId !== activeMatchId) return;
+      resetOnlinePause();
       clearMatchAsync();
       match.state = cloneMatchState(msg.payload.matchState);
       stats = cloneStatsRecord(msg.payload.stats);
@@ -1793,6 +1824,7 @@ function handleOnlineMessage(msg: DuelWireMessage): void {
 
 function handlePeerDisconnected(gracefulLeave: boolean): void {
   if (mode !== 'online') return;
+  resetOnlinePause();
   if (phase === 'RESULT') {
     peerLeftResult = true;
     rematchPeerReady = false;
@@ -1909,6 +1941,7 @@ function enterReadyScreen(details: { role: DuelRole; roomCode: string }): void {
   sendOnline({
     type: 'lobby-ready',
     payload: {
+      supportsPause: true,
       ready: false,
       quizMode: selectedQuizMode,
       level: selectedLevel,
@@ -1926,6 +1959,7 @@ function toggleLobbyReady(): void {
   sendOnline({
     type: 'lobby-ready',
     payload: {
+      supportsPause: true,
       ready: lobbyLocalReady,
       quizMode: selectedQuizMode,
       level: selectedLevel,
@@ -2154,6 +2188,7 @@ function questionAnnouncement(): string {
 function returnToTitle(notifyPeer = true): void {
   clearAllAsync();
   closeOnlineSession(notifyPeer, 'title');
+  resetOnlinePause();
   mode = 'cpu';
   cpuPaused = false;
   lobbyOpen = false;
@@ -2161,28 +2196,93 @@ function returnToTitle(notifyPeer = true): void {
   render();
 }
 
-function handleExitClick(): void {
-  if (exitArmed) {
-    playDuelSe('click');
-    returnToTitle(true);
+function resetOnlinePause(): void {
+  sharedPaused = false;
+  pauseRequested = false;
+  onlinePauseMenuOpen = false;
+  pendingGuestAnswer = null;
+}
+
+type PauseState = Extract<DuelWireMessage, { type: 'pause_state' }>['payload'];
+
+function applySharedPause(state: PauseState): void {
+  sharedPaused = state.paused;
+  onlinePauseMenuOpen = state.paused;
+  roundRemainingMs = state.roundRemainingMs;
+  cancelAnimationFrame(roundRaf);
+  clearTimeout(prepareCheckTimer);
+  clearTimeout(openTimer);
+  clearTimeout(deadlineTimer);
+  cancelAnimationFrame(openRaf);
+  scheduledOpenHostMs = state.scheduledOpenHostMs;
+  if (state.stage === 'FACE_OFF') {
+    phase = 'FACE_OFF';
+    questionInputReady = false;
+    localSubmittedChoiceId = null;
+  } else {
+    // Both peers shift the question start by the same pause duration.
+    phase = 'QUESTION_OPEN';
+    const now = performance.now();
+    questionShownAtPerfMs = now - Math.max(0, hostNow() - scheduledOpenHostMs);
+    const remaining = Math.max(0, state.remainingMs - (state.paused ? 0 : hostNow() - state.atHostMs));
+    questionDeadlinePerfMs = now + remaining;
+    if (firstCorrectBy) defenseDeadlinePerfMs = questionDeadlinePerfMs;
+    questionInputReady = !sharedPaused && localSubmittedChoiceId === null && remaining > 0;
+  }
+  render();
+  if (sharedPaused) return;
+  startRoundClock();
+  if (phase === 'FACE_OFF') {
+    if (isOnlineHost()) scheduleOnlineOpenCheck();
+    else scheduleLocalOpenAt(scheduledOpenHostMs);
+  } else {
+    scheduleDeadlineTimer(state.questionInstanceId, Math.max(0, questionDeadlinePerfMs - performance.now()));
+  }
+}
+
+function setHostPause(paused: boolean): void {
+  if (!isOnlineHost() || !peerSupportsPause || !activeMatchId) return;
+  pauseRequested = paused;
+  if (sharedPaused === paused || !hostPrepared || !activeClientQuestion) return;
+  if (phase !== 'FACE_OFF' && phase !== 'QUESTION_OPEN') return;
+  // Allow both clients to finish opening a question before freezing its answer window.
+  if (paused && phase === 'FACE_OFF' && scheduledOpenHostMs - hostNow() < C.online.rescheduleSafetyMarginMs) return;
+  if (paused && phase === 'QUESTION_OPEN' && !questionInputReady && localSubmittedChoiceId === null) return;
+  const now = hostNow();
+  if (paused) {
+    pausedRemainingTimerMs = Math.max(0, phase === 'FACE_OFF'
+      ? scheduledOpenHostMs - now
+      : questionDeadlinePerfMs - performance.now());
+    pausedHostMs = now;
+  } else {
+    scheduledOpenHostMs += now - pausedHostMs;
+  }
+  const payload: PauseState = {
+    matchId: activeMatchId, questionInstanceId: hostPrepared.questionInstanceId,
+    stage: phase, paused, atHostMs: now, scheduledOpenHostMs, roundRemainingMs,
+    remainingMs: pausedRemainingTimerMs,
+  };
+  sendOnline({ type: 'pause_state', payload });
+  applySharedPause(payload);
+  if (!paused && pendingGuestAnswer) {
+    const answer = pendingGuestAnswer;
+    pendingGuestAnswer = null;
+    acceptHostAnswer('cpu', answer, now);
+  }
+}
+
+function togglePauseMenu(): void {
+  if (mode === 'cpu') {
+    toggleCpuPause();
     return;
   }
   playDuelSe('click');
-  exitArmed = true;
-  const btn = document.querySelector<HTMLButtonElement>('#home');
-  if (btn) {
-    btn.classList.add('armed');
-    btn.textContent = duelLabels.confirmExit(activeUiLang());
+  onlinePauseMenuOpen = !(sharedPaused || onlinePauseMenuOpen);
+  if (peerSupportsPause) {
+    if (isOnlineHost()) setHostPause(onlinePauseMenuOpen);
+    else sendOnline({ type: 'pause_request', payload: { matchId: activeMatchId, paused: onlinePauseMenuOpen } });
   }
-  clearTimeout(exitArmTimer);
-  exitArmTimer = window.setTimeout(() => {
-    exitArmed = false;
-    const b = document.querySelector<HTMLButtonElement>('#home');
-    if (b) {
-      b.classList.remove('armed');
-      b.textContent = '×';
-    }
-  }, 2800);
+  render();
 }
 
 function onlineLobbyMarkup(): string {
@@ -2511,7 +2611,7 @@ function render(): void {
     : '';
   const urgentClock = !suddenDeath && roundRemainingMs <= 10_000;
   const shakeCls = battleShakeKind === 'heavy' ? 'shake-heavy' : battleShakeKind === 'light' ? 'shake-light' : '';
-  const canPause = mode === 'cpu' && (phase === 'FACE_OFF' || phase === 'QUESTION_OPEN');
+  const canPause = mode === 'online' || phase === 'FACE_OFF' || phase === 'QUESTION_OPEN';
   const isDefensePrompt = phase === 'QUESTION_OPEN' && firstCorrectBy !== null && firstCorrectBy !== localSlot();
   const isInitiative = phase === 'QUESTION_OPEN' && firstCorrectBy !== null;
   const beamSource = specialSource();
@@ -2522,9 +2622,8 @@ function render(): void {
         <span class="hud-chip"><small>${tl('Round', 'ラウンド', 'Ronda', '回合', '라운드', 'جولة')}</small><b>${match.state.round} / ${C.roundsToWin + 1}</b>${modeBadge}</span>
         <strong class="hud-clock ${urgentClock ? 'urgent' : ''}" id="round-clock">${formatTime()}</strong>
         <div class="hud-controls">
-          ${canPause ? `<button type="button" class="sound" id="pause-btn" aria-label="${tl('Pause', '一時停止', 'Pausa', '暂停', '일시정지', 'إيقاف مؤقت')}">${cpuPaused ? '▶' : '⏸'}</button>` : ''}
+          ${canPause ? `<button type="button" class="sound" id="pause-btn" aria-label="${tl('Pause', '一時停止', 'Pausa', '暂停', '일시정지', 'إيقاف مؤقت')}">⏸</button>` : ''}
           <button type="button" class="sound ${soundMuted ? 'muted' : ''}" id="mute-btn" aria-pressed="${soundMuted}" aria-label="${tl('Toggle sound', '効果音切替', 'Sonido', '音效开关', '효과음', 'الصوت')}">${soundMuted ? '🔇' : '🔊'}</button>
-          <button type="button" class="sound ${exitArmed ? 'armed' : ''}" id="home" aria-label="${tl('Retire', 'リタイア', 'Retirarse', '退出对战', '기권', 'انسحاب')}">${exitArmed ? duelLabels.confirmExit(activeUiLang()) : '×'}</button>
         </div>
       </header>
       <div class="arena ${phase === 'FACE_OFF' ? 'face-off' : ''}">
@@ -2535,10 +2634,10 @@ function render(): void {
       </div>
       <div class="announcement ${isInitiative ? 'initiative-status' : ''} ${isDefensePrompt ? 'defense-prompt' : ''}" dir="${isRtlLanguage(activeUiLang()) ? 'rtl' : 'ltr'}" aria-live="polite">${questionAnnouncement()}</div>
       ${questionSlotMarkup()}
-      ${cpuPaused ? `<div class="pause-overlay" role="dialog" aria-modal="true">
+      ${cpuPaused || sharedPaused || onlinePauseMenuOpen ? `<div class="pause-overlay" role="dialog" aria-modal="true">
         <section class="pause-card">
-          <h2>${tl('Paused', '一時停止中', 'En pausa', '已暂停', '일시정지', 'متوقف مؤقتًا')}</h2>
-          <p>${tl('Take a breath. The duel resumes where you left off.', 'ひと息ついたら再開できます。', 'Toma un respiro y reanuda el duelo.', '休息一下，随时继续对决。', '잠시 숨을 고르고 다시 시작하세요.', 'خذ نفسًا واستأنف المبارزة.')}</p>
+          <h2>${mode === 'online' && !sharedPaused ? tl('Menu', 'メニュー', 'Menú', '菜单', '메뉴', 'القائمة') : tl('Paused', '一時停止中', 'En pausa', '已暂停', '일시정지', 'متوقف مؤقتًا')}</h2>
+          <p>${mode === 'online' && !sharedPaused ? tl('The online duel continues while this menu is open.', 'オンライン対戦はメニュー表示中も進行します。', 'El duelo en línea continúa con este menú abierto.', '菜单打开时在线对战仍会继续。', '메뉴가 열려 있어도 온라인 대전은 계속됩니다.', 'تستمر المبارزة عبر الإنترنت أثناء فتح القائمة.') : tl('Take a breath. The duel resumes where you left off.', 'ひと息ついたら再開できます。', 'Toma un respiro y reanuda el duelo.', '休息一下，随时继续对决。', '잠시 숨을 고르고 다시 시작하세요.', 'خذ نفسًا واستأنف المبارزة.')}</p>
           <button type="button" class="primary" id="resume-btn">${tl('Resume', '再開する', 'Reanudar', '继续', '재개', 'استئناف')}</button>
           <button type="button" class="lobby-back" id="pause-to-title">${tl('Retire', 'リタイア', 'Retirarse', '退出对战', '기권', 'انسحاب')}</button>
         </section>
@@ -2547,21 +2646,20 @@ function render(): void {
     ${disconnectMessage ? `<div class="disconnect-overlay" role="alertdialog" aria-modal="true"><section class="disconnect-card"><h2>${tl('Duel ended', '対戦終了', 'Duelo terminado', '对战结束', '대전 종료', 'انتهت المبارزة')}</h2><p>${disconnectMessage}</p><button type="button" class="primary" id="disconnect-title">${duelLabels.menu(activeUiLang())}</button></section></div>` : ''}
   </main>`;
 
-  document.querySelector<HTMLButtonElement>('#home')!.onclick = handleExitClick;
   document.querySelector<HTMLButtonElement>('#mute-btn')!.onclick = () => {
     soundMuted = !soundMuted;
     if (!soundMuted) rawPlaySe('click');
     render();
   };
   const pauseBtn = document.querySelector<HTMLButtonElement>('#pause-btn');
-  if (pauseBtn) pauseBtn.onclick = toggleCpuPause;
+  if (pauseBtn) pauseBtn.onclick = togglePauseMenu;
   const resumeBtn = document.querySelector<HTMLButtonElement>('#resume-btn');
-  if (resumeBtn) resumeBtn.onclick = toggleCpuPause;
+  if (resumeBtn) resumeBtn.onclick = togglePauseMenu;
   const pauseTitleBtn = document.querySelector<HTMLButtonElement>('#pause-to-title');
   if (pauseTitleBtn) pauseTitleBtn.onclick = () => {
     if (!window.confirm(tl('Retire and return to the title screen?', 'リタイアしてタイトルに戻りますか？', '¿Retirarse y volver al título?', '退出对战并返回标题画面吗？', '기권하고 타이틀로 돌아갈까요?', 'هل تنسحب وتعود إلى شاشة البداية؟'))) return;
     playDuelSe('click');
-    returnToTitle(false);
+    returnToTitle(true);
   };
   const disconnectBtn = document.querySelector<HTMLButtonElement>('#disconnect-title');
   if (disconnectBtn) disconnectBtn.onclick = () => { playDuelSe('click'); returnToTitle(false); };
@@ -2611,7 +2709,7 @@ function animatePreview(): void {
 }
 
 function animateBattle(): void {
-  if (phase === 'TITLE' || phase === 'RESULT') return;
+  if (cpuPaused || sharedPaused || phase === 'TITLE' || phase === 'RESULT') return;
   updateFighterSprites(performance.now());
   battleRaf = requestAnimationFrame(animateBattle);
 }
@@ -2855,8 +2953,8 @@ window.addEventListener('keydown', (event) => {
       closeOnlineLobby();
       return;
     }
-    if (mode === 'cpu' && (phase === 'FACE_OFF' || phase === 'QUESTION_OPEN')) {
-      toggleCpuPause();
+    if (phase === 'FACE_OFF' || phase === 'QUESTION_OPEN') {
+      togglePauseMenu();
       return;
     }
   }

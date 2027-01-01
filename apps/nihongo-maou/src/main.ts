@@ -517,8 +517,7 @@ class NihongoMaouApp {
             ${canUseFullscreen() ? `<button type="button" class="icon-btn" id="btn-fullscreen" aria-label="横画面フルスクリーン">${document.fullscreenElement ? '✕' : '⛶'}</button>` : ''}
             <button type="button" class="icon-btn" id="btn-help" aria-label="遊び方">?</button>
             <button type="button" class="icon-btn" id="btn-bgm">${this.prefs.bgmMuted ? '🔇' : '🔊'}</button>
-            <button type="button" class="icon-btn" id="btn-pause">⏸</button>
-            <button type="button" class="icon-btn danger" id="btn-retire">⚑ リタイア</button>
+            <button type="button" class="icon-btn" id="btn-pause" aria-label="一時停止">Ⅱ</button>
           </div>
         </header>
 
@@ -587,15 +586,6 @@ class NihongoMaouApp {
       } else {
         this.engine.pause();
       }
-      this.renderBattleDom(this.engine.getSnapshot());
-    };
-
-    this.root.querySelector<HTMLButtonElement>('#btn-retire')!.onclick = () => {
-      this.audio.playSe('click');
-      if (!this.engine.isPaused()) {
-        this.engine.pause();
-      }
-      this.showRetireConfirm = true;
       this.renderBattleDom(this.engine.getSnapshot());
     };
 
@@ -999,8 +989,7 @@ class NihongoMaouApp {
                 }
               </div>
               <div style="display:flex;gap:6px;">
-                <button type="button" class="icon-btn" id="q-pause-btn">⏸ 停止</button>
-                <button type="button" class="icon-btn danger" id="q-retire-btn">⚑ リタイア</button>
+                <button type="button" class="icon-btn" id="q-pause-btn">Ⅱ 一時停止</button>
               </div>
             </div>
 
@@ -1049,12 +1038,6 @@ class NihongoMaouApp {
       container.querySelector<HTMLButtonElement>('#q-pause-btn')!.onclick = () => {
         this.audio.playSe('click');
         this.engine.pause();
-        this.renderBattleDom(this.engine.getSnapshot());
-      };
-      container.querySelector<HTMLButtonElement>('#q-retire-btn')!.onclick = () => {
-        this.audio.playSe('click');
-        this.engine.pause();
-        this.showRetireConfirm = true;
         this.renderBattleDom(this.engine.getSnapshot());
       };
 

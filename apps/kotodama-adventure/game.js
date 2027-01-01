@@ -15,6 +15,13 @@ const questions = new Map()
 const physics = createPhysicsState()
 let stage = STAGES[0]
 
+const pauseMenu = el('pauseMenu')
+let pausedAt = 0
+let pauseDuration = 0
+function gameTime(now = performance.now()){
+  return (pausedAt || now) - pauseDuration
+}
+
 let mode = 'title' // title | playing | impact | quiz | hint | clear | collection
 let previousMode = 'title'
 let player, blocks, breakables, pickups, enemies, projectiles, effects, particles, solids
@@ -51,7 +58,7 @@ let tutorial = null
 let pendingAutoTutorial = false
 
 function showToast(text, color = '#ffe27a', durationMs = 2200){
-  toast = { text, color, until: performance.now() + durationMs }
+  toast = { text, color, until: gameTime() + durationMs }
 }
 
 const saveStore = createSaveStore(msg => showToast(msg, '#ff9e9e', 3500))
@@ -81,7 +88,7 @@ function clearInputs(){
 
 function setScreen(next){
   mode = next
-  el('retire').hidden = !['playing', 'quiz', 'hint'].includes(next)
+  el('pause').hidden = !['playing', 'quiz', 'hint'].includes(next)
   clearInputs()
   for(const id of ['title', 'quiz', 'hint', 'clear', 'collection']){
     el(id).hidden = id !== next
@@ -398,7 +405,7 @@ function spawnPickup(itemId, x, y){
 }
 
 function addEffect(x, y, colorA = '#ffe05b', colorB = '#fffbea', duration = 360){
-  effects.push({ x, y, start: performance.now(), duration, colorA, colorB })
+  effects.push({ x, y, start: gameTime(), duration, colorA, colorB })
 }
 
 function grantItem(pickup, now){
@@ -505,7 +512,7 @@ function openQuizModal(block, q){
           rewardId = block.reward.fallbackItemId
         }
         if(rewardId === 'key-shrine'){
-          grantItem({ itemId: rewardId, x: player.x, y: player.y }, performance.now())
+          grantItem({ itemId: rewardId, x: player.x, y: player.y }, gameTime())
         }else{
           spawnPickup(rewardId, block.x + block.w / 2, block.y - 34)
         }
@@ -1348,7 +1355,7 @@ function triggerUppercut(now){
 function pressAction(key, action){
   if(mode !== 'playing') return
   held.set(key, action)
-  const now = performance.now()
+  const now = gameTime()
   if(action === 'jump'){
     // Always buffer jump on press so pressing just before landing triggers immediately!
     jumpBuffer = physics.jumpBuffer
@@ -1378,7 +1385,7 @@ function releaseAction(key, action){
       if(player.vy < -120) player.vy *= physics.jumpCutMult
     }
   }else if(action === 'attack' && held.get(key) === 'attack' && attackHeldSince){
-    const now = performance.now()
+    const now = gameTime()
     const heldMs = now - attackHeldSince
     attackHeldSince = 0
     if(mode === 'playing'){
@@ -1419,7 +1426,13 @@ onkeydown = e => {
     if(devPanel){ e.preventDefault(); devPanel.toggle() }
     return
   }
-  if(e.target.closest('#siteHome, #retire')) return
+  if(pauseMenu.open) return
+  if(e.code === 'Escape' && !el('pause').hidden){
+    e.preventDefault()
+    el('pause').click()
+    return
+  }
+  if(e.target.closest('#siteHome, #pause')) return
   if(mode === 'title'){
     if(e.code === 'Enter' || e.code === 'Space'){
       if(!el('play').disabled){ e.preventDefault(); el('play').click() }
@@ -1635,9 +1648,22 @@ el('helpBtn').onclick = () => {
   el('helpBtn').blur()
 }
 el('retry').onclick = () => { sfx.click(); resetStage('playing', stage.id) }
+el('pause').onclick = () => {
+  if(pauseMenu.open || tutorial.isActive()) return
+  clearInputs()
+  pausedAt = performance.now()
+  pauseMenu.showModal()
+}
+pauseMenu.onclose = () => {
+  pauseDuration += performance.now() - pausedAt
+  pausedAt = 0
+  el('pause').blur()
+}
+el('resume').onclick = () => pauseMenu.close()
 el('retire').onclick = () => {
-  if(confirm('Retire and return to stage select?')) el('back').click()
-  else el('retire').blur()
+  if(!confirm('Retire and return to stage select?')) return
+  pauseMenu.close()
+  el('back').click()
 }
 el('back').onclick = () => { sfx.click(); resetStage('title', STAGES[0].id) }
 el('openCol').onclick = el('clearCol').onclick = openCollection
@@ -1675,8 +1701,13 @@ fetch('questions.json')
   })
 
 // Fixed-timestep loop
-let previous = performance.now(), remaining = 0
-function loop(now){
+let previous = gameTime(), remaining = 0
+function loop(timestamp){
+  if(pauseMenu.open){
+    requestAnimationFrame(loop)
+    return
+  }
+  const now = gameTime(timestamp)
   remaining += Math.min(0.08, (now - previous) / 1000)
   previous = now
   while(remaining >= c.step){

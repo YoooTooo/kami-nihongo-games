@@ -185,3 +185,5 @@ button{font-weight:900;cursor:pointer;touch-action:manipulation}
   font-weight:500;
   font-synthesis:none;
 }
+
+.game-paused * { animation-play-state: paused !important; }

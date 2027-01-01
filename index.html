@@ -1118,6 +1118,8 @@
       resumeRun(false);
     }else if(message?.type==='resumed'&&networkGuest){
       resumeRun(true);
+    }else if(message?.type==='retire-request'&&multiplayerRole==='host'&&state.paused){
+      giveUp();
     }else if(message?.type==='game-end'&&networkGuest){
       if(Array.isArray(payload?.reviewHistory))state.reviewHistory=payload.reviewHistory;if(payload?.finalState)applyNetworkSnapshot(payload.finalState,true);endRun(true);
     }
@@ -1433,7 +1435,11 @@
     state.running=false;state.paused=false;state.tutorialActive=false;state.starting=false;state.transitioning=false;state.transitionPending=null;state.stageTransition=null;state.accepting=false;state.token++;clearTimers();cancelAnimationFrame(raf);stopTimerSound();stopQuestionTimer();
     cancelSpeech();stopHorrorSounds();ui.pauseMenu.classList.remove('active');$('tutorial').classList.remove('active');closeMultiplayerConnection();showTitle();
   }
-  function giveUp(){if(!state.running)return;state.paused=false;ui.pauseMenu.classList.remove('active');endRun()}
+  function giveUp(){
+    if(!state.running||!state.paused)return;
+    if(networkGuest){try{multiplayerBridge?.send('retire-request',{})}catch(_){}return}
+    endRun();
+  }
 
   function startRun(fromNetwork=false){clearTimers();if(scriptMode==='katakana'||playerCount===2)preloadStageOneZora();ensureAudioContext();unlockTimerSound();correctAudio.forEach(audio=>{if(audio){audio.pause();audio.currentTime=0}});damageAudio.pause();damageAudio.currentTime=0;stopTimerSound();stopQuestionTimer();resetHorrorAudio();loadStageObstacleImages(0);cancelSpeech();const showTutorial=playerCount===1&&!tutorialShownThisSession;Object.assign(state,{running:true,paused:false,tutorialActive:showTutorial,starting:true,transitioning:false,transitionPending:null,stageTransition:null,hearts:3,combo:0,maxCombo:0,score:0,distance:0,answered:0,correct:0,player1Correct:0,player2Correct:0,jumpReady:false,jumpReady2:false,accepting:false,question:null,token:state.token+1,voiceSpeaking:false,phase:'idle',phaseT:0,obstacle:null,stage:0,practiced:new Map(),reviewHistory:[],matchDeck:[],matchHistory:[],kanaDeck:[],shownCounts:new Map(),lastKana:'',last:performance.now(),scroll:0,playerY:0,playerV:0,wasAirborne:false,characterAnim:null,playerY2:0,playerV2:0,wasAirborne2:false,characterAnim2:null,hitEffect:null,shake:0,particles:[]});syncStageMusic(0);$('tutorial').classList.remove('active');ui.pauseMenu.classList.remove('active');ui.pause.disabled=true;show('game');resize();updateHud();ui.kana.textContent='—';ui.count.textContent='';ui.jump.disabled=true;ui.jump2.disabled=true;ui.replay.disabled=true;resetReady();setStatus(tr().ready);cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);if(playerCount===2&&multiplayerRole==='host'&&!fromNetwork)sendNetwork('game-start',{language:titleLanguage,script:scriptMode,course:courseMode});if(showTutorial)openTutorial();else later(beginStartCountdown,350)}
   function endRun(fromNetwork=false){
@@ -1716,7 +1722,7 @@
   }
   [['scriptHelpBtn','scriptHelp'],['courseHelpBtn','courseHelp'],['playerHelpBtn','playerHelp'],['handHelpBtn','handHelp']].forEach(([button,panel])=>$(button).addEventListener('click',()=>toggleSettingHelp(button,panel)));
   $('tutorialBack').addEventListener('click',previousTutorialStep);$('tutorialNext').addEventListener('click',nextTutorialStep);
-  ui.pause.addEventListener('click',openPause);$('resumeBtn').addEventListener('click',resumeRun);$('pauseTutorialBtn').addEventListener('click',()=>openTutorial(true));$('pauseTitleBtn').addEventListener('click',returnToTitle);$('giveUpBtn').addEventListener('click',giveUp);
+  ui.pause.addEventListener('click',()=>openPause());$('resumeBtn').addEventListener('click',()=>resumeRun());$('pauseTutorialBtn').addEventListener('click',()=>openTutorial(true));$('pauseTitleBtn').addEventListener('click',returnToTitle);$('giveUpBtn').addEventListener('click',giveUp);
   $('startBtn').addEventListener('click',()=>{trackTitleEvent('game_start_click');return playerCount===2?openMultiplayerLobby():startRun()});
   function retryRunner(){trackGameEvent('game_retry_click');if(playerCount===2){closeMultiplayerConnection();showTitle();openMultiplayerLobby()}else startRun()}
   function returnHomeFromResult(){closeMultiplayerConnection();showTitle()}
